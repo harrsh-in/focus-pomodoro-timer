@@ -40,7 +40,7 @@ class TimerController extends ChangeNotifier {
   final DateTime Function() _clock;
   final _announcements = StreamController<String>.broadcast();
 
-  final PomodoroStateMachine _machine;
+  PomodoroStateMachine _machine;
   late TimerState _state;
   List<WorkTag> _tags = const [];
   Timer? _ticker;
@@ -169,6 +169,28 @@ class TimerController extends ChangeNotifier {
     _tags = [..._tags, tag];
     await selectTag(tag.id);
     return tag;
+  }
+
+  /// Applies new settings. Idle and completed states show a full interval,
+  /// so they pick up new durations now; a running or paused interval keeps
+  /// its length and the next interval uses the new settings.
+  Future<void> updateSettings(TimerSettings next) {
+    _machine = PomodoroStateMachine(next);
+    if (_state.status == TimerStatus.idle ||
+        _state.status == TimerStatus.completed) {
+      final reset = _machine.reset(_state).nextState;
+      final rounds = next.roundsBeforeLongBreak;
+      return _apply(
+        PomodoroMachineResult(
+          nextState: reset.copyWith(
+            currentRound: reset.currentRound.clamp(1, rounds),
+          ),
+        ),
+      );
+    }
+    _syncRuntime();
+    notifyListeners();
+    return Future.value();
   }
 
   Future<void> _apply(PomodoroMachineResult result, {String? announcement}) {

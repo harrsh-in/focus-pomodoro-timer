@@ -4,6 +4,8 @@ import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
 import 'features/stats/presentation/stats_controller.dart';
 import 'features/stats/presentation/stats_screen.dart';
+import 'features/settings/presentation/settings_controller.dart';
+import 'features/settings/presentation/settings_screen.dart';
 import 'features/timer/presentation/timer_controller.dart';
 import 'features/timer/presentation/timer_screen.dart';
 
@@ -12,10 +14,12 @@ class PomodoroApp extends StatelessWidget {
     super.key,
     required this.timerController,
     required this.statsController,
+    required this.settingsController,
   });
 
   final TimerController timerController;
   final StatsController statsController;
+  final SettingsController settingsController;
 
   @override
   Widget build(BuildContext context) {
@@ -28,6 +32,7 @@ class PomodoroApp extends StatelessWidget {
       home: AppShell(
         timerController: timerController,
         statsController: statsController,
+        settingsController: settingsController,
       ),
     );
   }
@@ -38,10 +43,12 @@ class AppShell extends StatefulWidget {
     super.key,
     required this.timerController,
     required this.statsController,
+    required this.settingsController,
   });
 
   final TimerController timerController;
   final StatsController statsController;
+  final SettingsController settingsController;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -77,7 +84,7 @@ class _AppShellState extends State<AppShell> {
               controller: widget.statsController,
               dailyTarget: _dailyTarget,
             ),
-            const SizedBox.expand(),
+            SettingsScreen(controller: widget.settingsController),
           ],
         ),
       ),

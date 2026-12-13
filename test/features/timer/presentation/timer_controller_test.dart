@@ -202,4 +202,40 @@ void main() {
     expect(controller.state.sessionType, SessionType.focus);
     expect(audio.played, ['soft_bell']);
   });
+
+  test('settings apply now when idle, next interval when running', () async {
+    await controller.init();
+    await controller.updateSettings(
+      const TimerSettings(focusDuration: Duration(minutes: 50)),
+    );
+    expect(controller.displayRemainingMs, 50 * 60 * 1000);
+    expect((await savedSnapshot())!.plannedDurationMs, 50 * 60 * 1000);
+
+    await controller.startOrResume();
+    await controller.updateSettings(
+      const TimerSettings(
+        focusDuration: Duration(minutes: 50),
+        shortBreakDuration: Duration(minutes: 10),
+        keepScreenAwake: false,
+      ),
+    );
+    expect(controller.state.plannedDurationMs, 50 * 60 * 1000);
+    expect(wakelock.enabled, isFalse);
+
+    await controller.skip();
+    expect(controller.displayRemainingMs, 10 * 60 * 1000);
+  });
+
+  test('fewer rounds clamp the current round when idle', () async {
+    await controller.init();
+    await controller.skip(); // short break 1
+    await controller.skip(); // focus 2
+    await controller.skip(); // short break 2
+    await controller.skip(); // focus 3
+    await controller.updateSettings(
+      const TimerSettings(roundsBeforeLongBreak: 2),
+    );
+    expect(controller.state.currentRound, 2);
+    expect(controller.state.totalRounds, 2);
+  });
 }

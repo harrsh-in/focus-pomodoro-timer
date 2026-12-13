@@ -86,6 +86,31 @@ class TimerSettings {
     this.chimeId = 'soft_bell',
   });
 
+  TimerSettings copyWith({
+    Duration? focusDuration,
+    Duration? shortBreakDuration,
+    Duration? longBreakDuration,
+    int? roundsBeforeLongBreak,
+    bool? autoStartBreaks,
+    bool? autoStartFocus,
+    bool? keepScreenAwake,
+    bool? hapticsEnabled,
+    String? chimeId,
+  }) {
+    return TimerSettings(
+      focusDuration: focusDuration ?? this.focusDuration,
+      shortBreakDuration: shortBreakDuration ?? this.shortBreakDuration,
+      longBreakDuration: longBreakDuration ?? this.longBreakDuration,
+      roundsBeforeLongBreak:
+          roundsBeforeLongBreak ?? this.roundsBeforeLongBreak,
+      autoStartBreaks: autoStartBreaks ?? this.autoStartBreaks,
+      autoStartFocus: autoStartFocus ?? this.autoStartFocus,
+      keepScreenAwake: keepScreenAwake ?? this.keepScreenAwake,
+      hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
+      chimeId: chimeId ?? this.chimeId,
+    );
+  }
+
   Duration durationFor(SessionType type) {
     switch (type) {
       case SessionType.focus:

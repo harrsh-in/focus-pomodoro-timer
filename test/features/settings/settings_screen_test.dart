@@ -1,0 +1,93 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:pomodoro/core/theme/app_theme.dart';
+import 'package:pomodoro/features/settings/data/settings_repository.dart';
+import 'package:pomodoro/features/settings/presentation/settings_controller.dart';
+import 'package:pomodoro/features/settings/presentation/settings_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../helpers/fake_platform.dart';
+
+void main() {
+  late FakeAudioService audio;
+
+  Future<SettingsController> pumpSettings(WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = (await tester.runAsync(SharedPreferences.getInstance))!;
+    audio = FakeAudioService();
+    final controller = SettingsController(SettingsRepository(prefs), audio);
+    tester.view.physicalSize = const Size(1080, 3600);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        home: Scaffold(body: SettingsScreen(controller: controller)),
+      ),
+    );
+    return controller;
+  }
+
+  testWidgets('steppers change durations within range', (tester) async {
+    final controller = await pumpSettings(tester);
+    expect(find.text('25m'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Increase Focus Duration'));
+    await tester.pump();
+    expect(controller.settings.focusDuration, const Duration(minutes: 30));
+    expect(find.text('30m'), findsOneWidget);
+
+    for (var i = 0; i < 10; i++) {
+      await tester.tap(find.byTooltip('Decrease Short Break'));
+      await tester.pump();
+    }
+    expect(controller.settings.shortBreakDuration, const Duration(minutes: 1));
+    final decrease = tester.widget<IconButton>(
+      find.widgetWithIcon(IconButton, Icons.remove).at(1),
+    );
+    expect(decrease.onPressed, isNull);
+  });
+
+  testWidgets('switches toggle settings', (tester) async {
+    final controller = await pumpSettings(tester);
+    await tester.tap(find.text('Auto-start Breaks'));
+    await tester.pump();
+    expect(controller.settings.autoStartBreaks, isTrue);
+
+    await tester.tap(find.text('Keep Screen Awake'));
+    await tester.pump();
+    expect(controller.settings.keepScreenAwake, isFalse);
+  });
+
+  testWidgets('choosing a chime selects and previews it', (tester) async {
+    final controller = await pumpSettings(tester);
+    await tester.tap(find.text('Completion Chime'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Woodblock'));
+    await tester.pumpAndSettle();
+    expect(controller.settings.chimeId, 'woodblock');
+    expect(audio.played, ['woodblock']);
+  });
+
+  testWidgets('steppers are adjustable for screen readers', (tester) async {
+    final handle = tester.ensureSemantics();
+    final controller = await pumpSettings(tester);
+    final node = tester.getSemantics(find.bySemanticsLabel('Rounds per Cycle'));
+    expect(node.value, '4 rounds');
+    tester.semantics.increase(find.semantics.byLabel('Rounds per Cycle'));
+    await tester.pump();
+    expect(controller.settings.roundsBeforeLongBreak, 5);
+    handle.dispose();
+  });
+
+  testWidgets('meets tap target, label and contrast guidelines', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await pumpSettings(tester);
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(textContrastGuideline));
+    handle.dispose();
+  });
+}
