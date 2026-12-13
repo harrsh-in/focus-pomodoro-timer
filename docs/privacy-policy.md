@@ -43,4 +43,4 @@ address with a new effective date.
 
 ## Contact
 
-Questions about this policy: <SUPPORT_EMAIL>
+Questions about this policy: [dev@harrsh.com](mailto:dev@harrsh.com)
