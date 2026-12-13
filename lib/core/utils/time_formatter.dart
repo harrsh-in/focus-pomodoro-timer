@@ -1,11 +1,14 @@
-/// Countdown text such as `25:00` or `90:00`. Seconds round up so a freshly
-/// started 25 minute timer shows `25:00`, not `24:59`.
+/// Countdown text such as `25:00` or `1:30:00`, the same format as the
+/// notification's system Chronometer. Seconds round up so a freshly started
+/// 25 minute timer shows `25:00`, not `24:59`.
 String formatCountdown(int remainingMs) {
   final totalSeconds = (remainingMs / 1000).ceil();
-  final minutes = totalSeconds ~/ 60;
+  final hours = totalSeconds ~/ 3600;
+  final minutes = (totalSeconds ~/ 60) % 60;
   final seconds = totalSeconds % 60;
-  return '${minutes.toString().padLeft(2, '0')}:'
-      '${seconds.toString().padLeft(2, '0')}';
+  String two(int n) => n.toString().padLeft(2, '0');
+  if (hours > 0) return '$hours:${two(minutes)}:${two(seconds)}';
+  return '${two(minutes)}:${two(seconds)}';
 }
 
 /// Compact human duration such as `45m`, `1h 30m` or `0m`.

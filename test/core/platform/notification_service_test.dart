@@ -1,6 +1,8 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pomodoro/core/platform/notification_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   test('chime channels play the bundled raw sound', () {
@@ -35,5 +37,32 @@ void main() {
           NotificationService.channelFor(chimeId: chime, vibrate: vibrate).id,
     };
     expect(ids, hasLength(8));
+  });
+
+  test('progress notification is sent to the native side', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
+    const channel = MethodChannel('com.harrsh.pomodoro/progress_notification');
+    final calls = <MethodCall>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          calls.add(call);
+          return null;
+        });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null),
+    );
+    final service = NotificationService(await SharedPreferences.getInstance());
+
+    await service.showProgress(title: 'Focus · Round 1 of 4', remainingMs: 5);
+    await service.cancelProgress();
+
+    expect(calls.map((c) => c.method), ['show', 'cancel']);
+    expect(calls.first.arguments, {
+      'title': 'Focus · Round 1 of 4',
+      'endsAtEpochMs': null,
+      'remainingMs': 5,
+    });
   });
 }

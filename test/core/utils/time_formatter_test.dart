@@ -6,7 +6,9 @@ void main() {
     expect(formatCountdown(25 * 60 * 1000), '25:00');
     expect(formatCountdown(25 * 60 * 1000 - 1), '25:00');
     expect(formatCountdown(25 * 60 * 1000 - 1000), '24:59');
-    expect(formatCountdown(90 * 60 * 1000), '90:00');
+    expect(formatCountdown(90 * 60 * 1000), '1:30:00');
+    expect(formatCountdown(60 * 60 * 1000), '1:00:00');
+    expect(formatCountdown(60 * 60 * 1000 - 1000), '59:59');
     expect(formatCountdown(1), '00:01');
     expect(formatCountdown(0), '00:00');
   });

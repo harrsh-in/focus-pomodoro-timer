@@ -4,7 +4,7 @@ How it works
 Work in focused sprints and take short breaks in between. After a few rounds, you get a longer break. The default is 25 minutes of focus, 5-minute short breaks, and a 15-minute long break every 4 rounds. You can change all of it.
 
 Stays accurate in the background
-Lock your phone, switch apps, or close the app. The timer keeps counting and notifies you when a session ends. When you come back, sessions that finished while you were away are already saved.
+Lock your phone, switch apps, or close the app. The timer keeps counting and notifies you when a session ends. A notification shows the current round and a live countdown, so you can check the time left without opening the app. It stays put when you tap Clear all. When you come back, sessions that finished while you were away are already saved.
 
 See where your time goes
 - Today's focus time, completed sessions, and your current streak

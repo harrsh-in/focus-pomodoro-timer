@@ -49,6 +49,10 @@ class TimerController extends ChangeNotifier {
   int? _lastShownSecond;
   int? _alarmScheduledFor;
 
+  /// Last posted in-progress notification, so unchanged states are not
+  /// reposted on every visibility change.
+  (String, int?, int?)? _shownProgress;
+
   TimerState get state => _state;
   List<WorkTag> get tags => _tags;
   TimerSettings get settings => _machine.settings;
@@ -99,6 +103,8 @@ class TimerController extends ChangeNotifier {
     }
     // An alarm left by a previous process is stale: the app is visible now.
     unawaited(_notifications.cancelCompletion());
+    // Recreated below from the restored state.
+    unawaited(_notifications.cancelProgress());
     // Records and advances intervals that finished while the app was dead.
     await _tick();
     _syncRuntime();
@@ -118,8 +124,14 @@ class TimerController extends ChangeNotifier {
   Future<void> startOrResume() {
     final wasPaused = _state.status == TimerStatus.paused;
     if (_state.status != TimerStatus.running) {
-      // Asked in context on the first Start, never at launch.
-      unawaited(_notifications.requestPermissionOnce());
+      // Asked in context on the first Start, never at launch. The progress
+      // notification posted before the answer is dropped, so post it again.
+      unawaited(
+        _notifications.requestPermissionOnce().then((_) {
+          _shownProgress = null;
+          _syncProgress();
+        }),
+      );
       // The previous completion notification is no longer relevant.
       unawaited(_notifications.cancelCompletion());
       _tapHaptic();
@@ -268,6 +280,7 @@ class TimerController extends ChangeNotifier {
     }
 
     unawaited(_wakelock.setEnabled(shouldTick && settings.keepScreenAwake));
+    _syncProgress();
 
     final alarmAt = !_isVisible && isRunning ? _state.targetEndEpochMs : null;
     if (alarmAt == _alarmScheduledFor) return;
@@ -287,6 +300,42 @@ class TimerController extends ChangeNotifier {
       );
     }
   }
+
+  /// Keeps the ongoing notification in step with a running or paused
+  /// interval and removes it otherwise.
+  void _syncProgress() {
+    final progress = switch (_state.status) {
+      TimerStatus.running => (
+        _progressTitle(_state),
+        _state.targetEndEpochMs,
+        null,
+      ),
+      TimerStatus.paused => (
+        _progressTitle(_state),
+        null,
+        _state.remainingMsWhenPaused,
+      ),
+      TimerStatus.idle || TimerStatus.completed => null,
+    };
+    if (progress == _shownProgress) return;
+    _shownProgress = progress;
+    if (progress == null) {
+      unawaited(_notifications.cancelProgress());
+    } else {
+      final (title, endsAt, remaining) = progress;
+      unawaited(
+        _notifications.showProgress(
+          title: title,
+          endsAtEpochMs: endsAt,
+          remainingMs: remaining,
+        ),
+      );
+    }
+  }
+
+  static String _progressTitle(TimerState state) =>
+      '${_typeLabel(state.sessionType)} · '
+      'Round ${state.currentRound} of ${state.totalRounds}';
 
   static (String, String) _completionMessage(TimerState running) {
     if (running.sessionType != SessionType.focus) {

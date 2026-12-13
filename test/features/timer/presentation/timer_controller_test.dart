@@ -183,6 +183,39 @@ void main() {
     expect(wakelock.enabled, isTrue);
   });
 
+  test('ongoing notification follows running, paused and idle', () async {
+    await controller.init();
+    expect(notifications.progressTitle, isNull);
+
+    await controller.startOrResume();
+    expect(notifications.progressTitle, 'Focus · Round 1 of 4');
+    expect(notifications.progressRemainingMs, isNull);
+    expect(
+      notifications.progressEndsAtMs,
+      now.millisecondsSinceEpoch + 25 * 60 * 1000,
+    );
+
+    now = now.add(const Duration(minutes: 5, seconds: 30));
+    await controller.pause();
+    expect(notifications.progressRemainingMs, (19 * 60 + 30) * 1000);
+    expect(notifications.progressEndsAtMs, isNull);
+
+    await controller.reset();
+    expect(notifications.progressTitle, isNull);
+  });
+
+  test('ongoing notification is not reposted on visibility changes', () async {
+    await controller.init();
+    await controller.startOrResume();
+    final posts = notifications.progressPosts;
+
+    setLifecycle(AppLifecycleState.inactive);
+    setLifecycle(AppLifecycleState.hidden);
+    setLifecycle(AppLifecycleState.inactive);
+    setLifecycle(AppLifecycleState.resumed);
+    expect(notifications.progressPosts, posts);
+  });
+
   test('notifies a live completion but not a stale one', () async {
     await controller.init();
     await controller.startOrResume();

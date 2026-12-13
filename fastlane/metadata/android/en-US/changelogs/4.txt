@@ -1,0 +1,4 @@
+- See the round and a live countdown in your notifications while the timer runs or is paused, without opening the app
+- Press Reset at the start of an interval to start over from round 1
+- Long-press Reset, Start/Pause or Skip to see its name
+- Timers of an hour or more now show as 1:30:00

@@ -1,15 +1,22 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 import 'audio_service.dart';
 
-/// Schedules the single "interval finished" notification.
+/// Schedules the single "interval finished" notification and keeps the
+/// ongoing "interval in progress" notification in the shade.
 class NotificationService {
   NotificationService(this._prefs, {FlutterLocalNotificationsPlugin? plugin})
     : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
 
   static const _completionId = 1;
+  // The native side owns the "ongoing_timer" notification channel, outside
+  // [_channelPrefix] so _useOnlyChannel never deletes it.
+  static const _progressChannel = MethodChannel(
+    'com.harrsh.pomodoro/progress_notification',
+  );
   static const _permissionAskedKey = 'notification_permission_asked';
   static const _channelPrefix = 'timer_';
 
@@ -142,6 +149,23 @@ class NotificationService {
 
   /// Cancels a pending alarm and removes it from the shade if already shown.
   Future<void> cancelCompletion() => _plugin.cancel(id: _completionId);
+
+  /// Shows or replaces the ongoing in-progress notification, drawn natively
+  /// (ProgressNotification.kt) so the countdown is large and ticks without
+  /// the app. A running interval passes [endsAtEpochMs]; a paused one passes
+  /// [remainingMs].
+  Future<void> showProgress({
+    required String title,
+    int? endsAtEpochMs,
+    int? remainingMs,
+  }) => _progressChannel.invokeMethod<void>('show', {
+    'title': title,
+    'endsAtEpochMs': endsAtEpochMs,
+    'remainingMs': remainingMs,
+  });
+
+  Future<void> cancelProgress() =>
+      _progressChannel.invokeMethod<void>('cancel');
 
   /// Creates [channel] and deletes other timer channels, so system settings
   /// only ever list the one matching the current chime.

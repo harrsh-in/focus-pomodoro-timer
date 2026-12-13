@@ -8,6 +8,10 @@ class FakeNotificationService implements NotificationService {
   int permissionRequests = 0;
   int? scheduledAtMs;
   String? scheduledTitle;
+  String? progressTitle;
+  int? progressEndsAtMs;
+  int? progressRemainingMs;
+  int progressPosts = 0;
 
   @override
   Future<void> init() async {}
@@ -42,6 +46,25 @@ class FakeNotificationService implements NotificationService {
   Future<void> cancelCompletion() async {
     scheduledAtMs = null;
     scheduledTitle = null;
+  }
+
+  @override
+  Future<void> showProgress({
+    required String title,
+    int? endsAtEpochMs,
+    int? remainingMs,
+  }) async {
+    progressPosts++;
+    progressTitle = title;
+    progressEndsAtMs = endsAtEpochMs;
+    progressRemainingMs = remainingMs;
+  }
+
+  @override
+  Future<void> cancelProgress() async {
+    progressTitle = null;
+    progressEndsAtMs = null;
+    progressRemainingMs = null;
   }
 }
 

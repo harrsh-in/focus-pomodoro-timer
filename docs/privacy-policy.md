@@ -25,7 +25,9 @@ from the Stats screen.
 
 ## Permissions
 
-- **Notifications** — to tell you when a focus session or break ends.
+- **Notifications** — to show the current round and time left while the
+  timer runs or is paused, and to tell you when a focus session or break
+  ends.
 - **Alarms & reminders (exact alarms)** — so that notification arrives on
   time, even when the phone is idle.
 - **Vibration** — to vibrate when a session ends, if you enable Haptic
