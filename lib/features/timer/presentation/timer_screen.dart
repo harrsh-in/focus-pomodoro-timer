@@ -210,9 +210,13 @@ class _Controls extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         _CircleButton(
-          icon: Icons.refresh,
+          icon: Icons.replay,
           label: 'Reset',
-          onPressed: controller.reset,
+          onPressed: !controller.canReset
+              ? null
+              : controller.isAtIntervalStart
+              ? () => _confirmResetRounds(context)
+              : controller.reset,
         ),
         const SizedBox(width: 16),
         // Shrinks below 148dp on narrow screens or large display sizes.
@@ -232,6 +236,33 @@ class _Controls extends StatelessWidget {
       ],
     );
   }
+
+  Future<void> _confirmResetRounds(BuildContext context) async {
+    final colors = AppColors.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Start over?'),
+        content: const Text(
+          'This takes you back to round 1. Sessions you already finished '
+          'stay in your stats.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            style: TextButton.styleFrom(foregroundColor: colors.textSecondary),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: TextButton.styleFrom(foregroundColor: colors.accentFocus),
+            child: const Text('Start over'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed ?? false) await controller.resetRounds();
+  }
 }
 
 class _CircleButton extends StatelessWidget {
@@ -243,24 +274,35 @@ class _CircleButton extends StatelessWidget {
 
   final IconData icon;
   final String label;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    return Semantics(
-      button: true,
-      label: label,
-      excludeSemantics: true,
-      child: Material(
-        color: colors.bgSurface,
-        shape: CircleBorder(side: BorderSide(color: colors.borderSubtle)),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onPressed,
-          child: SizedBox.square(
-            dimension: AppTheme.minTouchTarget,
-            child: Icon(icon, color: colors.textPrimary, size: 22),
+    final enabled = onPressed != null;
+    // The Semantics label already names the button for screen readers.
+    return Tooltip(
+      message: label,
+      excludeFromSemantics: true,
+      child: Semantics(
+        button: true,
+        enabled: enabled,
+        label: label,
+        excludeSemantics: true,
+        child: Material(
+          color: colors.bgSurface,
+          shape: CircleBorder(side: BorderSide(color: colors.borderSubtle)),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onPressed,
+            child: SizedBox.square(
+              dimension: AppTheme.minTouchTarget,
+              child: Icon(
+                icon,
+                color: enabled ? colors.textPrimary : colors.borderInteractive,
+                size: 22,
+              ),
+            ),
           ),
         ),
       ),
@@ -283,33 +325,37 @@ class _PrimaryPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final type = AppTypography.of(context);
-    return Semantics(
-      button: true,
-      label: label,
-      excludeSemantics: true,
-      child: Material(
-        color: isRunning ? colors.bgSurfaceElevated : colors.accentFocus,
-        shape: StadiumBorder(
-          side: isRunning
-              ? BorderSide(color: colors.borderInteractive)
-              : BorderSide.none,
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onPressed,
-          child: SizedBox(
-            width: 148,
-            height: 56,
-            child: Center(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: type.bodyPrimary.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: isRunning
-                      ? colors.textPrimary
-                      : colors.accentFocusOnFill,
+    return Tooltip(
+      message: label,
+      excludeFromSemantics: true,
+      child: Semantics(
+        button: true,
+        label: label,
+        excludeSemantics: true,
+        child: Material(
+          color: isRunning ? colors.bgSurfaceElevated : colors.accentFocus,
+          shape: StadiumBorder(
+            side: isRunning
+                ? BorderSide(color: colors.borderInteractive)
+                : BorderSide.none,
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onPressed,
+            child: SizedBox(
+              width: 148,
+              height: 56,
+              child: Center(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: type.bodyPrimary.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: isRunning
+                        ? colors.textPrimary
+                        : colors.accentFocusOnFill,
+                  ),
                 ),
               ),
             ),

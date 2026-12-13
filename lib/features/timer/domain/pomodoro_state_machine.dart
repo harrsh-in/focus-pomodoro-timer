@@ -167,6 +167,24 @@ class PomodoroStateMachine {
     );
   }
 
+  /// Starts the cycle over: an idle focus interval in round 1.
+  PomodoroMachineResult resetRounds(TimerState state) {
+    final fullMs = settings.focusDuration.inMilliseconds;
+    return PomodoroMachineResult(
+      nextState: state.copyWith(
+        status: TimerStatus.idle,
+        sessionType: SessionType.focus,
+        currentRound: 1,
+        totalRounds: settings.roundsBeforeLongBreak,
+        plannedDurationMs: fullMs,
+        remainingMsWhenPaused: fullMs,
+        clearTargetEnd: true,
+        clearLastCompleted: true,
+      ),
+      shouldCancelAlarm: true,
+    );
+  }
+
   PomodoroMachineResult skip(TimerState state, int nowEpochMs) {
     final next = _prepareNextInterval(state);
     final shouldAutoStart = _shouldAutoStart(next.sessionType);

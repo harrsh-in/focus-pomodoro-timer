@@ -42,6 +42,67 @@ void main() {
     expect(find.text('Pause'), findsOneWidget);
   });
 
+  Future<void> settle(WidgetTester tester) async {
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pump();
+  }
+
+  testWidgets('reset is disabled at the start of round 1', (tester) async {
+    final controller = await pumpScreen(tester);
+    expect(controller.canReset, isFalse);
+    await tester.tap(find.bySemanticsLabel('Reset'));
+    await tester.pumpAndSettle();
+    expect(find.text('Start over?'), findsNothing);
+  });
+
+  testWidgets('reset clears a started timer without asking', (tester) async {
+    final controller = await pumpScreen(tester);
+    await controller.skip();
+    await controller.skip();
+    await controller.startOrResume();
+    await settle(tester);
+    await tester.tap(find.bySemanticsLabel('Reset'));
+    await settle(tester);
+    expect(find.text('Start over?'), findsNothing);
+    expect(controller.state.status, TimerStatus.idle);
+    expect(find.text('ROUND 2 OF 4'), findsOneWidget);
+  });
+
+  testWidgets('reset at 0 asks, then starts over from round 1', (
+    tester,
+  ) async {
+    final controller = await pumpScreen(tester);
+    await controller.skip();
+    await controller.skip();
+    await settle(tester);
+    expect(find.text('ROUND 2 OF 4'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Reset'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('ROUND 2 OF 4'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Reset'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start over'));
+    await settle(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('ROUND 1 OF 4'), findsOneWidget);
+    expect(controller.state.sessionType, SessionType.focus);
+    expect(controller.canReset, isFalse);
+  });
+
+  testWidgets('long-pressing a control shows its name', (tester) async {
+    await pumpScreen(tester);
+    for (final label in ['Reset', 'Skip', 'Start']) {
+      await tester.longPress(find.bySemanticsLabel(label));
+      await tester.pumpAndSettle();
+      expect(find.text(label), findsNWidgets(label == 'Start' ? 2 : 1));
+      await tester.pumpAndSettle(const Duration(seconds: 2));
+    }
+  });
+
   testWidgets('switching mode shows that interval', (tester) async {
     await pumpScreen(tester);
     await tester.tap(find.text('Long Break'));

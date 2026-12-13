@@ -337,6 +337,29 @@ void main() {
     });
   });
 
+  group('resetRounds', () {
+    test('returns to an idle focus interval in round 1', () {
+      const machine = PomodoroStateMachine(_settings);
+      var state = initial();
+      for (var i = 0; i < 4; i++) {
+        state = machine.skip(state, t0).nextState;
+      }
+      expect(state.currentRound, 3);
+      expect(state.sessionType, SessionType.focus);
+
+      final onBreak = machine.skip(state, t0).nextState;
+      final running = machine.startOrResume(onBreak, t0).nextState;
+      final result = machine.resetRounds(running);
+      expect(result.shouldCancelAlarm, isTrue);
+      expect(result.nextState.status, TimerStatus.idle);
+      expect(result.nextState.sessionType, SessionType.focus);
+      expect(result.nextState.currentRound, 1);
+      expect(result.nextState.activeTagId, 'deep-work');
+      expect(result.nextState.targetEndEpochMs, isNull);
+      expect(result.nextState.remainingMsAt(t0 + 99 * _min), 25 * _min);
+    });
+  });
+
   group('selection', () {
     const machine = PomodoroStateMachine(_settings);
 

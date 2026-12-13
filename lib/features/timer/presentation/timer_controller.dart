@@ -72,6 +72,17 @@ class TimerController extends ChangeNotifier {
   double get displayProgress =>
       _state.status == TimerStatus.completed ? 0 : _state.progressAt(_nowMs);
 
+  /// True when the current interval shows its full length (nothing used
+  /// yet), so Reset means starting the rounds over instead.
+  bool get isAtIntervalStart =>
+      _state.status == TimerStatus.idle ||
+      _state.status == TimerStatus.completed;
+
+  bool get canReset =>
+      !isAtIntervalStart ||
+      _state.currentRound != 1 ||
+      _state.sessionType != SessionType.focus;
+
   int get _nowMs => _clock().millisecondsSinceEpoch;
 
   Future<void> init() async {
@@ -134,6 +145,14 @@ class TimerController extends ChangeNotifier {
     return _apply(
       _machine.reset(_state),
       announcement: '${_typeLabel(_state.sessionType)} timer reset',
+    );
+  }
+
+  Future<void> resetRounds() {
+    _tapHaptic();
+    return _apply(
+      _machine.resetRounds(_state),
+      announcement: 'Started over from round 1',
     );
   }
 
