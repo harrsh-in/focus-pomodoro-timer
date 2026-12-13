@@ -28,12 +28,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    // AGP otherwise embeds a dependency-metadata blob encrypted with Google's
-    // key, which F-Droid's scanner rejects. Play only reads it from the bundle.
-    dependenciesInfo {
-        includeInApk = false
-    }
-
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.harrsh.pomodoro"

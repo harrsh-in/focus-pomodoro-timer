@@ -1,8 +1,7 @@
 # Release: Your Browser Steps
 
 Claude does everything on the Mac: version bump, release notes, checks, build,
-git tag and push, and the F-Droid recipe. These are the only steps you do, all
-in a browser.
+git tag and push. These are the only steps you do, all in a browser.
 
 ## Every release: Google Play
 
@@ -21,28 +20,6 @@ the `.aab` file path and the release notes text.
 6. Click **Save and publish** (or **Start rollout to Production**).
 
 Google reviews the update, usually within a day. Nothing else to do.
-
-F-Droid needs nothing per release: it picks up the git tag Claude pushes.
-
-## Once: submit to F-Droid
-
-1. Sign in to [GitLab](https://gitlab.com) with the account whose SSH key is on
-   this Mac.
-2. Open [fdroid/fdroiddata](https://gitlab.com/fdroid/fdroiddata), click
-   **Fork**, choose your username as the namespace, click **Fork project**.
-3. Tell Claude your GitLab username. Claude adds the app recipe, test-builds
-   it, and pushes a branch named `com.harrsh.pomodoro` to your fork.
-4. When Claude says it is pushed, open your fork on GitLab. Click
-   **Create merge request** on the banner for `com.harrsh.pomodoro`.
-   - Target: `fdroid/fdroiddata`, branch `master`.
-   - Description: choose the **App inclusion** template, then tick the boxes
-     Claude lists for you.
-   - Click **Create merge request**.
-5. F-Droid reviewers may comment. Paste each comment to Claude; Claude fixes
-   and pushes, and gives you a reply to post if one is needed.
-
-After the merge request is merged, the app shows up on F-Droid within about a
-week. Later releases need no F-Droid steps.
 
 ## Once: check the privacy policy link
 

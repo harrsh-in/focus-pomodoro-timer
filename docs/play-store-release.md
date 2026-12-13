@@ -39,8 +39,7 @@ print a warning. Play rejects debug-signed bundles.
    `versionCode` and must increase with every upload, e.g. `1.0.0+1` then
    `1.0.1+2`.
 2. Add release notes as
-   `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`. The same
-   file feeds F-Droid (see `docs/fdroid-release.md`).
+   `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`.
 3. Check and build:
 
    ```sh
@@ -103,8 +102,8 @@ complete before you can publish:
 | Government apps / Financial features / Health | Not applicable / None. |
 
 **Store listing** (Grow users > Store presence > Main store listing). The
-listing lives in `fastlane/metadata/android/en-US/`, shared with F-Droid. Edit
-it there and paste into Play Console, so the two stores stay in sync:
+listing lives in `fastlane/metadata/android/en-US/`. Edit it there and paste
+into Play Console, so the two stay in sync:
 
 - **App icon**: `images/icon.png`
 - **Feature graphic**: `images/featureGraphic.jpg`
