@@ -82,7 +82,7 @@ All foreground/background pairs follow WCAG 2.1 contrast standards (`>= 4.5:1` f
 | `bg.surface` | `#141417` | Cards, inactive pills, bottom sheets | `#09090B` | ~1.12:1 (`1dp` border) | Structural |
 | `bg.surfaceElevated` | `#1E1E24` | Active tab, pressed states, modals | `#09090B` | ~1.28:1 | Structural |
 | `border.subtle` | `#27272A` | Hairline dividers, card outlines, ring track | `#09090B` | ~1.48:1 | Decorative Divider |
-| `border.interactive` | `#52525B` | Unselected inputs, inactive chart bars | `#09090B` / `#141417` | **3.05:1** | Passes AA UI (`>= 3.0:1`) |
+| `border.interactive` | `#63636B` | Unselected inputs, inactive chart bars | `#09090B` / `#141417` | **3.34:1** / **3.09:1** | Passes AA UI (`>= 3.0:1`) |
 | `text.primary` | `#FAFAFA` | Timer digits, headings, primary labels | `#09090B` / `#141417` | **19.1:1** / **17.4:1** | Passes AAA (`>= 7.0:1`) |
 | `text.secondary` | `#A1A1AA` | Subtitles, inactive tabs, timestamps | `#09090B` / `#141417` | **7.7:1** / **7.0:1** | Passes AAA (`>= 7.0:1`) |
 | `text.muted` | `#71717A` | Disabled states & large watermarks only | `#09090B` | **4.1:1** | **Large Text Only (`>= 24px`)** |
@@ -138,7 +138,7 @@ Use a clean sans-serif typeface (such as **Inter** or system **Roboto**) with ta
 
 ### Screen 2: Stats & History
 1. **Top KPI Strip:** Three equal cards (`Today` focused duration, `Sessions` completed, `Streak` days) with tabular figures.
-2. **7-Day Focus Bar Chart Card (`180dp` height):** Vertical bars (`16dp` width, `4dp` top radius) for `Mon–Sun`; today uses `accent.focus`, prior days use `border.interactive` (`#52525B`, `3.05:1` UI contrast), zero-minute days render a `4dp` dot, plus a dashed daily target line.
+2. **7-Day Focus Bar Chart Card (`180dp` height):** Vertical bars (`16dp` width, `4dp` top radius) for `Mon–Sun`; today uses `accent.focus`, prior days use `border.interactive` (`#63636B`, `3.34:1` UI contrast), zero-minute days render a `4dp` dot, plus a dashed daily target line.
 3. **Tag Breakdown Strip:** Segmented horizontal bar (`8dp` height, `4dp` radius) and percentage legend per tag.
 4. **Session History Log:** Grouped by day (`Today`, `Yesterday`, date), showing tag dot + name + time window on the left and duration + `48dp × 48dp` delete button on the right.
 
