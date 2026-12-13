@@ -1,0 +1,11 @@
+Pomodoro is a minimalist focus timer built for deep work.
+
+• Focus, short break and long break intervals with automatic round tracking
+• On-time completion alerts with a gentle chime, even when your phone is idle
+• Tag your sessions: Deep Work, Coding, Study, Reading, or your own
+• Stats: today's focus time, daily streak, a 7-day chart, time per tag, and full session history
+• Adjustable durations, rounds per cycle, auto-start, keep-screen-awake
+• Dark and light themes that follow your system setting, with large, steady numerals
+• Accessible: TalkBack support, large touch targets, respects reduced motion
+
+Private by design: no account, no ads, no analytics, no internet access. Everything stays on your device.

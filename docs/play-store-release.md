@@ -38,7 +38,10 @@ print a warning. Play rejects debug-signed bundles.
 1. Bump `version` in `pubspec.yaml`. The number after `+` is the Android
    `versionCode` and must increase with every upload, e.g. `1.0.0+1` then
    `1.0.1+2`.
-2. Check and build:
+2. Add release notes as
+   `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`. The same
+   file feeds F-Droid (see `docs/fdroid-release.md`).
+3. Check and build:
 
    ```sh
    flutter analyze
@@ -46,13 +49,13 @@ print a warning. Play rejects debug-signed bundles.
    flutter build appbundle --release
    ```
 
-3. Confirm the bundle is signed with the upload key, not the debug key:
+4. Confirm the bundle is signed with the upload key, not the debug key:
 
    ```sh
    keytool -printcert -jarfile build/app/outputs/bundle/release/app-release.aab
    ```
 
-   The owner must be the name you entered in step 1, not `CN=Android Debug`.
+   The owner must be the name you entered in section 1, not `CN=Android Debug`.
 
 Output: `build/app/outputs/bundle/release/app-release.aab`. Native debug
 symbols are included in the bundle, so Play Console can symbolicate native
@@ -96,16 +99,19 @@ complete before you can publish:
 | Content rating | Run the questionnaire: category **Utility/Productivity**, answer No to all content questions. Expected: Everyone / PEGI 3. |
 | Target audience | 18 and over (or 13+). Do not include under-13 unless you want the Families policy requirements. |
 | Data safety | No data collected, no data shared. No account creation. |
-| Exact alarm permission | Declare `USE_EXACT_ALARM`. Reason: the app is a timer, and the session-end alert is core functionality that must fire on time. |
+| Exact alarm permission | No declaration: the app uses `SCHEDULE_EXACT_ALARM`, not `USE_EXACT_ALARM` (Play restricts that to alarm-clock and calendar apps). On Android 14+ it is not pre-granted; the app asks for **Alarms & reminders** after notification permission on the first **Start**, and falls back to inexact alarms if denied. |
 | Government apps / Financial features / Health | Not applicable / None. |
 
-**Store listing** (Grow users > Store presence > Main store listing):
+**Store listing** (Grow users > Store presence > Main store listing). The
+listing lives in `fastlane/metadata/android/en-US/`, shared with F-Droid. Edit
+it there and paste into Play Console, so the two stores stay in sync:
 
-- **App icon**: `media/store/play_icon_512.png`
-- **Feature graphic**: `media/store/feature_graphic_1024x500.jpg`
-- **Phone screenshots**: at least 2 (up to 8). Each side must be 320–3840 px,
-  and the long side at most 2× the short side. Capture from a phone, then crop
-  out the status and navigation bars to 1080×2160:
+- **App icon**: `images/icon.png`
+- **Feature graphic**: `images/featureGraphic.jpg`
+- **Phone screenshots**: `images/phoneScreenshots/`. At least 2 (up to 8).
+  Each side must be 320–3840 px, and the long side at most 2× the short side.
+  To replace one, capture from a phone, then crop out the status and
+  navigation bars to 1080×2160:
 
   ```sh
   adb exec-out screencap -p > timer.png
@@ -115,25 +121,8 @@ complete before you can publish:
   Suggested set: Timer idle, Timer running, Stats with a few days of data, Tag
   sheet, Settings.
 - **Category**: Productivity. **Contact email**: your support address.
-- **Short description** (max 80 characters):
-
-  > A calm, distraction-free Pomodoro timer. Offline, no ads, no account.
-
-- **Full description** (max 4000 characters):
-
-  > Pomodoro is a minimalist focus timer built for deep work.
-  >
-  > • Focus, short break and long break intervals with automatic round tracking
-  > • On-time completion alerts with a gentle chime, even when your phone is idle
-  > • Tag your sessions: Deep Work, Coding, Study, Reading, or your own
-  > • Stats: today's focus time, daily streak, a 7-day chart, time per tag, and
-  >   full session history
-  > • Adjustable durations, rounds per cycle, auto-start, keep-screen-awake
-  > • OLED-friendly dark design with large, steady numerals
-  > • Accessible: TalkBack support, large touch targets, respects reduced motion
-  >
-  > Private by design: no account, no ads, no analytics, no internet access.
-  > Everything stays on your device.
+- **Short description** (max 80 characters): `short_description.txt`
+- **Full description** (max 4000 characters): `full_description.txt`
 
 ## 4. Testing track
 
@@ -150,7 +139,7 @@ complete before you can publish:
 
 1. Test and release > Production > **Create new release**.
 2. Upload `app-release.aab`. Release name defaults to the version (`1.0.0`).
-3. Release notes, e.g. `First release.`
+3. Release notes: paste `changelogs/<versionCode>.txt` (section 2).
 4. Countries/regions: choose where to distribute.
 5. Review, then **Start rollout to Production**. A staged rollout (e.g. 20%)
    lets you watch Android vitals before reaching everyone.
