@@ -1,0 +1,39 @@
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pomodoro/core/platform/notification_service.dart';
+
+void main() {
+  test('chime channels play the bundled raw sound', () {
+    final channel = NotificationService.channelFor(
+      chimeId: 'woodblock',
+      vibrate: true,
+    );
+    expect(channel.id, 'timer_woodblock_vibrate');
+    expect(channel.playSound, isTrue);
+    expect(channel.sound, isA<RawResourceAndroidNotificationSound>());
+    expect(channel.sound!.sound, 'woodblock');
+    expect(channel.enableVibration, isTrue);
+  });
+
+  test('"none" and unknown chimes are silent', () {
+    for (final id in ['none', 'missing']) {
+      final channel = NotificationService.channelFor(
+        chimeId: id,
+        vibrate: false,
+      );
+      expect(channel.id, 'timer_none_silent');
+      expect(channel.playSound, isFalse);
+      expect(channel.sound, isNull);
+      expect(channel.enableVibration, isFalse);
+    }
+  });
+
+  test('every chime and vibration combination has its own channel', () {
+    final ids = {
+      for (final chime in ['soft_bell', 'woodblock', 'digital_pulse', 'none'])
+        for (final vibrate in [true, false])
+          NotificationService.channelFor(chimeId: chime, vibrate: vibrate).id,
+    };
+    expect(ids, hasLength(8));
+  });
+}

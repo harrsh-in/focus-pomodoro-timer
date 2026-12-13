@@ -1,4 +1,8 @@
-"""Synthesizes the completion chimes in assets/sounds/.
+"""Synthesizes the completion chimes.
+
+Each chime is written twice: assets/sounds/ for in-app playback and
+android/app/src/main/res/raw/ for notification channel sounds, so both paths
+play the identical file.
 
 Usage: python tool/generate_chimes.py   (standard library only)
 
@@ -16,7 +20,11 @@ from pathlib import Path
 
 RATE = 44100
 PEAK = 10 ** (-3 / 20)  # normalize to -3 dBFS
-OUT_DIR = Path(__file__).resolve().parent.parent / "assets" / "sounds"
+ROOT = Path(__file__).resolve().parent.parent
+OUT_DIRS = [
+    ROOT / "assets" / "sounds",
+    ROOT / "android" / "app" / "src" / "main" / "res" / "raw",
+]
 
 
 def silence(seconds):
@@ -76,15 +84,17 @@ def write(name, samples):
     frames = b"".join(
         struct.pack("<h", int(s / peak * PEAK * 32767)) for s in samples
     )
-    with wave.open(str(OUT_DIR / name), "wb") as f:
-        f.setnchannels(1)
-        f.setsampwidth(2)
-        f.setframerate(RATE)
-        f.writeframes(frames)
+    for out_dir in OUT_DIRS:
+        with wave.open(str(out_dir / name), "wb") as f:
+            f.setnchannels(1)
+            f.setsampwidth(2)
+            f.setframerate(RATE)
+            f.writeframes(frames)
 
 
 def main():
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    for out_dir in OUT_DIRS:
+        out_dir.mkdir(parents=True, exist_ok=True)
     write("soft_bell.wav", bell())
     write("woodblock.wav", knock() + silence(0.08) + knock() + silence(0.2))
     write(

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- bg.canvas from docs/ui-design.md: the app is dark-only, so the
+         launch window must never flash white before Flutter draws. -->
+    <color name="window_background">#09090B</color>
+</resources>

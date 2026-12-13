@@ -183,14 +183,15 @@ void main() {
     expect(wakelock.enabled, isTrue);
   });
 
-  test('chimes for a live completion but not a stale one', () async {
+  test('notifies a live completion but not a stale one', () async {
     await controller.init();
     await controller.startOrResume();
 
     now = now.add(const Duration(minutes: 25, milliseconds: 100));
     await Future<void>.delayed(const Duration(milliseconds: 250));
     expect(controller.state.status, TimerStatus.completed);
-    expect(audio.played, ['soft_bell']);
+    expect(notifications.shown, ['Focus session complete']);
+    expect(audio.played, isEmpty);
 
     await controller.startOrResume();
     setLifecycle(AppLifecycleState.inactive);
@@ -200,8 +201,21 @@ void main() {
     setLifecycle(AppLifecycleState.resumed);
     await Future<void>.delayed(Duration.zero);
     expect(controller.state.sessionType, SessionType.focus);
-    expect(audio.played, ['soft_bell']);
+    expect(notifications.shown, ['Focus session complete']);
   });
+
+  test(
+    'falls back to the in-app chime when notifications are blocked',
+    () async {
+      notifications.notificationsEnabled = false;
+      await controller.init();
+      await controller.startOrResume();
+
+      now = now.add(const Duration(minutes: 25, milliseconds: 100));
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      expect(audio.played, ['soft_bell']);
+    },
+  );
 
   test('settings apply now when idle, next interval when running', () async {
     await controller.init();

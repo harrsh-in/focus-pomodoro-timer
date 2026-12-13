@@ -109,6 +109,8 @@ class TimerController extends ChangeNotifier {
     if (_state.status != TimerStatus.running) {
       // Asked in context on the first Start, never at launch.
       unawaited(_notifications.requestPermissionOnce());
+      // The previous completion notification is no longer relevant.
+      unawaited(_notifications.cancelCompletion());
       _tapHaptic();
     }
     final result = _machine.startOrResume(_state, _nowMs);
@@ -219,12 +221,7 @@ class TimerController extends ChangeNotifier {
       final isFresh =
           now.millisecondsSinceEpoch - completed.completedAtMs <
           _freshCompletionMs;
-      if (isFresh) {
-        unawaited(_audio.playChime(settings.chimeId));
-        if (settings.hapticsEnabled) {
-          unawaited(HapticFeedback.heavyImpact());
-        }
-      }
+      if (isFresh) unawaited(_signalCompletion(_completionMessage(_state)));
       return _apply(
         result,
         announcement: '${_typeLabel(completed.sessionType)} session complete',
@@ -265,6 +262,8 @@ class TimerController extends ChangeNotifier {
           atEpochMs: alarmAt,
           title: title,
           body: body,
+          chimeId: settings.chimeId,
+          vibrate: settings.hapticsEnabled,
         ),
       );
     }
@@ -278,6 +277,21 @@ class TimerController extends ChangeNotifier {
     return ('Focus session complete', 'Time for a $next break.');
   }
 
+  /// The same notification as in the background, so sound and vibration are
+  /// identical everywhere. Its channel vibrates even when the system's touch
+  /// feedback is off, unlike HapticFeedback.
+  Future<void> _signalCompletion((String, String) message) async {
+    final (title, body) = message;
+    final shown = await _notifications.showCompletion(
+      title: title,
+      body: body,
+      chimeId: settings.chimeId,
+      vibrate: settings.hapticsEnabled,
+    );
+    if (!shown) await _audio.playChime(settings.chimeId);
+  }
+
+  /// Button feedback; Android drops it when system touch feedback is off.
   void _tapHaptic() {
     if (settings.hapticsEnabled) unawaited(HapticFeedback.lightImpact());
   }

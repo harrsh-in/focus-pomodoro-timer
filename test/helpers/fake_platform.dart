@@ -3,6 +3,8 @@ import 'package:pomodoro/core/platform/notification_service.dart';
 import 'package:pomodoro/core/platform/wakelock_service.dart';
 
 class FakeNotificationService implements NotificationService {
+  bool notificationsEnabled = true;
+  final shown = <String>[];
   int permissionRequests = 0;
   int? scheduledAtMs;
   String? scheduledTitle;
@@ -18,9 +20,22 @@ class FakeNotificationService implements NotificationService {
     required int atEpochMs,
     required String title,
     required String body,
+    required String chimeId,
+    required bool vibrate,
   }) async {
     scheduledAtMs = atEpochMs;
     scheduledTitle = title;
+  }
+
+  @override
+  Future<bool> showCompletion({
+    required String title,
+    required String body,
+    required String chimeId,
+    required bool vibrate,
+  }) async {
+    if (notificationsEnabled) shown.add(title);
+    return notificationsEnabled;
   }
 
   @override

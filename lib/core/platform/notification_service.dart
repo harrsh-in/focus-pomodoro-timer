@@ -2,6 +2,8 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import 'audio_service.dart';
+
 /// Schedules the single "interval finished" notification.
 class NotificationService {
   NotificationService(this._prefs, {FlutterLocalNotificationsPlugin? plugin})
@@ -9,20 +11,38 @@ class NotificationService {
 
   static const _completionId = 1;
   static const _permissionAskedKey = 'notification_permission_asked';
-  static const _channel = AndroidNotificationChannel(
-    'timer_complete',
-    'Timer alerts',
-    description: 'Alerts when a focus session or break ends',
-    importance: Importance.high,
-  );
+  static const _channelPrefix = 'timer_';
 
   final SharedPreferences _prefs;
   final FlutterLocalNotificationsPlugin _plugin;
+  String? _activeChannelId;
 
   AndroidFlutterLocalNotificationsPlugin? get _android => _plugin
       .resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin
       >();
+
+  /// Android fixes a channel's sound and vibration once it exists, so each
+  /// chime/vibration combination gets its own channel. The sound is the same
+  /// file the app plays in the foreground (res/raw copy of assets/sounds).
+  static AndroidNotificationChannel channelFor({
+    required String chimeId,
+    required bool vibrate,
+  }) {
+    final hasSound =
+        chimeId != AudioService.noneChimeId &&
+        AudioService.chimes.containsKey(chimeId);
+    final soundKey = hasSound ? chimeId : AudioService.noneChimeId;
+    return AndroidNotificationChannel(
+      '$_channelPrefix${soundKey}_${vibrate ? 'vibrate' : 'silent'}',
+      'Timer alerts',
+      description: 'Alerts when a focus session or break ends',
+      importance: Importance.high,
+      playSound: hasSound,
+      sound: hasSound ? RawResourceAndroidNotificationSound(chimeId) : null,
+      enableVibration: vibrate,
+    );
+  }
 
   Future<void> init() async {
     await _plugin.initialize(
@@ -30,7 +50,6 @@ class NotificationService {
         android: AndroidInitializationSettings('ic_stat_timer'),
       ),
     );
-    await _android?.createNotificationChannel(_channel);
   }
 
   /// Shows the system permission prompt the first time only; later calls
@@ -41,11 +60,37 @@ class NotificationService {
     await _android?.requestNotificationsPermission();
   }
 
+  /// Posts the completion notification now, for completions seen while the
+  /// app is open. Returns false when notifications are blocked, so the
+  /// caller can fall back to an in-app chime.
+  Future<bool> showCompletion({
+    required String title,
+    required String body,
+    required String chimeId,
+    required bool vibrate,
+  }) async {
+    final android = _android;
+    if (android == null ||
+        !(await android.areNotificationsEnabled() ?? false)) {
+      return false;
+    }
+    await _plugin.show(
+      id: _completionId,
+      title: title,
+      body: body,
+      notificationDetails: await _details(chimeId: chimeId, vibrate: vibrate),
+    );
+    return true;
+  }
+
   Future<void> scheduleCompletion({
     required int atEpochMs,
     required String title,
     required String body,
+    required String chimeId,
+    required bool vibrate,
   }) async {
+    final details = await _details(chimeId: chimeId, vibrate: vibrate);
     final canBeExact = await _android?.canScheduleExactNotifications() ?? false;
     await _plugin.zonedSchedule(
       id: _completionId,
@@ -54,16 +99,7 @@ class NotificationService {
         tz.UTC,
         atEpochMs,
       ),
-      notificationDetails: NotificationDetails(
-        android: AndroidNotificationDetails(
-          _channel.id,
-          _channel.name,
-          channelDescription: _channel.description,
-          importance: Importance.high,
-          priority: Priority.high,
-          category: AndroidNotificationCategory.alarm,
-        ),
-      ),
+      notificationDetails: details,
       // OEM battery layers (seen on OxygenOS) widen exactAllowWhileIdle
       // alarms by ~15 minutes; alarm-clock alarms are never deferred.
       androidScheduleMode: canBeExact
@@ -74,6 +110,42 @@ class NotificationService {
     );
   }
 
+  Future<NotificationDetails> _details({
+    required String chimeId,
+    required bool vibrate,
+  }) async {
+    final channel = channelFor(chimeId: chimeId, vibrate: vibrate);
+    await _useOnlyChannel(channel);
+    return NotificationDetails(
+      android: AndroidNotificationDetails(
+        channel.id,
+        channel.name,
+        channelDescription: channel.description,
+        importance: Importance.high,
+        priority: Priority.high,
+        category: AndroidNotificationCategory.alarm,
+        playSound: channel.playSound,
+        sound: channel.sound,
+        enableVibration: channel.enableVibration,
+      ),
+    );
+  }
+
   /// Cancels a pending alarm and removes it from the shade if already shown.
   Future<void> cancelCompletion() => _plugin.cancel(id: _completionId);
+
+  /// Creates [channel] and deletes other timer channels, so system settings
+  /// only ever list the one matching the current chime.
+  Future<void> _useOnlyChannel(AndroidNotificationChannel channel) async {
+    final android = _android;
+    if (android == null || channel.id == _activeChannelId) return;
+    await android.createNotificationChannel(channel);
+    final existing = await android.getNotificationChannels() ?? const [];
+    for (final other in existing) {
+      if (other.id.startsWith(_channelPrefix) && other.id != channel.id) {
+        await android.deleteNotificationChannel(channelId: other.id);
+      }
+    }
+    _activeChannelId = channel.id;
+  }
 }

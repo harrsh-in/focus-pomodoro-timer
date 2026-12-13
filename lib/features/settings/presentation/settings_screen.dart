@@ -96,6 +96,7 @@ class SettingsScreen extends StatelessWidget {
                 _ChimeRow(controller: controller),
                 _SwitchRow(
                   title: 'Haptic Feedback',
+                  subtitle: 'Vibrate when a session ends',
                   value: s.hapticsEnabled,
                   onChanged: (v) => update(s.copyWith(hapticsEnabled: v)),
                 ),
