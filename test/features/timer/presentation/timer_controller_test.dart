@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pomodoro/features/timer/data/tag_repository.dart';
 import 'package:pomodoro/features/timer/data/timer_snapshot_repository.dart';
@@ -6,6 +7,7 @@ import 'package:pomodoro/features/timer/domain/timer_models.dart';
 import 'package:pomodoro/features/timer/presentation/timer_controller.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../../../helpers/fake_platform.dart';
 import '../../../helpers/test_database.dart';
 
 void main() {
@@ -15,16 +17,29 @@ void main() {
   late DateTime now;
   late TimerController controller;
   late List<String> announced;
+  late FakeNotificationService notifications;
+  late FakeAudioService audio;
+  late FakeWakelockService wakelock;
 
   TimerController buildController() => TimerController(
     snapshotRepository: TimerSnapshotRepository(db),
     tagRepository: TagRepository(db),
+    notifications: notifications,
+    audio: audio,
+    wakelock: wakelock,
     clock: () => now,
   );
+
+  void setLifecycle(AppLifecycleState state) =>
+      WidgetsBinding.instance.handleAppLifecycleStateChanged(state);
 
   setUp(() async {
     db = await openTestDatabase();
     now = DateTime(2026, 12, 13, 9);
+    notifications = FakeNotificationService();
+    audio = FakeAudioService();
+    wakelock = FakeWakelockService();
+    setLifecycle(AppLifecycleState.resumed);
     controller = buildController();
     announced = [];
     controller.announcements.listen(announced.add);
@@ -133,5 +148,58 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     expect(controller.state.sessionType, SessionType.shortBreak);
     expect(announced, ['Skipped. Short break timer ready']);
+  });
+
+  test(
+    'first start asks for notification permission and holds wakelock',
+    () async {
+      await controller.init();
+      expect(notifications.permissionRequests, 0);
+      await controller.startOrResume();
+      expect(notifications.permissionRequests, 1);
+      expect(wakelock.enabled, isTrue);
+      await controller.pause();
+      expect(wakelock.enabled, isFalse);
+    },
+  );
+
+  test('schedules the alarm only while hidden', () async {
+    await controller.init();
+    await controller.startOrResume();
+    expect(notifications.scheduledAtMs, isNull);
+
+    setLifecycle(AppLifecycleState.inactive);
+    setLifecycle(AppLifecycleState.hidden);
+    expect(
+      notifications.scheduledAtMs,
+      now.millisecondsSinceEpoch + 25 * 60 * 1000,
+    );
+    expect(notifications.scheduledTitle, 'Focus session complete');
+    expect(wakelock.enabled, isFalse);
+
+    setLifecycle(AppLifecycleState.inactive);
+    setLifecycle(AppLifecycleState.resumed);
+    expect(notifications.scheduledAtMs, isNull);
+    expect(wakelock.enabled, isTrue);
+  });
+
+  test('chimes for a live completion but not a stale one', () async {
+    await controller.init();
+    await controller.startOrResume();
+
+    now = now.add(const Duration(minutes: 25, milliseconds: 100));
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    expect(controller.state.status, TimerStatus.completed);
+    expect(audio.played, ['soft_bell']);
+
+    await controller.startOrResume();
+    setLifecycle(AppLifecycleState.inactive);
+    setLifecycle(AppLifecycleState.hidden);
+    now = now.add(const Duration(hours: 1));
+    setLifecycle(AppLifecycleState.inactive);
+    setLifecycle(AppLifecycleState.resumed);
+    await Future<void>.delayed(Duration.zero);
+    expect(controller.state.sessionType, SessionType.focus);
+    expect(audio.played, ['soft_bell']);
   });
 }

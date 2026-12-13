@@ -4,6 +4,7 @@ import 'package:pomodoro/features/timer/data/timer_snapshot_repository.dart';
 import 'package:pomodoro/features/timer/presentation/timer_controller.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'fake_platform.dart';
 import 'test_database.dart';
 
 /// Opens an in-memory database and an initialized [TimerController].
@@ -16,6 +17,9 @@ Future<(Database, TimerController)> createTimerController(
     final controller = TimerController(
       snapshotRepository: TimerSnapshotRepository(db),
       tagRepository: TagRepository(db),
+      notifications: FakeNotificationService(),
+      audio: FakeAudioService(),
+      wakelock: FakeWakelockService(),
     );
     await controller.init();
     return (db, controller);

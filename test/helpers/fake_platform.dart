@@ -1,0 +1,48 @@
+import 'package:pomodoro/core/platform/audio_service.dart';
+import 'package:pomodoro/core/platform/notification_service.dart';
+import 'package:pomodoro/core/platform/wakelock_service.dart';
+
+class FakeNotificationService implements NotificationService {
+  int permissionRequests = 0;
+  int? scheduledAtMs;
+  String? scheduledTitle;
+
+  @override
+  Future<void> init() async {}
+
+  @override
+  Future<void> requestPermissionOnce() async => permissionRequests++;
+
+  @override
+  Future<void> scheduleCompletion({
+    required int atEpochMs,
+    required String title,
+    required String body,
+  }) async {
+    scheduledAtMs = atEpochMs;
+    scheduledTitle = title;
+  }
+
+  @override
+  Future<void> cancelCompletion() async {
+    scheduledAtMs = null;
+    scheduledTitle = null;
+  }
+}
+
+class FakeAudioService implements AudioService {
+  final played = <String>[];
+
+  @override
+  Future<void> playChime(String chimeId) async => played.add(chimeId);
+
+  @override
+  Future<void> dispose() async {}
+}
+
+class FakeWakelockService implements WakelockService {
+  bool enabled = false;
+
+  @override
+  Future<void> setEnabled(bool enabled) async => this.enabled = enabled;
+}

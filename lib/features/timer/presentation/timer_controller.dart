@@ -1,18 +1,26 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/platform/audio_service.dart';
+import '../../../core/platform/notification_service.dart';
+import '../../../core/platform/wakelock_service.dart';
 import '../../../core/utils/id_generator.dart';
 import '../data/tag_repository.dart';
 import '../data/timer_snapshot_repository.dart';
 import '../domain/pomodoro_state_machine.dart';
 import '../domain/timer_models.dart';
 
-/// Coordinates the state machine with persistence and the UI ticker.
+/// Coordinates the state machine with persistence, the UI ticker and
+/// platform effects (alarm notification, chime, haptics, wakelock).
 class TimerController extends ChangeNotifier {
   TimerController({
     required this._snapshotRepository,
     required this._tagRepository,
+    required this._notifications,
+    required this._audio,
+    required this._wakelock,
     TimerSettings settings = const TimerSettings(),
     DateTime Function()? clock,
   }) : _machine = PomodoroStateMachine(settings),
@@ -20,8 +28,15 @@ class TimerController extends ChangeNotifier {
 
   static const _tickInterval = Duration(milliseconds: 200);
 
+  /// Completions older than this were already signalled by the notification
+  /// (or happened while the app was closed), so they get no chime.
+  static const _freshCompletionMs = 2000;
+
   final TimerSnapshotRepository _snapshotRepository;
   final TagRepository _tagRepository;
+  final NotificationService _notifications;
+  final AudioService _audio;
+  final WakelockService _wakelock;
   final DateTime Function() _clock;
   final _announcements = StreamController<String>.broadcast();
 
@@ -32,6 +47,7 @@ class TimerController extends ChangeNotifier {
   AppLifecycleListener? _lifecycleListener;
   bool _isVisible = true;
   int? _lastShownSecond;
+  int? _alarmScheduledFor;
 
   TimerState get state => _state;
   List<WorkTag> get tags => _tags;
@@ -70,24 +86,31 @@ class TimerController extends ChangeNotifier {
     } else {
       _state = saved;
     }
+    // An alarm left by a previous process is stale: the app is visible now.
+    unawaited(_notifications.cancelCompletion());
     // Records and advances intervals that finished while the app was dead.
     await _tick();
-    _syncTicker();
+    _syncRuntime();
     _lifecycleListener = AppLifecycleListener(
       onShow: () {
         _isVisible = true;
         _tick();
-        _syncTicker();
+        _syncRuntime();
       },
       onHide: () {
         _isVisible = false;
-        _syncTicker();
+        _syncRuntime();
       },
     );
   }
 
   Future<void> startOrResume() {
     final wasPaused = _state.status == TimerStatus.paused;
+    if (_state.status != TimerStatus.running) {
+      // Asked in context on the first Start, never at launch.
+      unawaited(_notifications.requestPermissionOnce());
+      _tapHaptic();
+    }
     final result = _machine.startOrResume(_state, _nowMs);
     final label = _typeLabel(result.nextState.sessionType);
     return _apply(
@@ -96,17 +119,24 @@ class TimerController extends ChangeNotifier {
     );
   }
 
-  Future<void> pause() => _apply(
-    _machine.pause(_state, _nowMs),
-    announcement: '${_typeLabel(_state.sessionType)} timer paused',
-  );
+  Future<void> pause() {
+    _tapHaptic();
+    return _apply(
+      _machine.pause(_state, _nowMs),
+      announcement: '${_typeLabel(_state.sessionType)} timer paused',
+    );
+  }
 
-  Future<void> reset() => _apply(
-    _machine.reset(_state),
-    announcement: '${_typeLabel(_state.sessionType)} timer reset',
-  );
+  Future<void> reset() {
+    _tapHaptic();
+    return _apply(
+      _machine.reset(_state),
+      announcement: '${_typeLabel(_state.sessionType)} timer reset',
+    );
+  }
 
   Future<void> skip() {
+    _tapHaptic();
     final result = _machine.skip(_state, _nowMs);
     final next = result.nextState;
     final verb = next.status == TimerStatus.running ? 'started' : 'ready';
@@ -145,7 +175,7 @@ class TimerController extends ChangeNotifier {
     if (identical(result.nextState, _state)) return Future.value();
     _state = result.nextState;
     _lastShownSecond = null;
-    _syncTicker();
+    _syncRuntime();
     notifyListeners();
     if (announcement != null) _announcements.add(announcement);
     return _snapshotRepository.save(
@@ -164,6 +194,15 @@ class TimerController extends ChangeNotifier {
     );
     final completed = result.sessionToPersist;
     if (completed != null) {
+      final isFresh =
+          now.millisecondsSinceEpoch - completed.completedAtMs <
+          _freshCompletionMs;
+      if (isFresh) {
+        unawaited(_audio.playChime(settings.chimeId));
+        if (settings.hapticsEnabled) {
+          unawaited(HapticFeedback.heavyImpact());
+        }
+      }
       return _apply(
         result,
         announcement: '${_typeLabel(completed.sessionType)} session complete',
@@ -177,14 +216,48 @@ class TimerController extends ChangeNotifier {
     return Future.value();
   }
 
-  void _syncTicker() {
-    final shouldTick = _isVisible && _state.status == TimerStatus.running;
+  /// Derives ticker, wakelock and alarm from the current state. The alarm
+  /// exists only while the app is hidden; when visible, the ticker detects
+  /// completion and plays the chime instead.
+  void _syncRuntime() {
+    final isRunning = _state.status == TimerStatus.running;
+    final shouldTick = _isVisible && isRunning;
     if (shouldTick && _ticker == null) {
       _ticker = Timer.periodic(_tickInterval, (_) => _tick());
     } else if (!shouldTick) {
       _ticker?.cancel();
       _ticker = null;
     }
+
+    unawaited(_wakelock.setEnabled(shouldTick && settings.keepScreenAwake));
+
+    final alarmAt = !_isVisible && isRunning ? _state.targetEndEpochMs : null;
+    if (alarmAt == _alarmScheduledFor) return;
+    _alarmScheduledFor = alarmAt;
+    if (alarmAt == null) {
+      unawaited(_notifications.cancelCompletion());
+    } else {
+      final (title, body) = _completionMessage(_state);
+      unawaited(
+        _notifications.scheduleCompletion(
+          atEpochMs: alarmAt,
+          title: title,
+          body: body,
+        ),
+      );
+    }
+  }
+
+  static (String, String) _completionMessage(TimerState running) {
+    if (running.sessionType != SessionType.focus) {
+      return ('Break over', 'Ready for the next focus session.');
+    }
+    final next = running.currentRound >= running.totalRounds ? 'long' : 'short';
+    return ('Focus session complete', 'Time for a $next break.');
+  }
+
+  void _tapHaptic() {
+    if (settings.hapticsEnabled) unawaited(HapticFeedback.lightImpact());
   }
 
   static String _typeLabel(SessionType type) => switch (type) {
