@@ -43,7 +43,7 @@ F-Droid's update checker watches git tags. A tag is what triggers a build.
 
    ```sh
    git tag v1.0.1
-   git push origin main v1.0.1
+   git push origin master v1.0.1
    ```
 
    The tag's `pubspec.yaml` version must match the tag name. Never move or
