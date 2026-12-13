@@ -60,14 +60,16 @@ class _TimerScreenState extends State<TimerScreen> {
             final ringSize = _ringSize(constraints);
             return CustomScrollView(
               slivers: [
-                SliverPadding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppTheme.screenPadding,
-                    vertical: 16,
-                  ),
-                  // Fills the viewport when it fits, scrolls when it doesn't.
-                  sliver: SliverFillRemaining(
-                    hasScrollBody: false,
+                // Fills the viewport when it fits, scrolls when it doesn't.
+                // Padding sits inside: a SliverPadding around it would add
+                // the bottom inset past the viewport and always scroll.
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppTheme.screenPadding,
+                      vertical: 16,
+                    ),
                     child: Column(
                       children: [
                         ModeSegmentedBar(

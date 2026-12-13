@@ -87,7 +87,7 @@ abstract final class AppTheme {
         elevation: 0,
         backgroundColor: c.bgCanvas,
         surfaceTintColor: Colors.transparent,
-        indicatorColor: c.bgSurfaceElevated,
+        indicatorColor: Colors.transparent,
         overlayColor: const WidgetStatePropertyAll(Colors.transparent),
         labelTextStyle: WidgetStateProperty.resolveWith(
           (states) => t.labelPill.copyWith(
