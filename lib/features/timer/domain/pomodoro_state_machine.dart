@@ -84,9 +84,11 @@ class TimerState {
       currentRound: currentRound ?? this.currentRound,
       totalRounds: totalRounds ?? this.totalRounds,
       plannedDurationMs: plannedDurationMs ?? this.plannedDurationMs,
-      remainingMsWhenPaused: remainingMsWhenPaused ?? this.remainingMsWhenPaused,
-      targetEndEpochMs:
-          clearTargetEnd ? null : (targetEndEpochMs ?? this.targetEndEpochMs),
+      remainingMsWhenPaused:
+          remainingMsWhenPaused ?? this.remainingMsWhenPaused,
+      targetEndEpochMs: clearTargetEnd
+          ? null
+          : (targetEndEpochMs ?? this.targetEndEpochMs),
       lastCompletedSession: clearLastCompleted
           ? null
           : (lastCompletedSession ?? this.lastCompletedSession),
@@ -269,10 +271,7 @@ class PomodoroStateMachine {
 
   PomodoroMachineResult selectTag(TimerState state, String? tagId) {
     return PomodoroMachineResult(
-      nextState: state.copyWith(
-        activeTagId: tagId,
-        clearTag: tagId == null,
-      ),
+      nextState: state.copyWith(activeTagId: tagId, clearTag: tagId == null),
     );
   }
 
@@ -288,8 +287,9 @@ class PomodoroStateMachine {
 
     if (current.sessionType == SessionType.focus) {
       final isLongBreakDue = current.currentRound >= rounds;
-      final nextType =
-          isLongBreakDue ? SessionType.longBreak : SessionType.shortBreak;
+      final nextType = isLongBreakDue
+          ? SessionType.longBreak
+          : SessionType.shortBreak;
       final nextMs = settings.durationFor(nextType).inMilliseconds;
       return current.copyWith(
         sessionType: nextType,
@@ -303,9 +303,9 @@ class PomodoroStateMachine {
 
     final nextRound =
         current.sessionType == SessionType.longBreak ||
-                current.currentRound >= rounds
-            ? 1
-            : current.currentRound + 1;
+            current.currentRound >= rounds
+        ? 1
+        : current.currentRound + 1;
     final nextMs = settings.durationFor(SessionType.focus).inMilliseconds;
 
     return current.copyWith(

@@ -17,13 +17,12 @@ void main() {
     PomodoroStateMachine machine,
     TimerState state,
     int nowMs,
-  ) =>
-      machine.onTickOrAlarm(
-        state,
-        nowMs,
-        DateTime.fromMillisecondsSinceEpoch(nowMs),
-        idGenerator: nextId,
-      );
+  ) => machine.onTickOrAlarm(
+    state,
+    nowMs,
+    DateTime.fromMillisecondsSinceEpoch(nowMs),
+    idGenerator: nextId,
+  );
 
   /// Starts the current interval and lets it run to its target end.
   PomodoroMachineResult runToCompletion(
@@ -150,19 +149,21 @@ void main() {
       expect(completed.remainingMsAt(t0 + 99 * _min), 0);
     });
 
-    test('start after completion runs the prepared break, not the next focus',
-        () {
-      const machine = PomodoroStateMachine(_settings);
-      final completed = runToCompletion(machine, initial(), t0).nextState;
-      final now = t0 + 40 * _min;
-      final result = machine.startOrResume(completed, now);
-      expect(result.nextState.status, TimerStatus.running);
-      expect(result.nextState.sessionType, SessionType.shortBreak);
-      expect(result.nextState.currentRound, 1);
-      expect(result.nextState.targetEndEpochMs, now + 5 * _min);
-      expect(result.nextState.lastCompletedSession, isNull);
-      expect(result.shouldScheduleAlarm, isTrue);
-    });
+    test(
+      'start after completion runs the prepared break, not the next focus',
+      () {
+        const machine = PomodoroStateMachine(_settings);
+        final completed = runToCompletion(machine, initial(), t0).nextState;
+        final now = t0 + 40 * _min;
+        final result = machine.startOrResume(completed, now);
+        expect(result.nextState.status, TimerStatus.running);
+        expect(result.nextState.sessionType, SessionType.shortBreak);
+        expect(result.nextState.currentRound, 1);
+        expect(result.nextState.targetEndEpochMs, now + 5 * _min);
+        expect(result.nextState.lastCompletedSession, isNull);
+        expect(result.shouldScheduleAlarm, isTrue);
+      },
+    );
 
     test('honors a custom rounds-before-long-break count', () {
       const settings = TimerSettings(roundsBeforeLongBreak: 2);
@@ -177,7 +178,9 @@ void main() {
     });
 
     test('auto-start breaks starts the break at completion time', () {
-      const machine = PomodoroStateMachine(TimerSettings(autoStartBreaks: true));
+      const machine = PomodoroStateMachine(
+        TimerSettings(autoStartBreaks: true),
+      );
       final end = t0 + 25 * _min;
       final result = runToCompletion(machine, initial(), t0);
       expect(result.nextState.status, TimerStatus.running);
@@ -193,8 +196,11 @@ void main() {
       final afterFocus = runToCompletion(machine, initial(), t0).nextState;
       expect(afterFocus.status, TimerStatus.completed);
 
-      final afterBreak =
-          runToCompletion(machine, afterFocus, t0 + 30 * _min).nextState;
+      final afterBreak = runToCompletion(
+        machine,
+        afterFocus,
+        t0 + 30 * _min,
+      ).nextState;
       expect(afterBreak.status, TimerStatus.running);
       expect(afterBreak.sessionType, SessionType.focus);
       expect(afterBreak.currentRound, 2);
@@ -256,19 +262,21 @@ void main() {
   group('skip', () {
     const machine = PomodoroStateMachine(_settings);
 
-    test('skipping a running focus goes to an idle break without recording',
-        () {
-      final running = machine.startOrResume(initial(), t0).nextState;
-      final result = machine.skip(running, t0 + 3 * _min);
-      expect(result.sessionToPersist, isNull);
-      expect(result.shouldCancelAlarm, isTrue);
-      expect(result.shouldScheduleAlarm, isFalse);
-      expect(result.nextState.status, TimerStatus.idle);
-      expect(result.nextState.sessionType, SessionType.shortBreak);
-      expect(result.nextState.currentRound, 1);
-      expect(result.nextState.targetEndEpochMs, isNull);
-      expect(result.nextState.remainingMsAt(t0), 5 * _min);
-    });
+    test(
+      'skipping a running focus goes to an idle break without recording',
+      () {
+        final running = machine.startOrResume(initial(), t0).nextState;
+        final result = machine.skip(running, t0 + 3 * _min);
+        expect(result.sessionToPersist, isNull);
+        expect(result.shouldCancelAlarm, isTrue);
+        expect(result.shouldScheduleAlarm, isFalse);
+        expect(result.nextState.status, TimerStatus.idle);
+        expect(result.nextState.sessionType, SessionType.shortBreak);
+        expect(result.nextState.currentRound, 1);
+        expect(result.nextState.targetEndEpochMs, isNull);
+        expect(result.nextState.remainingMsAt(t0), 5 * _min);
+      },
+    );
 
     test('skipping a short break advances the round', () {
       final onBreak = machine.skip(initial(), t0).nextState;
@@ -333,7 +341,10 @@ void main() {
     const machine = PomodoroStateMachine(_settings);
 
     test('selecting a session type loads its full duration', () {
-      final result = machine.selectSessionType(initial(), SessionType.longBreak);
+      final result = machine.selectSessionType(
+        initial(),
+        SessionType.longBreak,
+      );
       expect(result.nextState.status, TimerStatus.idle);
       expect(result.nextState.sessionType, SessionType.longBreak);
       expect(result.nextState.plannedDurationMs, 15 * _min);
@@ -356,15 +367,15 @@ void main() {
     const machine = PomodoroStateMachine(_settings);
 
     TimerState runningSnapshot({required int targetEnd}) => TimerState(
-          status: TimerStatus.running,
-          sessionType: SessionType.focus,
-          activeTagId: 'coding',
-          currentRound: 2,
-          totalRounds: 4,
-          plannedDurationMs: 25 * _min,
-          remainingMsWhenPaused: 25 * _min,
-          targetEndEpochMs: targetEnd,
-        );
+      status: TimerStatus.running,
+      sessionType: SessionType.focus,
+      activeTagId: 'coding',
+      currentRound: 2,
+      totalRounds: 4,
+      plannedDurationMs: 25 * _min,
+      remainingMsWhenPaused: 25 * _min,
+      targetEndEpochMs: targetEnd,
+    );
 
     test('a still-running snapshot resumes counting toward its target end', () {
       final snapshot = runningSnapshot(targetEnd: t0 + 10 * _min);
@@ -373,26 +384,28 @@ void main() {
       expect(result.nextState.remainingMsAt(t0), 10 * _min);
     });
 
-    test('an interval that ended while terminated is recorded and advanced',
-        () {
-      final end = DateTime(2026, 12, 13, 23, 50).millisecondsSinceEpoch;
-      final localNow = DateTime(2026, 12, 14, 8);
-      final result = machine.onTickOrAlarm(
-        runningSnapshot(targetEnd: end),
-        localNow.millisecondsSinceEpoch,
-        localNow,
-        idGenerator: () => 'restored',
-      );
+    test(
+      'an interval that ended while terminated is recorded and advanced',
+      () {
+        final end = DateTime(2026, 12, 13, 23, 50).millisecondsSinceEpoch;
+        final localNow = DateTime(2026, 12, 14, 8);
+        final result = machine.onTickOrAlarm(
+          runningSnapshot(targetEnd: end),
+          localNow.millisecondsSinceEpoch,
+          localNow,
+          idGenerator: () => 'restored',
+        );
 
-      final record = result.sessionToPersist!;
-      expect(record.id, 'restored');
-      expect(record.tagId, 'coding');
-      expect(record.completedAtMs, end);
-      expect(record.localDayKey, '2026-12-13');
-      expect(result.nextState.status, TimerStatus.completed);
-      expect(result.nextState.sessionType, SessionType.shortBreak);
-      expect(result.nextState.currentRound, 2);
-    });
+        final record = result.sessionToPersist!;
+        expect(record.id, 'restored');
+        expect(record.tagId, 'coding');
+        expect(record.completedAtMs, end);
+        expect(record.localDayKey, '2026-12-13');
+        expect(result.nextState.status, TimerStatus.completed);
+        expect(result.nextState.sessionType, SessionType.shortBreak);
+        expect(result.nextState.currentRound, 2);
+      },
+    );
 
     test('a paused snapshot keeps its frozen remaining time', () {
       final snapshot = runningSnapshot(targetEnd: t0).copyWith(

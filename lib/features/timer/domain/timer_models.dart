@@ -18,12 +18,12 @@ class WorkTag {
   });
 
   Map<String, Object?> toMap() => {
-        'id': id,
-        'name': name,
-        'color_hex': colorHex,
-        'is_custom': isCustom ? 1 : 0,
-        'sort_order': sortOrder,
-      };
+    'id': id,
+    'name': name,
+    'color_hex': colorHex,
+    'is_custom': isCustom ? 1 : 0,
+    'sort_order': sortOrder,
+  };
 }
 
 class FocusSessionRecord {
@@ -53,14 +53,14 @@ class FocusSessionRecord {
   }
 
   Map<String, Object?> toMap() => {
-        'id': id,
-        'tag_id': tagId,
-        'session_type': sessionType.name,
-        'planned_duration_sec': plannedDurationSec,
-        'actual_duration_sec': actualDurationSec,
-        'completed_at_ms': completedAtMs,
-        'local_day_key': localDayKey,
-      };
+    'id': id,
+    'tag_id': tagId,
+    'session_type': sessionType.name,
+    'planned_duration_sec': plannedDurationSec,
+    'actual_duration_sec': actualDurationSec,
+    'completed_at_ms': completedAtMs,
+    'local_day_key': localDayKey,
+  };
 }
 
 class TimerSettings {
