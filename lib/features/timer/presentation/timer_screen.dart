@@ -1,0 +1,276 @@
+import 'dart:async';
+
+import 'package:flutter/semantics.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/app_typography.dart';
+import '../../../core/utils/time_formatter.dart';
+import '../domain/timer_models.dart';
+import 'timer_controller.dart';
+import 'widgets/circular_timer_ring.dart';
+import 'widgets/mode_segmented_bar.dart';
+import 'widgets/tag_selector_sheet.dart';
+
+class TimerScreen extends StatefulWidget {
+  const TimerScreen({super.key, required this.controller});
+
+  final TimerController controller;
+
+  @override
+  State<TimerScreen> createState() => _TimerScreenState();
+}
+
+class _TimerScreenState extends State<TimerScreen> {
+  StreamSubscription<String>? _announcements;
+
+  @override
+  void initState() {
+    super.initState();
+    _announcements = widget.controller.announcements.listen(_announce);
+  }
+
+  @override
+  void dispose() {
+    _announcements?.cancel();
+    super.dispose();
+  }
+
+  void _announce(String message) {
+    if (!mounted) return;
+    SemanticsService.sendAnnouncement(
+      View.of(context),
+      message,
+      Directionality.of(context),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = widget.controller;
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        final state = controller.state;
+        final isRunning = state.status == TimerStatus.running;
+        return LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppTheme.screenPadding,
+              vertical: 16,
+            ),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: constraints.maxHeight - 32,
+              ),
+              child: Column(
+                children: [
+                  ModeSegmentedBar(
+                    selected: state.sessionType,
+                    onSelected: isRunning ? null : controller.selectSessionType,
+                  ),
+                  const SizedBox(height: 16),
+                  TagSelectorPill(
+                    tag: controller.activeTag,
+                    onTap: () => showTagSelectorSheet(context, controller),
+                  ),
+                  const SizedBox(height: 32),
+                  _TimerRing(controller: controller),
+                  const SizedBox(height: 32),
+                  _Controls(controller: controller),
+                  const SizedBox(height: 16),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _TimerRing extends StatelessWidget {
+  const _TimerRing({required this.controller});
+
+  final TimerController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = controller.state;
+    final remainingMs = controller.displayRemainingMs;
+    final roundLabel = 'ROUND ${state.currentRound} OF ${state.totalRounds}';
+    final typeLabel = switch (state.sessionType) {
+      SessionType.focus => 'Focus',
+      SessionType.shortBreak => 'Short break',
+      SessionType.longBreak => 'Long break',
+    };
+    // Whole minutes only, so screen readers never track per-second changes.
+    final spokenRemaining = spokenDuration(
+      Duration(minutes: (remainingMs / Duration.millisecondsPerMinute).ceil()),
+    );
+
+    return Semantics(
+      label:
+          '$typeLabel, about $spokenRemaining remaining, '
+          'round ${state.currentRound} of ${state.totalRounds}',
+      excludeSemantics: true,
+      child: CircularTimerRing(
+        progress: controller.displayProgress,
+        color: state.sessionType == SessionType.focus
+            ? AppColors.accentFocus
+            : AppColors.accentBreak,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                formatCountdown(remainingMs),
+                style: AppTypography.displayTimer,
+                maxLines: 1,
+              ),
+            ),
+            const SizedBox(height: 4),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                roundLabel,
+                style: AppTypography.captionMono,
+                maxLines: 1,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Controls extends StatelessWidget {
+  const _Controls({required this.controller});
+
+  final TimerController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final status = controller.state.status;
+    final isRunning = status == TimerStatus.running;
+    final primaryLabel = switch (status) {
+      TimerStatus.running => 'Pause',
+      TimerStatus.paused => 'Resume',
+      TimerStatus.idle || TimerStatus.completed => 'Start',
+    };
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        _CircleButton(
+          icon: Icons.refresh,
+          label: 'Reset',
+          onPressed: controller.reset,
+        ),
+        const SizedBox(width: 16),
+        // Shrinks below 148dp on narrow screens or large display sizes.
+        Flexible(
+          child: _PrimaryPill(
+            label: primaryLabel,
+            isRunning: isRunning,
+            onPressed: isRunning ? controller.pause : controller.startOrResume,
+          ),
+        ),
+        const SizedBox(width: 16),
+        _CircleButton(
+          icon: Icons.skip_next,
+          label: 'Skip',
+          onPressed: controller.skip,
+        ),
+      ],
+    );
+  }
+}
+
+class _CircleButton extends StatelessWidget {
+  const _CircleButton({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: Material(
+        color: AppColors.bgSurface,
+        shape: const CircleBorder(
+          side: BorderSide(color: AppColors.borderSubtle),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPressed,
+          child: SizedBox.square(
+            dimension: AppTheme.minTouchTarget,
+            child: Icon(icon, color: AppColors.textPrimary, size: 22),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PrimaryPill extends StatelessWidget {
+  const _PrimaryPill({
+    required this.label,
+    required this.isRunning,
+    required this.onPressed,
+  });
+
+  final String label;
+  final bool isRunning;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: Material(
+        color: isRunning ? AppColors.bgSurfaceElevated : AppColors.accentFocus,
+        shape: StadiumBorder(
+          side: isRunning
+              ? const BorderSide(color: AppColors.borderInteractive)
+              : BorderSide.none,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPressed,
+          child: SizedBox(
+            width: 148,
+            height: 56,
+            child: Center(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.bodyPrimary.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: isRunning
+                      ? AppColors.textPrimary
+                      : AppColors.accentFocusOnFill,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

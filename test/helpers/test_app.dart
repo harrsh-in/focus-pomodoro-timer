@@ -1,0 +1,23 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pomodoro/features/timer/data/tag_repository.dart';
+import 'package:pomodoro/features/timer/data/timer_snapshot_repository.dart';
+import 'package:pomodoro/features/timer/presentation/timer_controller.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'test_database.dart';
+
+/// Opens an in-memory database and an initialized [TimerController].
+/// Real async work must run outside the widget test's fake async zone.
+Future<(Database, TimerController)> createTimerController(
+  WidgetTester tester,
+) async {
+  return (await tester.runAsync(() async {
+    final db = await openTestDatabase();
+    final controller = TimerController(
+      snapshotRepository: TimerSnapshotRepository(db),
+      tagRepository: TagRepository(db),
+    );
+    await controller.init();
+    return (db, controller);
+  }))!;
+}

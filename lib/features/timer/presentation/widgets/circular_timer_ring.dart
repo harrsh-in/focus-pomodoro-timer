@@ -1,0 +1,90 @@
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../core/theme/app_colors.dart';
+
+/// 260dp progress ring with centered content. Progress and color changes
+/// animate briefly, or snap when the platform disables animations.
+class CircularTimerRing extends StatelessWidget {
+  const CircularTimerRing({
+    super.key,
+    required this.progress,
+    required this.color,
+    required this.child,
+  });
+
+  static const size = 260.0;
+  static const _strokeWidth = 6.0;
+
+  final double progress;
+  final Color color;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 250);
+
+    return SizedBox.square(
+      dimension: size,
+      child: TweenAnimationBuilder<Color?>(
+        tween: ColorTween(end: color),
+        duration: duration,
+        builder: (context, animatedColor, _) => TweenAnimationBuilder<double>(
+          tween: Tween(end: progress),
+          duration: duration,
+          builder: (context, animatedProgress, _) => CustomPaint(
+            painter: _RingPainter(
+              progress: animatedProgress,
+              color: animatedColor ?? color,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(32),
+              child: Center(child: child),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RingPainter extends CustomPainter {
+  const _RingPainter({required this.progress, required this.color});
+
+  final double progress;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const stroke = CircularTimerRing._strokeWidth;
+    final rect = Rect.fromLTWH(
+      stroke / 2,
+      stroke / 2,
+      size.width - stroke,
+      size.height - stroke,
+    );
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke;
+
+    canvas.drawOval(rect, paint..color = AppColors.borderSubtle);
+
+    if (progress <= 0) return;
+    canvas.drawArc(
+      rect,
+      -math.pi / 2,
+      2 * math.pi * progress.clamp(0.0, 1.0),
+      false,
+      paint
+        ..color = color
+        ..strokeCap = StrokeCap.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) =>
+      old.progress != progress || old.color != color;
+}

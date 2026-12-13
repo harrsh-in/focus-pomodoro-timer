@@ -1,9 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pomodoro/app.dart';
 
+import 'helpers/test_app.dart';
+
 void main() {
   testWidgets('shows the three navigation tabs', (tester) async {
-    await tester.pumpWidget(const PomodoroApp());
+    final (db, controller) = await createTimerController(tester);
+    addTearDown(() => tester.runAsync(db.close));
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(PomodoroApp(timerController: controller));
     expect(find.text('Timer'), findsOneWidget);
     expect(find.text('Stats'), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);

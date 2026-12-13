@@ -2,9 +2,13 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
+import 'features/timer/presentation/timer_controller.dart';
+import 'features/timer/presentation/timer_screen.dart';
 
 class PomodoroApp extends StatelessWidget {
-  const PomodoroApp({super.key});
+  const PomodoroApp({super.key, required this.timerController});
+
+  final TimerController timerController;
 
   @override
   Widget build(BuildContext context) {
@@ -14,13 +18,15 @@ class PomodoroApp extends StatelessWidget {
       theme: AppTheme.dark,
       darkTheme: AppTheme.dark,
       themeMode: ThemeMode.dark,
-      home: const AppShell(),
+      home: AppShell(timerController: timerController),
     );
   }
 }
 
 class AppShell extends StatefulWidget {
-  const AppShell({super.key});
+  const AppShell({super.key, required this.timerController});
+
+  final TimerController timerController;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -36,10 +42,10 @@ class _AppShellState extends State<AppShell> {
         bottom: false,
         child: IndexedStack(
           index: _tabIndex,
-          children: const [
-            SizedBox.expand(),
-            SizedBox.expand(),
-            SizedBox.expand(),
+          children: [
+            TimerScreen(controller: widget.timerController),
+            const SizedBox.expand(),
+            const SizedBox.expand(),
           ],
         ),
       ),

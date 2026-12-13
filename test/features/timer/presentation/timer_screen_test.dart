@@ -1,0 +1,81 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:pomodoro/core/theme/app_theme.dart';
+import 'package:pomodoro/features/timer/domain/timer_models.dart';
+import 'package:pomodoro/features/timer/presentation/timer_controller.dart';
+import 'package:pomodoro/features/timer/presentation/timer_screen.dart';
+
+import '../../../helpers/test_app.dart';
+
+void main() {
+  Future<TimerController> pumpScreen(WidgetTester tester) async {
+    final (db, controller) = await createTimerController(tester);
+    addTearDown(() => tester.runAsync(db.close));
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        home: Scaffold(body: TimerScreen(controller: controller)),
+      ),
+    );
+    return controller;
+  }
+
+  testWidgets('shows an idle focus timer', (tester) async {
+    await pumpScreen(tester);
+    expect(find.text('25:00'), findsOneWidget);
+    expect(find.text('ROUND 1 OF 4'), findsOneWidget);
+    expect(find.text('Start'), findsOneWidget);
+    expect(find.text('Deep Work'), findsOneWidget);
+  });
+
+  testWidgets('start toggles the primary button to pause', (tester) async {
+    final controller = await pumpScreen(tester);
+    await tester.tap(find.text('Start'));
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pump();
+    expect(controller.state.status, TimerStatus.running);
+    expect(find.text('Pause'), findsOneWidget);
+  });
+
+  testWidgets('switching mode shows that interval', (tester) async {
+    await pumpScreen(tester);
+    await tester.tap(find.text('Long Break'));
+    await tester.pump();
+    expect(find.text('15:00'), findsOneWidget);
+  });
+
+  testWidgets('tag sheet selects a preset tag', (tester) async {
+    final controller = await pumpScreen(tester);
+    await tester.tap(find.text('Deep Work'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Coding'));
+    await tester.pumpAndSettle();
+    expect(controller.activeTag?.name, 'Coding');
+  });
+
+  testWidgets('fits a 320dp wide screen at 1.35x font scale', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 1080 / 320;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.35;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    await pumpScreen(tester);
+    expect(tester.takeException(), isNull);
+    expect(find.text('Short Break'), findsOneWidget);
+  });
+
+  testWidgets('meets tap target, label and contrast guidelines', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await pumpScreen(tester);
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(textContrastGuideline));
+    expect(find.bySemanticsLabel('Reset'), findsOneWidget);
+    expect(find.bySemanticsLabel('Skip'), findsOneWidget);
+    handle.dispose();
+  });
+}

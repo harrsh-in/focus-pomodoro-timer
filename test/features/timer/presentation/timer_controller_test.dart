@@ -1,0 +1,137 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pomodoro/features/timer/data/tag_repository.dart';
+import 'package:pomodoro/features/timer/data/timer_snapshot_repository.dart';
+import 'package:pomodoro/features/timer/domain/pomodoro_state_machine.dart';
+import 'package:pomodoro/features/timer/domain/timer_models.dart';
+import 'package:pomodoro/features/timer/presentation/timer_controller.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import '../../../helpers/test_database.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late Database db;
+  late DateTime now;
+  late TimerController controller;
+  late List<String> announced;
+
+  TimerController buildController() => TimerController(
+    snapshotRepository: TimerSnapshotRepository(db),
+    tagRepository: TagRepository(db),
+    clock: () => now,
+  );
+
+  setUp(() async {
+    db = await openTestDatabase();
+    now = DateTime(2026, 12, 13, 9);
+    controller = buildController();
+    announced = [];
+    controller.announcements.listen(announced.add);
+  });
+
+  tearDown(() async {
+    controller.dispose();
+    await db.close();
+  });
+
+  Future<TimerState?> savedSnapshot() => TimerSnapshotRepository(db).load();
+
+  test(
+    'first launch starts idle on the first preset tag and persists',
+    () async {
+      await controller.init();
+      expect(controller.state.status, TimerStatus.idle);
+      expect(controller.activeTag?.name, 'Deep Work');
+      expect(controller.displayRemainingMs, 25 * 60 * 1000);
+      expect((await savedSnapshot())!.status, TimerStatus.idle);
+    },
+  );
+
+  test('start, pause and resume persist and announce transitions', () async {
+    await controller.init();
+
+    await controller.startOrResume();
+    expect(
+      (await savedSnapshot())!.targetEndEpochMs,
+      now.millisecondsSinceEpoch + 25 * 60 * 1000,
+    );
+
+    now = now.add(const Duration(minutes: 10));
+    expect(controller.displayRemainingMs, 15 * 60 * 1000);
+
+    await controller.pause();
+    expect((await savedSnapshot())!.remainingMsWhenPaused, 15 * 60 * 1000);
+
+    await controller.startOrResume();
+    await Future<void>.delayed(Duration.zero);
+    expect(announced, [
+      'Focus timer started',
+      'Focus timer paused',
+      'Focus timer resumed',
+    ]);
+  });
+
+  test('cold start records an interval that finished while closed', () async {
+    final end = now.subtract(const Duration(hours: 1));
+    await TimerSnapshotRepository(db).save(
+      TimerState(
+        status: TimerStatus.running,
+        sessionType: SessionType.focus,
+        activeTagId: 'coding',
+        currentRound: 1,
+        totalRounds: 4,
+        plannedDurationMs: 25 * 60 * 1000,
+        remainingMsWhenPaused: 25 * 60 * 1000,
+        targetEndEpochMs: end.millisecondsSinceEpoch,
+      ),
+    );
+
+    await controller.init();
+
+    expect(controller.state.status, TimerStatus.completed);
+    expect(controller.state.sessionType, SessionType.shortBreak);
+    // Completed shows the prepared break, ready to start.
+    expect(controller.displayRemainingMs, 5 * 60 * 1000);
+    expect(controller.displayProgress, 0);
+
+    final sessions = await db.query('focus_sessions');
+    expect(sessions.single['tag_id'], 'coding');
+    expect(sessions.single['completed_at_ms'], end.millisecondsSinceEpoch);
+    expect((await savedSnapshot())!.status, TimerStatus.completed);
+  });
+
+  test('reopening after completion does not record it twice', () async {
+    await controller.init();
+    await controller.startOrResume();
+    now = now.add(const Duration(minutes: 30));
+
+    final reopened = buildController();
+    await reopened.init();
+    final again = buildController();
+    await again.init();
+    reopened.dispose();
+    again.dispose();
+
+    expect(await db.query('focus_sessions'), hasLength(1));
+  });
+
+  test('creating a tag adds and selects it', () async {
+    await controller.init();
+    final tag = await controller.createTag(
+      name: 'Writing',
+      colorHex: 0xFFFBBF24,
+    );
+    expect(controller.tags.last.id, tag.id);
+    expect(controller.activeTag?.name, 'Writing');
+    expect((await savedSnapshot())!.activeTagId, tag.id);
+  });
+
+  test('skip announces the next interval', () async {
+    await controller.init();
+    await controller.skip();
+    await Future<void>.delayed(Duration.zero);
+    expect(controller.state.sessionType, SessionType.shortBreak);
+    expect(announced, ['Skipped. Short break timer ready']);
+  });
+}
