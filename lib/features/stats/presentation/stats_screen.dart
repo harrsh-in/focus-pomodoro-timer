@@ -276,6 +276,9 @@ class _TagBreakdown extends StatelessWidget {
             child: SizedBox(
               height: 8,
               child: Row(
+                // Childless ColoredBox takes the smallest height it is
+                // allowed; stretch makes each segment fill the 8dp strip.
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   for (final t in totals)
                     Expanded(

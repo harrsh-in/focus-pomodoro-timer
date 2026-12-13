@@ -58,6 +58,11 @@ void main() {
     expect(find.text('1d'), findsOneWidget);
     expect(find.text('Target 1h 40m'), findsOneWidget);
     expect(find.text('100%'), findsOneWidget);
+    final segment = find.descendant(
+      of: find.byType(ClipRRect),
+      matching: find.byType(ColoredBox),
+    );
+    expect(tester.getSize(segment.first).height, 8);
     expect(find.text('Today'), findsWidgets);
     expect(find.text('Coding'), findsWidgets);
     expect(find.text('9:00 AM – 9:25 AM'), findsOneWidget);
