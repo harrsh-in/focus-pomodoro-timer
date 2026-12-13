@@ -140,14 +140,14 @@ Use a clean sans-serif typeface (such as **Inter** or system **Roboto**) with ta
 - **Screen Margins:** `20dp` horizontal padding across screens.
 - **Cards:** `16dp` internal padding, `12dp` corner radius, `1dp` solid `border.subtle` (`#27272A`) stroke, zero drop shadows.
 - **Touch Targets:** Minimum `48dp × 48dp` interactive hit box on all buttons, pills, switches, and delete triggers, with at least `8dp` spacing between adjacent targets.
-- **Navigation Bar:** Persistent bottom bar (`64dp` height + system inset, `bg.canvas` background, `1dp` top `border.subtle` border) with 3 tabs: **Timer**, **Stats**, and **Settings**.
+- **Navigation Bar:** Persistent bottom bar (`64dp` height + system inset, `bg.canvas` background, `1dp` top `border.subtle` border) with 3 tabs: **Timer**, **Stats**, and **Settings**. Active tab uses a filled icon and `text.primary`; inactive tabs use outlined icons and `text.secondary`. No ripple.
 
 ---
 
 ## 6. Screen-by-Screen Specifications
 
 ### Screen 1: Timer (Home)
-1. **Top Mode Segmented Control (`48dp` height, `bg.surface`, `12dp` radius):** Three tabs (`Focus`, `Short Break`, `Long Break`). Active tab uses `bg.surfaceElevated`, `1dp` `border.interactive`, and `text.primary`.
+1. **Top Mode Segmented Control (`48dp` height, `bg.surface`, `12dp` radius):** Three tabs (`Focus`, `Short Break`, `Long Break`). Active tab uses `bg.surfaceElevated`, `1dp` `border.interactive`, and `text.primary`; the active indicator slides between tabs (`250ms`, ease-out) with no ripple.
 2. **Active Tag Selector (`48dp` touch target, `16dp` below mode bar):** Pill (`bg.surface`, `1dp` `border.subtle`, `999dp` radius) displaying an `8dp` tag dot, tag label, and chevron. Opens a bottom sheet with preset tags (`Deep Work`, `Coding`, `Study`, `Reading`) and `+ New Tag`.
 3. **Hero Circular Progress Ring (adaptive, `200–320dp` square; reference size `260dp`):**
    - Size: the largest square that fits the content width and the height left by the other controls, capped at `320dp`. Width is a hard limit; below `200dp` of available height the screen scrolls instead of shrinking further.
