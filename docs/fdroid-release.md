@@ -54,7 +54,7 @@ own, usually within a day, and publishes the build a few days later.
 
 ## 3. fdroiddata: inclusion request (first release only)
 
-1. Make sure tag `v1.0.0` exists on GitHub (section 2).
+1. Make sure tag `v1.1.0` exists on GitHub (section 2).
 2. Create a GitLab account, fork
    [fdroid/fdroiddata](https://gitlab.com/fdroid/fdroiddata), then clone the
    fork with a shallow history (the full repository is large):
@@ -80,9 +80,9 @@ own, usually within a day, and publishes the build a few days later.
    Repo: https://github.com/harrsh-in/focus-pomodoro-timer.git
 
    Builds:
-     - versionName: 1.0.0
-       versionCode: 2
-       commit: v1.0.0
+     - versionName: 1.1.0
+       versionCode: 3
+       commit: v1.1.0
        output: build/app/outputs/flutter-apk/app-release.apk
        srclibs:
          - flutter@3.50.3
@@ -100,8 +100,8 @@ own, usually within a day, and publishes the build a few days later.
    AutoUpdateMode: Version
    UpdateCheckMode: Tags
    UpdateCheckData: pubspec.yaml|version:\s.+\+(\d+)|.|version:\s(.+)\+
-   CurrentVersion: 1.0.0
-   CurrentVersionCode: 2
+   CurrentVersion: 1.1.0
+   CurrentVersionCode: 3
    ```
 
    - `flutter@3.50.3` must match the Flutter version the tag builds with
@@ -134,7 +134,7 @@ own, usually within a day, and publishes the build a few days later.
    ```
 
    `rewritemeta` normalizes the YAML formatting; keep its changes.
-   `checkupdates` must report version `1.0.0` / code `2` from the tag.
+   `checkupdates` must report version `1.1.0` / code `3` from the tag.
 
 5. Commit the recipe, push the branch to your fork, and open a merge request
    against `fdroid/fdroiddata` using the **App inclusion** template. Answer
