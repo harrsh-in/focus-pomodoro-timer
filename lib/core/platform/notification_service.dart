@@ -52,12 +52,21 @@ class NotificationService {
     );
   }
 
-  /// Shows the system permission prompt the first time only; later calls
+  /// Shows the system permission prompts the first time only; later calls
   /// are no-ops so a denial is never nagged.
   Future<void> requestPermissionOnce() async {
     if (_prefs.getBool(_permissionAskedKey) ?? false) return;
     await _prefs.setBool(_permissionAskedKey, true);
-    await _android?.requestNotificationsPermission();
+    final android = _android;
+    if (android == null) return;
+    final notificationsAllowed =
+        await android.requestNotificationsPermission() ?? false;
+    // SCHEDULE_EXACT_ALARM is not pre-granted on API 34+, and inexact alarms
+    // can fire minutes late. Only worth asking when the alert can be shown.
+    if (notificationsAllowed &&
+        !(await android.canScheduleExactNotifications() ?? false)) {
+      await android.requestExactAlarmsPermission();
+    }
   }
 
   /// Posts the completion notification now, for completions seen while the

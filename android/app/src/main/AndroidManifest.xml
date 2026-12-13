@@ -1,10 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Exact completion alarms. USE_EXACT_ALARM is auto-granted to timer apps
-         on API 33+; API 31-32 need SCHEDULE_EXACT_ALARM instead. -->
-    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
-    <uses-permission
-        android:name="android.permission.SCHEDULE_EXACT_ALARM"
-        android:maxSdkVersion="32" />
+    <!-- Exact completion alarms. Play restricts USE_EXACT_ALARM to alarm-clock and
+         calendar apps, so use SCHEDULE_EXACT_ALARM: not pre-granted on API 34+
+         installs, where NotificationService falls back to inexact alarms. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <application
         android:label="Pomodoro"
         android:name="${applicationName}"
