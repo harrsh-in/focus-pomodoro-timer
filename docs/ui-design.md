@@ -41,7 +41,7 @@ lib/
 │   │       ├── timer_controller.dart      # Coordinates UI ticker + DB + alarms
 │   │       ├── timer_screen.dart
 │   │       └── widgets/
-│   │           ├── circular_timer_ring.dart # CustomPainter 260dp ring
+│   │           ├── circular_timer_ring.dart # CustomPainter adaptive 200–320dp ring
 │   │           ├── mode_segmented_bar.dart
 │   │           └── tag_selector_sheet.dart
 │   ├── stats/
@@ -127,7 +127,10 @@ Use a clean sans-serif typeface (such as **Inter** or system **Roboto**) with ta
 ### Screen 1: Timer (Home)
 1. **Top Mode Segmented Control (`48dp` height, `bg.surface`, `12dp` radius):** Three tabs (`Focus`, `Short Break`, `Long Break`). Active tab uses `bg.surfaceElevated`, `1dp` `border.interactive`, and `text.primary`.
 2. **Active Tag Selector (`48dp` touch target, `16dp` below mode bar):** Pill (`bg.surface`, `1dp` `border.subtle`, `999dp` radius) displaying an `8dp` tag dot, tag label, and chevron. Opens a bottom sheet with preset tags (`Deep Work`, `Coding`, `Study`, `Reading`) and `+ New Tag`.
-3. **Hero Circular Progress Ring (`260dp × 260dp`):**
+3. **Hero Circular Progress Ring (adaptive, `200–320dp` square; reference size `260dp`):**
+   - Size: the largest square that fits the content width and the height left by the other controls, capped at `320dp`. Width is a hard limit; below `200dp` of available height the screen scrolls instead of shrinking further.
+   - Layout: mode bar and tag pill stay at the top; ring and controls are vertically centered in the remaining space.
+   - `display.timer` is specified at the `260dp` reference size and scales proportionally with the ring.
    - Track: `6dp` stroke in `border.subtle` (`#27272A`).
    - Progress arc: `6dp` rounded-cap stroke in `accent.focus` (`#F4F4F5`) during Focus and `accent.break` (`#38BDF8`) during Break.
    - Center stack: `display.timer` countdown (`25:00`) in `text.primary` and `caption.mono` round label (`ROUND 1 OF 4`) in `text.secondary`.

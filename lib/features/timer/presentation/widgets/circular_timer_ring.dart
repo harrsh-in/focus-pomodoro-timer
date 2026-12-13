@@ -4,19 +4,25 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_colors.dart';
 
-/// 260dp progress ring with centered content. Progress and color changes
-/// animate briefly, or snap when the platform disables animations.
+/// Progress ring with centered content, sized by the caller between
+/// [minSize] and [maxSize]. Progress and color changes animate briefly, or
+/// snap when the platform disables animations.
 class CircularTimerRing extends StatelessWidget {
   const CircularTimerRing({
     super.key,
     required this.progress,
     required this.color,
+    required this.size,
     required this.child,
   });
 
-  static const size = 260.0;
+  /// Ring size in docs/ui-design.md; the type scale is specified at it.
+  static const specSize = 260.0;
+  static const minSize = 200.0;
+  static const maxSize = 320.0;
   static const _strokeWidth = 6.0;
 
+  final double size;
   final double progress;
   final Color color;
   final Widget child;

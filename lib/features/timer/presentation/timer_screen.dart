@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
@@ -55,50 +56,87 @@ class _TimerScreenState extends State<TimerScreen> {
         final state = controller.state;
         final isRunning = state.status == TimerStatus.running;
         return LayoutBuilder(
-          builder: (context, constraints) => SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppTheme.screenPadding,
-              vertical: 16,
-            ),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: constraints.maxHeight - 32,
-              ),
-              child: Column(
-                children: [
-                  ModeSegmentedBar(
-                    selected: state.sessionType,
-                    onSelected: isRunning ? null : controller.selectSessionType,
+          builder: (context, constraints) {
+            final ringSize = _ringSize(constraints);
+            return CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppTheme.screenPadding,
+                    vertical: 16,
                   ),
-                  const SizedBox(height: 16),
-                  TagSelectorPill(
-                    tag: controller.activeTag,
-                    onTap: () => showTagSelectorSheet(context, controller),
+                  // Fills the viewport when it fits, scrolls when it doesn't.
+                  sliver: SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Column(
+                      children: [
+                        ModeSegmentedBar(
+                          selected: state.sessionType,
+                          onSelected: isRunning
+                              ? null
+                              : controller.selectSessionType,
+                        ),
+                        const SizedBox(height: 16),
+                        TagSelectorPill(
+                          tag: controller.activeTag,
+                          onTap: () =>
+                              showTagSelectorSheet(context, controller),
+                        ),
+                        const SizedBox(height: 32),
+                        // Ring and controls share the remaining height,
+                        // centered, so spare space is balanced above and below.
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              _TimerRing(
+                                controller: controller,
+                                size: ringSize,
+                              ),
+                              const SizedBox(height: 32),
+                              _Controls(controller: controller),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 32),
-                  _TimerRing(controller: controller),
-                  const SizedBox(height: 32),
-                  _Controls(controller: controller),
-                  const SizedBox(height: 16),
-                ],
-              ),
-            ),
-          ),
+                ),
+              ],
+            );
+          },
         );
       },
     );
   }
+
+  /// Largest ring that fits the content width and the height left by the
+  /// other controls, capped at [CircularTimerRing.maxSize]. Width is a hard
+  /// limit. Height may push it no lower than [CircularTimerRing.minSize]; on
+  /// screens shorter than that the page scrolls instead of overflowing.
+  static double _ringSize(BoxConstraints constraints) {
+    // Vertical padding, mode bar, tag pill, controls and the gaps between.
+    const fixedHeight = 32 + 48 + 16 + 48 + 32 + 32 + 56;
+    final byWidth = constraints.maxWidth - 2 * AppTheme.screenPadding;
+    final byHeight = math.max(
+      constraints.maxHeight - fixedHeight,
+      CircularTimerRing.minSize,
+    );
+    return math.min(math.min(byWidth, byHeight), CircularTimerRing.maxSize);
+  }
 }
 
 class _TimerRing extends StatelessWidget {
-  const _TimerRing({required this.controller});
+  const _TimerRing({required this.controller, required this.size});
 
   final TimerController controller;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
     final state = controller.state;
     final remainingMs = controller.displayRemainingMs;
+    final scale = size / CircularTimerRing.specSize;
     final roundLabel = 'ROUND ${state.currentRound} OF ${state.totalRounds}';
     final typeLabel = switch (state.sessionType) {
       SessionType.focus => 'Focus',
@@ -116,6 +154,7 @@ class _TimerRing extends StatelessWidget {
           'round ${state.currentRound} of ${state.totalRounds}',
       excludeSemantics: true,
       child: CircularTimerRing(
+        size: size,
         progress: controller.displayProgress,
         color: state.sessionType == SessionType.focus
             ? AppColors.accentFocus
@@ -127,7 +166,13 @@ class _TimerRing extends StatelessWidget {
               fit: BoxFit.scaleDown,
               child: Text(
                 formatCountdown(remainingMs),
-                style: AppTypography.displayTimer,
+                // display.timer is specified for the 260dp ring; digits scale
+                // with the ring so the proportions stay the same.
+                style: AppTypography.displayTimer.copyWith(
+                  fontSize: AppTypography.displayTimer.fontSize! * scale,
+                  letterSpacing:
+                      AppTypography.displayTimer.letterSpacing! * scale,
+                ),
                 maxLines: 1,
               ),
             ),

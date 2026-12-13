@@ -4,6 +4,7 @@ import 'package:pomodoro/core/theme/app_theme.dart';
 import 'package:pomodoro/features/timer/domain/timer_models.dart';
 import 'package:pomodoro/features/timer/presentation/timer_controller.dart';
 import 'package:pomodoro/features/timer/presentation/timer_screen.dart';
+import 'package:pomodoro/features/timer/presentation/widgets/circular_timer_ring.dart';
 
 import '../../../helpers/test_app.dart';
 
@@ -54,16 +55,50 @@ void main() {
     expect(controller.activeTag?.name, 'Coding');
   });
 
-  testWidgets('fits a 320dp wide screen at 1.35x font scale', (tester) async {
-    tester.view.physicalSize = const Size(1080, 2400);
-    tester.view.devicePixelRatio = 1080 / 320;
-    tester.platformDispatcher.textScaleFactorTestValue = 1.35;
-    addTearDown(tester.view.reset);
-    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  // Small, common and large phones; font scales up to Android's 2.0 max.
+  const screens = [
+    Size(320, 568),
+    Size(360, 640),
+    Size(360, 780),
+    Size(412, 915),
+  ];
+  const textScales = [1.0, 1.35, 2.0];
+  for (final screen in screens) {
+    for (final textScale in textScales) {
+      testWidgets('fits ${screen.width.toInt()}x${screen.height.toInt()} '
+          'at ${textScale}x text', (tester) async {
+        tester.view.physicalSize = screen * 3;
+        tester.view.devicePixelRatio = 3;
+        tester.platformDispatcher.textScaleFactorTestValue = textScale;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
+        await pumpScreen(tester);
+        expect(tester.takeException(), isNull);
+
+        final ring = tester.getSize(find.byType(CircularTimerRing));
+        expect(ring.width, lessThanOrEqualTo(screen.width - 40));
+        expect(
+          ring.width,
+          inInclusiveRange(
+            CircularTimerRing.minSize,
+            CircularTimerRing.maxSize,
+          ),
+        );
+        expect(find.text('Short Break'), findsOneWidget);
+      });
+    }
+  }
+
+  testWidgets('a typical phone gets the largest ring', (tester) async {
+    tester.view.physicalSize = const Size(360, 780) * 3;
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
     await pumpScreen(tester);
-    expect(tester.takeException(), isNull);
-    expect(find.text('Short Break'), findsOneWidget);
+    expect(
+      tester.getSize(find.byType(CircularTimerRing)).width,
+      CircularTimerRing.maxSize,
+    );
   });
 
   testWidgets('meets tap target, label and contrast guidelines', (
