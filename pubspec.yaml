@@ -1,0 +1,40 @@
+name: pomodoro
+description: "Offline-first Pomodoro & Focus Timer"
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.3
+
+dependencies:
+  audioplayers: ^6.8.1
+  flutter:
+    sdk: flutter
+  flutter_local_notifications: ^23.0.4
+  material_ui: ^1.1.0
+  path: ^1.9.1
+  shared_preferences: ^2.5.6
+  sqflite: ^2.4.7
+  timezone: ^0.11.2
+  wakelock_plus: ^1.8.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.4
+
+flutter:
+  uses-material-design: true
+
+# Regenerate with: dart run flutter_launcher_icons
+# Source PNGs are rendered by tool/generate_app_icon.py.
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "media/icon_dark.png"
+  min_sdk_android: 24
+  adaptive_icon_background: "#09090B"
+  adaptive_icon_foreground: "media/icon_foreground.png"
+  # Artwork already sits inside the 66dp safe zone.
+  adaptive_icon_foreground_inset: 0

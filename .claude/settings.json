@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "enabledPlugins": {
+    "financial-analysis@claude-for-financial-services": false,
+    "equity-research@claude-for-financial-services": false,
+    "frontend-design@anthropic-plugin-directory": false,
+    "skill-creator@anthropic-plugin-directory": false,
+    "code-simplifier@anthropic-plugin-directory": false,
+    "security-guidance@anthropic-plugin-directory": false,
+    "claude-code-setup@anthropic-plugin-directory": false,
+    "slack@claude-plugins-official": false,
+    "andrej-karpathy-skills@karpathy-skills": true,
+    "caveman@caveman": true
+  },
+  "extraKnownMarketplaces": {
+    "karpathy-skills": {
+      "source": {
+        "source": "github",
+        "repo": "multica-ai/andrej-karpathy-skills"
+      }
+    },
+    "caveman": {
+      "source": {
+        "source": "github",
+        "repo": "JuliusBrussee/caveman"
+      }
+    }
+  },
+  "disableClaudeAiConnectors": true,
+  "enableAllProjectMcpServers": false,
+  "enabledMcpjsonServers": ["serena"],
+  "disableBundledSkills": true,
+  "disableWorkflows": true,
+  "disableArtifact": true,
+  "skillOverrides": {
+    "built-in-browser": "off",
+    "chrome-browser": "off",
+    "computer-use": "off",
+    "deep-research": "off",
+    "docs": "off",
+    "docx": "off",
+    "import-memory": "off",
+    "pdf": "off",
+    "pptx": "off",
+    "skill-creator": "off",
+    "xlsx": "off"
+  },
+  "env": {
+    "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "3"
+  },
+  "autoMemoryEnabled": false,
+  "includeGitInstructions": false,
+  "awaySummaryEnabled": false,
+  "permissionExplainerEnabled": false,
+  "permissions": {
+    "deny": ["mcp__claude-artifacts", "mcp__easel"]
+  }
+}

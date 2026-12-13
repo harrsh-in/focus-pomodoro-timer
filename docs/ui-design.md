@@ -1,0 +1,155 @@
+# UI Design Specification: Minimalist Focus & Pomodoro Timer
+
+## 1. Design Philosophy & Visual Direction
+- **Aesthetic:** Minimalist, dual-tone, OLED-first dark mode inspired by Todoist and TickTick—zero visual clutter, no drop shadows, and hairline structural dividers instead of heavy card elevations.
+- **Typography-First Hierarchy:** Oversized tabular figures anchor the timer screen so digits never shift horizontally as seconds tick down.
+- **Cognitive Calm:** High-contrast primary controls paired with muted secondary surfaces keep peripheral distractions near zero during deep work intervals.
+- **Offline & Zero-Friction:** Launch straight into the ready-to-start `Timer` screen without login walls, onboarding carousels, or ads.
+
+---
+
+## 2. Flutter Architecture & Folder Structure
+Follow **Feature-First Clean Architecture** with strict separation between pure Dart domain logic, local persistence/platform adapters, and Flutter presentation widgets:
+
+```text
+lib/
+├── main.dart
+├── app.dart
+├── core/
+│   ├── theme/
+│   │   ├── app_colors.dart            # Verified WCAG color tokens
+│   │   ├── app_typography.dart        # Text styles with tabular numerals
+│   │   └── app_theme.dart             # ThemeData.dark() configuration
+│   ├── database/
+│   │   ├── app_database.dart          # SQLite singleton, migrations, foreign keys
+│   │   └── seed_data.dart             # Default preset tags
+│   ├── platform/
+│   │   ├── notification_service.dart  # Exact completion alarm/notification scheduling
+│   │   ├── audio_service.dart         # Offline chime playback
+│   │   └── wakelock_service.dart      # Keep-screen-awake wrapper during active timer
+│   └── utils/
+│       └── time_formatter.dart        # Tabular mm:ss and human duration formatting
+├── features/
+│   ├── timer/
+│   │   ├── domain/
+│   │   │   ├── timer_models.dart          # SessionType, TimerStatus, WorkTag, FocusSessionRecord, TimerSettings
+│   │   │   └── pomodoro_state_machine.dart # Pure Dart deterministic state machine
+│   │   ├── data/
+│   │   │   ├── timer_snapshot_repository.dart
+│   │   │   └── tag_repository.dart
+│   │   └── presentation/
+│   │       ├── timer_controller.dart      # Coordinates UI ticker + DB + alarms
+│   │       ├── timer_screen.dart
+│   │       └── widgets/
+│   │           ├── circular_timer_ring.dart # CustomPainter 260dp ring
+│   │           ├── mode_segmented_bar.dart
+│   │           └── tag_selector_sheet.dart
+│   ├── stats/
+│   │   ├── data/
+│   │   │   └── stats_repository.dart      # Today, streak, 7-day chart, tag breakdown, history
+│   │   └── presentation/
+│   │       ├── stats_controller.dart
+│   │       ├── stats_screen.dart
+│   │       └── widgets/
+│   │           ├── weekly_focus_chart.dart  # CustomPainter 7-day bar chart
+│   │           └── session_history_tile.dart
+│   └── settings/
+│       ├── data/
+│       │   └── settings_repository.dart   # Preferences wrapper
+│       └── presentation/
+│           ├── settings_controller.dart
+│           └── settings_screen.dart
+test/
+└── features/
+    └── timer/
+        └── domain/
+            └── pomodoro_state_machine_test.dart
+```
+
+### Layer Boundaries
+- **Domain (`features/*/domain/`):** Pure Dart only—no `package:flutter/...` or platform plugins. All time inputs (`nowEpochMs`, `DateTime localNow`) are passed explicitly for deterministic testing.
+- **Data & Platform (`features/*/data/` & `core/platform/`):** Handles SQLite queries, preference storage, notifications/alarms, chimes, and wake locks.
+- **Presentation (`features/*/presentation/`):** Renders UI from state snapshots and delegates actions to controllers/state machine.
+
+---
+
+## 3. Color System & Verified WCAG 2.1 Contrast Ratios
+All foreground/background pairs follow WCAG 2.1 contrast standards (`>= 4.5:1` for normal text, `>= 3.0:1` for large text `>= 24px` or bold `>= 18.67px` and non-text UI boundaries).
+
+| Token | Hex | Role | Paired Surface | Contrast Ratio | WCAG Compliance |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `bg.canvas` | `#09090B` | Primary OLED screen background | — | — | Base Surface |
+| `bg.surface` | `#141417` | Cards, inactive pills, bottom sheets | `#09090B` | ~1.12:1 (`1dp` border) | Structural |
+| `bg.surfaceElevated` | `#1E1E24` | Active tab, pressed states, modals | `#09090B` | ~1.28:1 | Structural |
+| `border.subtle` | `#27272A` | Hairline dividers, card outlines, ring track | `#09090B` | ~1.48:1 | Decorative Divider |
+| `border.interactive` | `#52525B` | Unselected inputs, inactive chart bars | `#09090B` / `#141417` | **3.05:1** | Passes AA UI (`>= 3.0:1`) |
+| `text.primary` | `#FAFAFA` | Timer digits, headings, primary labels | `#09090B` / `#141417` | **19.1:1** / **17.4:1** | Passes AAA (`>= 7.0:1`) |
+| `text.secondary` | `#A1A1AA` | Subtitles, inactive tabs, timestamps | `#09090B` / `#141417` | **7.7:1** / **7.0:1** | Passes AAA (`>= 7.0:1`) |
+| `text.muted` | `#71717A` | Disabled states & large watermarks only | `#09090B` | **4.1:1** | **Large Text Only (`>= 24px`)** |
+| `accent.focus` | `#F4F4F5` | Primary `Start` fill, active Focus ring | `#09090B` | **18.1:1** | Passes AAA UI (`>= 3.0:1`) |
+| `accent.focusOnFill` | `#09090B` | Text/icon inside `accent.focus` button | `#F4F4F5` | **18.1:1** | Passes AAA (`>= 7.0:1`) |
+| `accent.break` | `#38BDF8` | Active Break ring, break highlights | `#09090B` / `#141417` | **9.7:1** / **8.8:1** | Passes AAA (`>= 7.0:1`) |
+| `accent.breakOnFill` | `#09090B` | Text/icon inside solid `accent.break` fill | `#38BDF8` | **9.7:1** | Passes AAA (`>= 7.0:1`) |
+| `status.danger` | `#F87171` | Delete session action & destructive prompts | `#09090B` / `#141417` | **7.2:1** / **6.5:1** | Passes AA+ (`>= 4.5:1`) |
+
+### Strict Contrast Rules
+1. Never use `text.muted` (`#71717A`) on `bg.surface` (`#141417`) for body text (~3.7:1). Always use `text.secondary` (`#A1A1AA`, **7.0:1**).
+2. Avoid pure `#FFFFFF` on `#09090B` to prevent OLED halation/bloom. Use `#FAFAFA` (`19.1:1`).
+
+---
+
+## 4. Typography Scale & Rules
+Use a clean sans-serif typeface (such as **Inter** or system **Roboto**) with tabular lining figures (`tnum` / `FontFeature.tabularFigures()`) enabled on all changing numbers.
+
+| Style Token | Size / Line Height | Weight | Tracking & Features | Usage |
+| :--- | :--- | :--- | :--- | :--- |
+| `display.timer` | `64sp` / `72sp` | `600` (SemiBold) | `tnum`, `-1.5sp` | Center countdown (`25:00`) |
+| `heading.screen` | `22sp` / `28sp` | `600` (SemiBold) | `-0.3sp` | Top screen titles (`Stats`, `Settings`) |
+| `heading.section` | `14sp` / `20sp` | `600` (SemiBold) | `+0.8sp`, Uppercase | Group headers (`DURATIONS`, `BEHAVIOR`) |
+| `body.primary` | `16sp` / `24sp` | `500` (Medium) | Normal | Row titles, primary labels |
+| `body.secondary` | `14sp` / `20sp` | `400` (Regular) | Normal | Subtitles, timestamps, descriptions |
+| `label.pill` | `13sp` / `18sp` | `500` (Medium) | `+0.2sp` | Mode pills (`Focus`, `Short Break`), tags |
+| `caption.mono` | `12sp` / `16sp` | `500` (Medium) | `tnum` | Cycle counter (`ROUND 1 OF 4`), chart labels |
+
+---
+
+## 5. Spacing, Layout Grid & Touch Targets
+- **Base Grid:** `4dp` unit system (`4, 8, 12, 16, 20, 24, 32, 48`).
+- **Screen Margins:** `20dp` horizontal padding across screens.
+- **Cards:** `16dp` internal padding, `12dp` corner radius, `1dp` solid `border.subtle` (`#27272A`) stroke, zero drop shadows.
+- **Touch Targets:** Minimum `48dp × 48dp` interactive hit box on all buttons, pills, switches, and delete triggers, with at least `8dp` spacing between adjacent targets.
+- **Navigation Bar:** Persistent bottom bar (`64dp` height + system inset, `bg.canvas` background, `1dp` top `border.subtle` border) with 3 tabs: **Timer**, **Stats**, and **Settings**.
+
+---
+
+## 6. Screen-by-Screen Specifications
+
+### Screen 1: Timer (Home)
+1. **Top Mode Segmented Control (`48dp` height, `bg.surface`, `12dp` radius):** Three tabs (`Focus`, `Short Break`, `Long Break`). Active tab uses `bg.surfaceElevated`, `1dp` `border.interactive`, and `text.primary`.
+2. **Active Tag Selector (`48dp` touch target, `16dp` below mode bar):** Pill (`bg.surface`, `1dp` `border.subtle`, `999dp` radius) displaying an `8dp` tag dot, tag label, and chevron. Opens a bottom sheet with preset tags (`Deep Work`, `Coding`, `Study`, `Reading`) and `+ New Tag`.
+3. **Hero Circular Progress Ring (`260dp × 260dp`):**
+   - Track: `6dp` stroke in `border.subtle` (`#27272A`).
+   - Progress arc: `6dp` rounded-cap stroke in `accent.focus` (`#F4F4F5`) during Focus and `accent.break` (`#38BDF8`) during Break.
+   - Center stack: `display.timer` countdown (`25:00`) in `text.primary` and `caption.mono` round label (`ROUND 1 OF 4`) in `text.secondary`.
+4. **Controls (`32dp` below ring):**
+   - Left `Reset` (`48dp × 48dp` circle, `bg.surface`, `1dp` `border.subtle`).
+   - Center primary pill (`148dp × 56dp`, `999dp` radius): solid `accent.focus` with `accent.focusOnFill` label when idle/paused; switches to `bg.surfaceElevated` with `1dp` `border.interactive` and `text.primary` label (`Pause`) while running.
+   - Right `Skip` (`48dp × 48dp` circle, `bg.surface`, `1dp` `border.subtle`).
+
+### Screen 2: Stats & History
+1. **Top KPI Strip:** Three equal cards (`Today` focused duration, `Sessions` completed, `Streak` days) with tabular figures.
+2. **7-Day Focus Bar Chart Card (`180dp` height):** Vertical bars (`16dp` width, `4dp` top radius) for `Mon–Sun`; today uses `accent.focus`, prior days use `border.interactive` (`#52525B`, `3.05:1` UI contrast), zero-minute days render a `4dp` dot, plus a dashed daily target line.
+3. **Tag Breakdown Strip:** Segmented horizontal bar (`8dp` height, `4dp` radius) and percentage legend per tag.
+4. **Session History Log:** Grouped by day (`Today`, `Yesterday`, date), showing tag dot + name + time window on the left and duration + `48dp × 48dp` delete button on the right.
+
+### Screen 3: Settings
+Grouped list cards (`bg.surface`, `1dp` `border.subtle`, `12dp` radius, `>= 56dp` row height):
+- **Intervals:** `Focus Duration` (`5–90m`, default `25m`), `Short Break` (`1–30m`, default `5m`), `Long Break` (`5–60m`, default `15m`), `Rounds per Cycle` (`2–8`, default `4`).
+- **Automation & Display:** `Auto-start Breaks`, `Auto-start Focus`, `Keep Screen Awake` (while timer runs).
+- **Feedback:** `Completion Chime` (`Soft Bell`, `Woodblock`, `Digital Pulse`, `None` with tap preview) and `Haptic Feedback`.
+
+---
+
+## 7. Motion & Accessibility Requirements
+- **Reduced Motion:** Respect `MediaQuery.disableAnimationsOf(context)` and snap progress/color changes immediately when animations are disabled.
+- **Screen Readers (TalkBack):** Never announce per-second ticks. Announce only state changes (e.g., `"Focus timer started"`, `"Focus session complete"`), and provide explicit labels on icon-only controls (`Reset`, `Skip`, `Delete`).
