@@ -92,7 +92,7 @@ complete before you can publish:
 
 | Section | Answer |
 | :--- | :--- |
-| Privacy policy | Publish `docs/privacy-policy.md` at a public URL (GitHub Pages, Google Sites, or your site) after replacing `<SUPPORT_EMAIL>`. Paste the URL. |
+| Privacy policy | `https://harrsh-in.github.io/focus-pomodoro-timer/privacy-policy`, published by GitHub Pages from `docs/privacy-policy.md` on `master`. |
 | App access | All functionality is available without special access. |
 | Ads | No, the app does not contain ads. |
 | Content rating | Run the questionnaire: category **Utility/Productivity**, answer No to all content questions. Expected: Everyone / PEGI 3. |
@@ -117,8 +117,8 @@ into Play Console, so the two stay in sync:
   sips -c 2160 1080 timer.png
   ```
 
-  Suggested set: Timer idle, Timer running, Stats with a few days of data, Tag
-  sheet, Settings.
+  Current set, in Play's order: `1_timer` (running), `2_settings`, `3_tags`,
+  `4_stats`, `5_history`.
 - **Category**: Productivity. **Contact email**: your support address.
 - **Short description** (max 80 characters): `short_description.txt`
 - **Full description** (max 4000 characters): `full_description.txt`
