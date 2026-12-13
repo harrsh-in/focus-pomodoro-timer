@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pomodoro/app.dart';
+import 'package:pomodoro/features/stats/data/stats_repository.dart';
+import 'package:pomodoro/features/stats/presentation/stats_controller.dart';
 
 import 'helpers/test_app.dart';
 
@@ -9,7 +11,12 @@ void main() {
     addTearDown(() => tester.runAsync(db.close));
     addTearDown(controller.dispose);
 
-    await tester.pumpWidget(PomodoroApp(timerController: controller));
+    await tester.pumpWidget(
+      PomodoroApp(
+        timerController: controller,
+        statsController: StatsController(StatsRepository(db)),
+      ),
+    );
     expect(find.text('Timer'), findsOneWidget);
     expect(find.text('Stats'), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);

@@ -1,0 +1,162 @@
+import 'package:sqflite/sqflite.dart';
+
+import '../../timer/domain/timer_models.dart';
+
+class DayTotal {
+  final DateTime day;
+  final int focusSec;
+
+  const DayTotal({required this.day, required this.focusSec});
+}
+
+class TagTotal {
+  final String? tagId;
+  final String name;
+  final int? colorHex;
+  final int focusSec;
+
+  const TagTotal({
+    required this.tagId,
+    required this.name,
+    required this.colorHex,
+    required this.focusSec,
+  });
+}
+
+class HistoryEntry {
+  final String id;
+  final String? tagName;
+  final int? tagColorHex;
+  final int durationSec;
+  final int completedAtMs;
+  final String localDayKey;
+
+  const HistoryEntry({
+    required this.id,
+    required this.tagName,
+    required this.tagColorHex,
+    required this.durationSec,
+    required this.completedAtMs,
+    required this.localDayKey,
+  });
+}
+
+class StatsSummary {
+  final int todayFocusSec;
+  final int todaySessions;
+  final int streakDays;
+
+  /// Oldest first, ending today.
+  final List<DayTotal> lastSevenDays;
+
+  /// Focus time per tag over [lastSevenDays], largest first.
+  final List<TagTotal> tagBreakdown;
+
+  /// Most recent first.
+  final List<HistoryEntry> history;
+
+  const StatsSummary({
+    required this.todayFocusSec,
+    required this.todaySessions,
+    required this.streakDays,
+    required this.lastSevenDays,
+    required this.tagBreakdown,
+    required this.history,
+  });
+}
+
+/// Read model over completed focus sessions. Breaks are excluded.
+class StatsRepository {
+  final Database _db;
+
+  const StatsRepository(this._db);
+
+  static const historyLimit = 100;
+  static const _focus = "session_type = 'focus'";
+
+  Future<StatsSummary> load(DateTime localNow) async {
+    final today = DateTime(localNow.year, localNow.month, localNow.day);
+    final todayKey = FocusSessionRecord.formatDayKey(today);
+    final weekDays = [
+      for (var i = 6; i >= 0; i--)
+        DateTime(today.year, today.month, today.day - i),
+    ];
+
+    final dayRows = await _db.rawQuery(
+      'SELECT local_day_key, SUM(actual_duration_sec) AS sec, COUNT(*) AS n '
+      'FROM focus_sessions WHERE $_focus GROUP BY local_day_key',
+    );
+    final secByDay = {
+      for (final r in dayRows) r['local_day_key']! as String: r['sec']! as int,
+    };
+    final todayRow = dayRows.where((r) => r['local_day_key'] == todayKey);
+
+    final tagRows = await _db.rawQuery(
+      'SELECT f.tag_id, t.name, t.color_hex, '
+      'SUM(f.actual_duration_sec) AS sec '
+      'FROM focus_sessions f LEFT JOIN tags t ON t.id = f.tag_id '
+      'WHERE f.$_focus AND f.local_day_key >= ? '
+      'GROUP BY f.tag_id ORDER BY sec DESC',
+      [FocusSessionRecord.formatDayKey(weekDays.first)],
+    );
+
+    final historyRows = await _db.rawQuery(
+      'SELECT f.id, f.actual_duration_sec, f.completed_at_ms, '
+      'f.local_day_key, t.name, t.color_hex '
+      'FROM focus_sessions f LEFT JOIN tags t ON t.id = f.tag_id '
+      'WHERE f.$_focus ORDER BY f.completed_at_ms DESC LIMIT ?',
+      [historyLimit],
+    );
+
+    return StatsSummary(
+      todayFocusSec: secByDay[todayKey] ?? 0,
+      todaySessions: todayRow.isEmpty ? 0 : todayRow.first['n']! as int,
+      streakDays: _streak(today, secByDay.keys.toSet()),
+      lastSevenDays: [
+        for (final day in weekDays)
+          DayTotal(
+            day: day,
+            focusSec: secByDay[FocusSessionRecord.formatDayKey(day)] ?? 0,
+          ),
+      ],
+      tagBreakdown: [
+        for (final r in tagRows)
+          TagTotal(
+            tagId: r['tag_id'] as String?,
+            name: (r['name'] as String?) ?? 'No tag',
+            colorHex: r['color_hex'] as int?,
+            focusSec: r['sec']! as int,
+          ),
+      ],
+      history: [
+        for (final r in historyRows)
+          HistoryEntry(
+            id: r['id']! as String,
+            tagName: r['name'] as String?,
+            tagColorHex: r['color_hex'] as int?,
+            durationSec: r['actual_duration_sec']! as int,
+            completedAtMs: r['completed_at_ms']! as int,
+            localDayKey: r['local_day_key']! as String,
+          ),
+      ],
+    );
+  }
+
+  Future<void> deleteSession(String id) =>
+      _db.delete('focus_sessions', where: 'id = ?', whereArgs: [id]);
+
+  /// Consecutive days with focus, ending today. A day without focus yet
+  /// today does not break a streak that ran through yesterday.
+  static int _streak(DateTime today, Set<String> activeDays) {
+    var day = today;
+    if (!activeDays.contains(FocusSessionRecord.formatDayKey(day))) {
+      day = DateTime(day.year, day.month, day.day - 1);
+    }
+    var streak = 0;
+    while (activeDays.contains(FocusSessionRecord.formatDayKey(day))) {
+      streak++;
+      day = DateTime(day.year, day.month, day.day - 1);
+    }
+    return streak;
+  }
+}

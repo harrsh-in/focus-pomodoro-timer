@@ -1,0 +1,102 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pomodoro/features/stats/data/stats_repository.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import '../../helpers/test_database.dart';
+
+void main() {
+  late Database db;
+  late StatsRepository repo;
+  final now = DateTime(2026, 12, 13, 18);
+  var counter = 0;
+
+  Future<void> addSession(
+    DateTime day, {
+    int minutes = 25,
+    String type = 'focus',
+    String? tagId = 'coding',
+  }) async {
+    final completed = DateTime(day.year, day.month, day.day, 10, counter);
+    await db.insert('focus_sessions', {
+      'id': 's${counter++}',
+      'tag_id': tagId,
+      'session_type': type,
+      'planned_duration_sec': minutes * 60,
+      'actual_duration_sec': minutes * 60,
+      'completed_at_ms': completed.millisecondsSinceEpoch,
+      'local_day_key':
+          '${day.year}-${day.month.toString().padLeft(2, '0')}-'
+          '${day.day.toString().padLeft(2, '0')}',
+    });
+  }
+
+  DateTime daysAgo(int n) => DateTime(now.year, now.month, now.day - n);
+
+  setUp(() async {
+    db = await openTestDatabase();
+    repo = StatsRepository(db);
+  });
+  tearDown(() => db.close());
+
+  test('empty database yields zeros', () async {
+    final s = await repo.load(now);
+    expect(s.todayFocusSec, 0);
+    expect(s.todaySessions, 0);
+    expect(s.streakDays, 0);
+    expect(s.lastSevenDays, hasLength(7));
+    expect(s.lastSevenDays.last.day, DateTime(2026, 12, 13));
+    expect(s.tagBreakdown, isEmpty);
+    expect(s.history, isEmpty);
+  });
+
+  test('today totals count focus sessions only', () async {
+    await addSession(now);
+    await addSession(now, minutes: 50);
+    await addSession(now, minutes: 5, type: 'shortBreak', tagId: null);
+    final s = await repo.load(now);
+    expect(s.todayFocusSec, 75 * 60);
+    expect(s.todaySessions, 2);
+    expect(s.history, hasLength(2));
+  });
+
+  test('streak survives a today without focus but not a gap', () async {
+    await addSession(daysAgo(1));
+    await addSession(daysAgo(2));
+    await addSession(daysAgo(4));
+    expect((await repo.load(now)).streakDays, 2);
+
+    await addSession(now);
+    expect((await repo.load(now)).streakDays, 3);
+  });
+
+  test('seven-day chart and tag breakdown ignore older sessions', () async {
+    await addSession(daysAgo(7), minutes: 90);
+    await addSession(daysAgo(6), tagId: 'study');
+    await addSession(now);
+    await addSession(now, tagId: null);
+    final s = await repo.load(now);
+    expect(s.lastSevenDays.first.focusSec, 25 * 60);
+    expect(s.lastSevenDays.last.focusSec, 50 * 60);
+    // Equal totals, so order among them is unspecified.
+    expect(
+      s.tagBreakdown.map((t) => (t.name, t.focusSec)),
+      unorderedEquals([
+        ('Coding', 25 * 60),
+        ('Study', 25 * 60),
+        ('No tag', 25 * 60),
+      ]),
+    );
+  });
+
+  test('history is newest first and sessions can be deleted', () async {
+    await addSession(daysAgo(1));
+    await addSession(now);
+    var s = await repo.load(now);
+    expect(s.history.first.localDayKey, '2026-12-13');
+    expect(s.history.first.tagName, 'Coding');
+
+    await repo.deleteSession(s.history.first.id);
+    s = await repo.load(now);
+    expect(s.history.single.localDayKey, '2026-12-12');
+  });
+}

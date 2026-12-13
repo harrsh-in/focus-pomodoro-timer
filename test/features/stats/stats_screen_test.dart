@@ -1,0 +1,110 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:pomodoro/core/theme/app_theme.dart';
+import 'package:pomodoro/features/stats/data/stats_repository.dart';
+import 'package:pomodoro/features/stats/presentation/stats_controller.dart';
+import 'package:pomodoro/features/stats/presentation/stats_screen.dart';
+
+import '../../helpers/test_database.dart';
+
+void main() {
+  final now = DateTime(2026, 12, 13, 18);
+
+  Future<StatsController> pumpStats(
+    WidgetTester tester, {
+    bool withSession = true,
+  }) async {
+    final (db, controller) = (await tester.runAsync(() async {
+      final db = await openTestDatabase();
+      if (withSession) {
+        final end = DateTime(2026, 12, 13, 9, 25);
+        await db.insert('focus_sessions', {
+          'id': 's1',
+          'tag_id': 'coding',
+          'session_type': 'focus',
+          'planned_duration_sec': 1500,
+          'actual_duration_sec': 1500,
+          'completed_at_ms': end.millisecondsSinceEpoch,
+          'local_day_key': '2026-12-13',
+        });
+      }
+      final controller = StatsController(StatsRepository(db), clock: () => now);
+      await controller.refresh();
+      return (db, controller);
+    }))!;
+    addTearDown(() => tester.runAsync(db.close));
+    // Tall enough that the lazily built history list is on screen.
+    tester.view.physicalSize = const Size(1080, 4200);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        home: Scaffold(
+          body: StatsScreen(
+            controller: controller,
+            dailyTarget: const Duration(minutes: 100),
+          ),
+        ),
+      ),
+    );
+    return controller;
+  }
+
+  testWidgets('shows KPIs, chart, tag breakdown and history', (tester) async {
+    await pumpStats(tester);
+    expect(find.text('25m'), findsWidgets);
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('1d'), findsOneWidget);
+    expect(find.text('Target 1h 40m'), findsOneWidget);
+    expect(find.text('100%'), findsOneWidget);
+    expect(find.text('Today'), findsWidgets);
+    expect(find.text('Coding'), findsWidgets);
+    expect(find.text('9:00 AM – 9:25 AM'), findsOneWidget);
+  });
+
+  testWidgets('shows an empty history message', (tester) async {
+    await pumpStats(tester, withSession: false);
+    expect(
+      find.text('Completed focus sessions will appear here.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('deletes a session after confirmation', (tester) async {
+    final controller = await pumpStats(tester);
+    await tester.tap(find.byTooltip('Delete'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pumpAndSettle();
+    expect(controller.summary!.history, isEmpty);
+  });
+
+  testWidgets('KPI labels stay on one line at 320dp and 1.35x', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.35;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpStats(tester);
+    tester.view.physicalSize = const Size(960, 4200);
+    await tester.pump();
+    // bodySecondary is 20dp per line; two lines would mean a mid-word break.
+    expect(
+      tester.getSize(find.text('Sessions')).height,
+      lessThan(20 * 1.35 * 1.5),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('meets tap target, label and contrast guidelines', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await pumpStats(tester);
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(textContrastGuideline));
+    handle.dispose();
+  });
+}

@@ -2,13 +2,20 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
+import 'features/stats/presentation/stats_controller.dart';
+import 'features/stats/presentation/stats_screen.dart';
 import 'features/timer/presentation/timer_controller.dart';
 import 'features/timer/presentation/timer_screen.dart';
 
 class PomodoroApp extends StatelessWidget {
-  const PomodoroApp({super.key, required this.timerController});
+  const PomodoroApp({
+    super.key,
+    required this.timerController,
+    required this.statsController,
+  });
 
   final TimerController timerController;
+  final StatsController statsController;
 
   @override
   Widget build(BuildContext context) {
@@ -18,22 +25,44 @@ class PomodoroApp extends StatelessWidget {
       theme: AppTheme.dark,
       darkTheme: AppTheme.dark,
       themeMode: ThemeMode.dark,
-      home: AppShell(timerController: timerController),
+      home: AppShell(
+        timerController: timerController,
+        statsController: statsController,
+      ),
     );
   }
 }
 
 class AppShell extends StatefulWidget {
-  const AppShell({super.key, required this.timerController});
+  const AppShell({
+    super.key,
+    required this.timerController,
+    required this.statsController,
+  });
 
   final TimerController timerController;
+  final StatsController statsController;
 
   @override
   State<AppShell> createState() => _AppShellState();
 }
 
 class _AppShellState extends State<AppShell> {
+  static const _statsTab = 1;
+
   int _tabIndex = 0;
+
+  void _selectTab(int index) {
+    // Stats are a snapshot; reload whenever the tab is opened.
+    if (index == _statsTab) widget.statsController.refresh();
+    setState(() => _tabIndex = index);
+  }
+
+  /// One full cycle of focus rounds.
+  Duration get _dailyTarget {
+    final settings = widget.timerController.settings;
+    return settings.focusDuration * settings.roundsBeforeLongBreak;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -44,7 +73,10 @@ class _AppShellState extends State<AppShell> {
           index: _tabIndex,
           children: [
             TimerScreen(controller: widget.timerController),
-            const SizedBox.expand(),
+            StatsScreen(
+              controller: widget.statsController,
+              dailyTarget: _dailyTarget,
+            ),
             const SizedBox.expand(),
           ],
         ),
@@ -55,7 +87,7 @@ class _AppShellState extends State<AppShell> {
         ),
         child: NavigationBar(
           selectedIndex: _tabIndex,
-          onDestinationSelected: (index) => setState(() => _tabIndex = index),
+          onDestinationSelected: _selectTab,
           destinations: const [
             NavigationDestination(
               icon: Icon(Icons.timer_outlined),

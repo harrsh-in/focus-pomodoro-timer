@@ -1,0 +1,321 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/app_typography.dart';
+import '../../../core/utils/time_formatter.dart';
+import '../../timer/presentation/widgets/tag_selector_sheet.dart';
+import '../data/stats_repository.dart';
+import 'stats_controller.dart';
+import 'widgets/session_history_tile.dart';
+import 'widgets/weekly_focus_chart.dart';
+
+class StatsScreen extends StatelessWidget {
+  const StatsScreen({
+    super.key,
+    required this.controller,
+    required this.dailyTarget,
+  });
+
+  final StatsController controller;
+  final Duration dailyTarget;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        final summary = controller.summary;
+        return ListView(
+          padding: const EdgeInsets.all(AppTheme.screenPadding),
+          children: [
+            Semantics(
+              header: true,
+              child: const Text('Stats', style: AppTypography.headingScreen),
+            ),
+            const SizedBox(height: 16),
+            if (summary != null) ..._content(context, summary),
+          ],
+        );
+      },
+    );
+  }
+
+  List<Widget> _content(BuildContext context, StatsSummary summary) {
+    return [
+      IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: _KpiCard(
+                label: 'Today',
+                value: formatDuration(Duration(seconds: summary.todayFocusSec)),
+                spokenValue: spokenDuration(
+                  Duration(seconds: summary.todayFocusSec),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _KpiCard(
+                label: 'Sessions',
+                value: '${summary.todaySessions}',
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _KpiCard(
+                label: 'Streak',
+                value: '${summary.streakDays}d',
+                spokenValue:
+                    '${summary.streakDays} '
+                    '${summary.streakDays == 1 ? 'day' : 'days'}',
+              ),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 16),
+      _Card(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'LAST 7 DAYS',
+                    style: AppTypography.headingSection,
+                  ),
+                ),
+                Text(
+                  'Target ${formatDuration(dailyTarget)}',
+                  style: AppTypography.captionMono,
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              height: 180,
+              child: WeeklyFocusChart(
+                days: summary.lastSevenDays,
+                targetSec: dailyTarget.inSeconds,
+              ),
+            ),
+          ],
+        ),
+      ),
+      if (summary.tagBreakdown.isNotEmpty) ...[
+        const SizedBox(height: 16),
+        _Card(child: _TagBreakdown(totals: summary.tagBreakdown)),
+      ],
+      const SizedBox(height: 24),
+      const Text('HISTORY', style: AppTypography.headingSection),
+      const SizedBox(height: 8),
+      if (summary.history.isEmpty)
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 24),
+          child: Text(
+            'Completed focus sessions will appear here.',
+            style: AppTypography.bodySecondary,
+          ),
+        )
+      else
+        ..._history(context, summary.history),
+    ];
+  }
+
+  List<Widget> _history(BuildContext context, List<HistoryEntry> entries) {
+    final widgets = <Widget>[];
+    String? currentDay;
+    for (final entry in entries) {
+      if (entry.localDayKey != currentDay) {
+        currentDay = entry.localDayKey;
+        widgets.add(
+          Padding(
+            padding: const EdgeInsets.only(top: 12, bottom: 4),
+            child: Semantics(
+              header: true,
+              child: Text(
+                formatDayHeader(
+                  DateTime.parse(entry.localDayKey),
+                  controller.loadedAt,
+                ),
+                style: AppTypography.bodySecondary,
+              ),
+            ),
+          ),
+        );
+      }
+      widgets.add(
+        SessionHistoryTile(
+          entry: entry,
+          onDelete: () => _confirmDelete(context, entry),
+        ),
+      );
+    }
+    return widgets;
+  }
+
+  Future<void> _confirmDelete(BuildContext context, HistoryEntry entry) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete session?'),
+        content: const Text(
+          'This removes it from your stats. It cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.textSecondary,
+            ),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.statusDanger,
+            ),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed ?? false) await controller.deleteSession(entry.id);
+  }
+}
+
+class _Card extends StatelessWidget {
+  const _Card({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(AppTheme.cardPadding),
+      decoration: BoxDecoration(
+        color: AppColors.bgSurface,
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+        border: Border.all(color: AppColors.borderSubtle),
+      ),
+      child: child,
+    );
+  }
+}
+
+class _KpiCard extends StatelessWidget {
+  const _KpiCard({required this.label, required this.value, this.spokenValue});
+
+  final String label;
+  final String value;
+  final String? spokenValue;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: '$label: ${spokenValue ?? value}',
+      excludeSemantics: true,
+      child: _Card(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                value,
+                maxLines: 1,
+                style: AppTypography.headingScreen.copyWith(
+                  fontFeatures: AppTypography.tabularFigures,
+                ),
+              ),
+            ),
+            const SizedBox(height: 4),
+            // Three cards share a narrow row; never break a label mid-word.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: AppTypography.bodySecondary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TagBreakdown extends StatelessWidget {
+  const _TagBreakdown({required this.totals});
+
+  final List<TagTotal> totals;
+
+  @override
+  Widget build(BuildContext context) {
+    final total = totals.fold<int>(0, (sum, t) => sum + t.focusSec);
+    Color colorOf(TagTotal t) =>
+        t.colorHex == null ? AppColors.borderInteractive : Color(t.colorHex!);
+    // Rounded per tag; may not sum to exactly 100.
+    int percentOf(TagTotal t) => (t.focusSec * 100 / total).round();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('BY TAG', style: AppTypography.headingSection),
+        const SizedBox(height: 12),
+        ExcludeSemantics(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: SizedBox(
+              height: 8,
+              child: Row(
+                children: [
+                  for (final t in totals)
+                    Expanded(
+                      flex: t.focusSec,
+                      child: ColoredBox(color: colorOf(t)),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 16,
+          runSpacing: 8,
+          children: [
+            for (final t in totals)
+              Semantics(
+                label: '${t.name}: ${percentOf(t)} percent',
+                excludeSemantics: true,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TagDot(color: colorOf(t)),
+                    const SizedBox(width: 6),
+                    Text(t.name, style: AppTypography.bodySecondary),
+                    const SizedBox(width: 4),
+                    Text(
+                      '${percentOf(t)}%',
+                      style: AppTypography.bodySecondary.copyWith(
+                        color: AppColors.textPrimary,
+                        fontFeatures: AppTypography.tabularFigures,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}

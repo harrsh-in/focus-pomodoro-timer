@@ -26,3 +26,32 @@ String spokenDuration(Duration duration) {
   if (minutes == 0) return unit(hours, 'hour');
   return '${unit(hours, 'hour')} ${unit(minutes, 'minute')}';
 }
+
+const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const _months = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+/// Short weekday name such as `Mon`.
+String weekdayShort(DateTime day) => _weekdays[day.weekday - 1];
+
+/// `Today`, `Yesterday`, `Mon, Dec 8`, or `Mon, Dec 8, 2025` for other years.
+String formatDayHeader(DateTime day, DateTime today) {
+  final d = DateTime(day.year, day.month, day.day);
+  final t = DateTime(today.year, today.month, today.day);
+  if (d == t) return 'Today';
+  if (d == DateTime(t.year, t.month, t.day - 1)) return 'Yesterday';
+  final base = '${weekdayShort(d)}, ${_months[d.month - 1]} ${d.day}';
+  return d.year == t.year ? base : '$base, ${d.year}';
+}

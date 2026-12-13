@@ -8,6 +8,8 @@ import 'core/platform/audio_service.dart';
 import 'core/platform/notification_service.dart';
 import 'core/platform/wakelock_service.dart';
 import 'core/theme/app_colors.dart';
+import 'features/stats/data/stats_repository.dart';
+import 'features/stats/presentation/stats_controller.dart';
 import 'features/timer/data/tag_repository.dart';
 import 'features/timer/data/timer_snapshot_repository.dart';
 import 'features/timer/presentation/timer_controller.dart';
@@ -37,5 +39,10 @@ Future<void> main() async {
   );
   await timerController.init();
 
-  runApp(PomodoroApp(timerController: timerController));
+  runApp(
+    PomodoroApp(
+      timerController: timerController,
+      statsController: StatsController(StatsRepository(db)),
+    ),
+  );
 }

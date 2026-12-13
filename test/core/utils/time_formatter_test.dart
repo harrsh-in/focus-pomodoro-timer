@@ -23,4 +23,12 @@ void main() {
     expect(spokenDuration(const Duration(minutes: 25)), '25 minutes');
     expect(spokenDuration(const Duration(minutes: 61)), '1 hour 1 minute');
   });
+
+  test('formatDayHeader', () {
+    final today = DateTime(2026, 12, 13, 18);
+    expect(formatDayHeader(DateTime(2026, 12, 13, 1), today), 'Today');
+    expect(formatDayHeader(DateTime(2026, 12, 12), today), 'Yesterday');
+    expect(formatDayHeader(DateTime(2026, 12, 8), today), 'Tue, Dec 8');
+    expect(formatDayHeader(DateTime(2025, 12, 8), today), 'Mon, Dec 8, 2025');
+  });
 }
