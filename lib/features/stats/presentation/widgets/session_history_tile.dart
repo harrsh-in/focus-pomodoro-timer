@@ -19,6 +19,8 @@ class SessionHistoryTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final type = AppTypography.of(context);
     final end = DateTime.fromMillisecondsSinceEpoch(entry.completedAtMs);
     final start = end.subtract(Duration(seconds: entry.durationSec));
     final localizations = MaterialLocalizations.of(context);
@@ -39,7 +41,7 @@ class SessionHistoryTile extends StatelessWidget {
                 ? null
                 : Align(
                     alignment: Alignment.centerLeft,
-                    child: TagDot(color: Color(tagColor)),
+                    child: TagDot(color: AppColors.of(context).tag(tagColor)),
                   ),
           ),
           Expanded(
@@ -48,13 +50,13 @@ class SessionHistoryTile extends StatelessWidget {
               children: [
                 Text(
                   entry.tagName ?? 'No tag',
-                  style: AppTypography.bodyPrimary,
+                  style: type.bodyPrimary,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
                 Text(
                   '${time(start)} – ${time(end)}',
-                  style: AppTypography.bodySecondary.copyWith(
+                  style: type.bodySecondary.copyWith(
                     fontFeatures: AppTypography.tabularFigures,
                   ),
                 ),
@@ -64,7 +66,7 @@ class SessionHistoryTile extends StatelessWidget {
           const SizedBox(width: 8),
           Text(
             formatDuration(Duration(seconds: entry.durationSec)),
-            style: AppTypography.bodyPrimary.copyWith(
+            style: type.bodyPrimary.copyWith(
               fontFeatures: AppTypography.tabularFigures,
             ),
           ),
@@ -75,7 +77,7 @@ class SessionHistoryTile extends StatelessWidget {
               onPressed: onDelete,
               tooltip: 'Delete',
               icon: const Icon(Icons.delete_outline, size: 20),
-              color: AppColors.textSecondary,
+              color: colors.textSecondary,
             ),
           ),
         ],

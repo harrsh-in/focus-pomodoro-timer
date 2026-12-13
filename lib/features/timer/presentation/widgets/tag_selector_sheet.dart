@@ -16,16 +16,16 @@ class TagSelectorPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final type = AppTypography.of(context);
     final tag = this.tag;
     return Semantics(
       button: true,
       label: 'Tag: ${tag?.name ?? 'None'}. Change tag',
       excludeSemantics: true,
       child: Material(
-        color: AppColors.bgSurface,
-        shape: const StadiumBorder(
-          side: BorderSide(color: AppColors.borderSubtle),
-        ),
+        color: colors.bgSurface,
+        shape: StadiumBorder(side: BorderSide(color: colors.borderSubtle)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
@@ -39,7 +39,7 @@ class TagSelectorPill extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (tag != null) ...[
-                    TagDot(color: Color(tag.colorHex)),
+                    TagDot(color: colors.tag(tag.colorHex)),
                     const SizedBox(width: 8),
                   ],
                   Flexible(
@@ -47,14 +47,14 @@ class TagSelectorPill extends StatelessWidget {
                       tag?.name ?? 'No tag',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTypography.labelPill,
+                      style: type.labelPill,
                     ),
                   ),
                   const SizedBox(width: 4),
-                  const Icon(
+                  Icon(
                     Icons.expand_more,
                     size: 18,
-                    color: AppColors.textSecondary,
+                    color: colors.textSecondary,
                   ),
                 ],
               ),
@@ -97,6 +97,8 @@ class _TagSelectorSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final type = AppTypography.of(context);
     return SafeArea(
       child: ConstrainedBox(
         constraints: BoxConstraints(
@@ -108,18 +110,18 @@ class _TagSelectorSheet extends StatelessWidget {
             shrinkWrap: true,
             padding: const EdgeInsets.only(bottom: 8),
             children: [
-              const Padding(
+              Padding(
                 padding: EdgeInsets.fromLTRB(
                   AppTheme.screenPadding,
                   0,
                   AppTheme.screenPadding,
                   8,
                 ),
-                child: Text('TAG', style: AppTypography.headingSection),
+                child: Text('TAG', style: type.headingSection),
               ),
               for (final tag in controller.tags)
                 _SheetRow(
-                  leading: TagDot(color: Color(tag.colorHex)),
+                  leading: TagDot(color: colors.tag(tag.colorHex)),
                   label: tag.name,
                   selected: tag.id == controller.state.activeTagId,
                   onTap: () {
@@ -128,11 +130,7 @@ class _TagSelectorSheet extends StatelessWidget {
                   },
                 ),
               _SheetRow(
-                leading: const Icon(
-                  Icons.add,
-                  size: 20,
-                  color: AppColors.textSecondary,
-                ),
+                leading: Icon(Icons.add, size: 20, color: colors.textSecondary),
                 label: 'New Tag',
                 selected: false,
                 onTap: () async {
@@ -168,6 +166,8 @@ class _SheetRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final type = AppTypography.of(context);
     return Semantics(
       button: true,
       selected: selected,
@@ -183,9 +183,8 @@ class _SheetRow extends StatelessWidget {
               children: [
                 SizedBox(width: 20, child: Center(child: leading)),
                 const SizedBox(width: 16),
-                Expanded(child: Text(label, style: AppTypography.bodyPrimary)),
-                if (selected)
-                  const Icon(Icons.check, color: AppColors.textPrimary),
+                Expanded(child: Text(label, style: type.bodyPrimary)),
+                if (selected) Icon(Icons.check, color: colors.textPrimary),
               ],
             ),
           ),
@@ -215,7 +214,7 @@ class _NewTagDialogState extends State<_NewTagDialog> {
     0xFFF87171,
   ];
   static const _paletteNames = [
-    'White',
+    'Neutral',
     'Blue',
     'Violet',
     'Green',
@@ -259,6 +258,8 @@ class _NewTagDialogState extends State<_NewTagDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final type = AppTypography.of(context);
     return AlertDialog(
       title: const Text('New Tag'),
       content: Column(
@@ -270,7 +271,7 @@ class _NewTagDialogState extends State<_NewTagDialog> {
             autofocus: true,
             maxLength: _maxLength,
             textCapitalization: TextCapitalization.sentences,
-            style: AppTypography.bodyPrimary,
+            style: type.bodyPrimary,
             decoration: InputDecoration(
               hintText: 'Tag name',
               errorText: _error,
@@ -300,12 +301,12 @@ class _NewTagDialogState extends State<_NewTagDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          style: TextButton.styleFrom(foregroundColor: AppColors.textSecondary),
+          style: TextButton.styleFrom(foregroundColor: colors.textSecondary),
           child: const Text('Cancel'),
         ),
         TextButton(
           onPressed: _saving ? null : _save,
-          style: TextButton.styleFrom(foregroundColor: AppColors.textPrimary),
+          style: TextButton.styleFrom(foregroundColor: colors.textPrimary),
           child: const Text('Create'),
         ),
       ],
@@ -328,6 +329,8 @@ class _ColorSwatch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final fill = colors.tag(colorHex);
     return Semantics(
       button: true,
       selected: selected,
@@ -343,17 +346,22 @@ class _ColorSwatch extends StatelessWidget {
               width: 28,
               height: 28,
               decoration: BoxDecoration(
-                color: Color(colorHex),
+                color: fill,
                 shape: BoxShape.circle,
                 border: selected
-                    ? Border.all(color: AppColors.textPrimary, width: 2)
+                    ? Border.all(color: colors.textPrimary, width: 2)
                     : null,
               ),
               child: selected
-                  ? const Icon(
+                  ? Icon(
                       Icons.check,
                       size: 16,
-                      color: AppColors.accentFocusOnFill,
+                      // Swatches range from light to dark; pick a readable check.
+                      color:
+                          ThemeData.estimateBrightnessForColor(fill) ==
+                              Brightness.dark
+                          ? Colors.white
+                          : Colors.black,
                     )
                   : null,
             ),

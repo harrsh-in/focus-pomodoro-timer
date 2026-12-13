@@ -14,6 +14,7 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final type = AppTypography.of(context);
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
@@ -25,7 +26,7 @@ class SettingsScreen extends StatelessWidget {
           children: [
             Semantics(
               header: true,
-              child: const Text('Settings', style: AppTypography.headingScreen),
+              child: Text('Settings', style: type.headingScreen),
             ),
             const SizedBox(height: 24),
             const _SectionHeader('INTERVALS'),
@@ -121,7 +122,7 @@ class _SectionHeader extends StatelessWidget {
     padding: const EdgeInsets.only(bottom: 8),
     child: Semantics(
       header: true,
-      child: Text(text, style: AppTypography.headingSection),
+      child: Text(text, style: AppTypography.of(context).headingSection),
     ),
   );
 }
@@ -134,11 +135,12 @@ class _Group extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
     return Material(
-      color: AppColors.bgSurface,
+      color: colors.bgSurface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-        side: const BorderSide(color: AppColors.borderSubtle),
+        side: BorderSide(color: colors.borderSubtle),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -180,6 +182,8 @@ class _StepperRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final type = AppTypography.of(context);
     final lower = value - range.step;
     final higher = value + range.step;
     final canDecrease = lower >= range.min;
@@ -201,13 +205,13 @@ class _StepperRow extends StatelessWidget {
           padding: const EdgeInsets.only(left: 16, right: 4),
           child: Row(
             children: [
-              Expanded(child: Text(title, style: AppTypography.bodyPrimary)),
+              Expanded(child: Text(title, style: type.bodyPrimary)),
               IconButton(
                 onPressed: canDecrease ? () => onChanged(lower) : null,
                 tooltip: 'Decrease $title',
                 icon: const Icon(Icons.remove),
-                color: AppColors.textPrimary,
-                disabledColor: AppColors.borderInteractive,
+                color: colors.textPrimary,
+                disabledColor: colors.borderInteractive,
               ),
               SizedBox(
                 width: 56,
@@ -215,7 +219,7 @@ class _StepperRow extends StatelessWidget {
                   _display(value),
                   textAlign: TextAlign.center,
                   maxLines: 1,
-                  style: AppTypography.bodyPrimary.copyWith(
+                  style: type.bodyPrimary.copyWith(
                     fontFeatures: AppTypography.tabularFigures,
                   ),
                 ),
@@ -224,8 +228,8 @@ class _StepperRow extends StatelessWidget {
                 onPressed: canIncrease ? () => onChanged(higher) : null,
                 tooltip: 'Increase $title',
                 icon: const Icon(Icons.add),
-                color: AppColors.textPrimary,
-                disabledColor: AppColors.borderInteractive,
+                color: colors.textPrimary,
+                disabledColor: colors.borderInteractive,
               ),
             ],
           ),
@@ -250,14 +254,15 @@ class _SwitchRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final type = AppTypography.of(context);
     final subtitle = this.subtitle;
     return SwitchListTile(
       value: value,
       onChanged: onChanged,
-      title: Text(title, style: AppTypography.bodyPrimary),
+      title: Text(title, style: type.bodyPrimary),
       subtitle: subtitle == null
           ? null
-          : Text(subtitle, style: AppTypography.bodySecondary),
+          : Text(subtitle, style: type.bodySecondary),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16),
       minTileHeight: 56,
     );
@@ -271,17 +276,19 @@ class _ChimeRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final type = AppTypography.of(context);
     final current = AudioService.chimes[controller.settings.chimeId] ?? 'None';
     return ListTile(
       minTileHeight: 56,
       contentPadding: const EdgeInsets.only(left: 16, right: 12),
-      title: const Text('Completion Chime', style: AppTypography.bodyPrimary),
+      title: Text('Completion Chime', style: type.bodyPrimary),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(current, style: AppTypography.bodySecondary),
+          Text(current, style: type.bodySecondary),
           const SizedBox(width: 4),
-          const Icon(Icons.chevron_right, color: AppColors.textSecondary),
+          Icon(Icons.chevron_right, color: colors.textSecondary),
         ],
       ),
       onTap: () => showModalBottomSheet<void>(
@@ -299,6 +306,8 @@ class _ChimeSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final type = AppTypography.of(context);
     return SafeArea(
       child: ListenableBuilder(
         listenable: controller,
@@ -306,17 +315,14 @@ class _ChimeSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(
                 AppTheme.screenPadding,
                 0,
                 AppTheme.screenPadding,
                 8,
               ),
-              child: Text(
-                'COMPLETION CHIME',
-                style: AppTypography.headingSection,
-              ),
+              child: Text('COMPLETION CHIME', style: type.headingSection),
             ),
             for (final MapEntry(key: id, value: name)
                 in AudioService.chimes.entries)
@@ -326,15 +332,12 @@ class _ChimeSheet extends StatelessWidget {
                   horizontal: AppTheme.screenPadding,
                 ),
                 selected: id == controller.settings.chimeId,
-                title: Text(name, style: AppTypography.bodyPrimary),
+                title: Text(name, style: type.bodyPrimary),
                 subtitle: id == AudioService.noneChimeId
                     ? null
-                    : const Text(
-                        'Tap to preview',
-                        style: AppTypography.bodySecondary,
-                      ),
+                    : Text('Tap to preview', style: type.bodySecondary),
                 trailing: id == controller.settings.chimeId
-                    ? const Icon(Icons.check, color: AppColors.textPrimary)
+                    ? Icon(Icons.check, color: colors.textPrimary)
                     : null,
                 onTap: () => controller.selectChime(id),
               ),

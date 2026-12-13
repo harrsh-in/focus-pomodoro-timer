@@ -22,6 +22,7 @@ class StatsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final type = AppTypography.of(context);
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
@@ -31,7 +32,7 @@ class StatsScreen extends StatelessWidget {
           children: [
             Semantics(
               header: true,
-              child: const Text('Stats', style: AppTypography.headingScreen),
+              child: Text('Stats', style: type.headingScreen),
             ),
             const SizedBox(height: 16),
             if (summary != null) ..._content(context, summary),
@@ -42,6 +43,7 @@ class StatsScreen extends StatelessWidget {
   }
 
   List<Widget> _content(BuildContext context, StatsSummary summary) {
+    final type = AppTypography.of(context);
     return [
       IntrinsicHeight(
         child: Row(
@@ -83,15 +85,12 @@ class StatsScreen extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Expanded(
-                  child: Text(
-                    'LAST 7 DAYS',
-                    style: AppTypography.headingSection,
-                  ),
+                Expanded(
+                  child: Text('LAST 7 DAYS', style: type.headingSection),
                 ),
                 Text(
                   'Target ${formatDuration(dailyTarget)}',
-                  style: AppTypography.captionMono,
+                  style: type.captionMono,
                 ),
               ],
             ),
@@ -111,14 +110,14 @@ class StatsScreen extends StatelessWidget {
         _Card(child: _TagBreakdown(totals: summary.tagBreakdown)),
       ],
       const SizedBox(height: 24),
-      const Text('HISTORY', style: AppTypography.headingSection),
+      Text('HISTORY', style: type.headingSection),
       const SizedBox(height: 8),
       if (summary.history.isEmpty)
-        const Padding(
+        Padding(
           padding: EdgeInsets.symmetric(vertical: 24),
           child: Text(
             'Completed focus sessions will appear here.',
-            style: AppTypography.bodySecondary,
+            style: type.bodySecondary,
           ),
         )
       else
@@ -127,6 +126,7 @@ class StatsScreen extends StatelessWidget {
   }
 
   List<Widget> _history(BuildContext context, List<HistoryEntry> entries) {
+    final type = AppTypography.of(context);
     final widgets = <Widget>[];
     String? currentDay;
     for (final entry in entries) {
@@ -142,7 +142,7 @@ class StatsScreen extends StatelessWidget {
                   DateTime.parse(entry.localDayKey),
                   controller.loadedAt,
                 ),
-                style: AppTypography.bodySecondary,
+                style: type.bodySecondary,
               ),
             ),
           ),
@@ -159,6 +159,7 @@ class StatsScreen extends StatelessWidget {
   }
 
   Future<void> _confirmDelete(BuildContext context, HistoryEntry entry) async {
+    final colors = AppColors.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -169,16 +170,12 @@ class StatsScreen extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            style: TextButton.styleFrom(
-              foregroundColor: AppColors.textSecondary,
-            ),
+            style: TextButton.styleFrom(foregroundColor: colors.textSecondary),
             child: const Text('Cancel'),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(
-              foregroundColor: AppColors.statusDanger,
-            ),
+            style: TextButton.styleFrom(foregroundColor: colors.statusDanger),
             child: const Text('Delete'),
           ),
         ],
@@ -195,12 +192,13 @@ class _Card extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
     return Container(
       padding: const EdgeInsets.all(AppTheme.cardPadding),
       decoration: BoxDecoration(
-        color: AppColors.bgSurface,
+        color: colors.bgSurface,
         borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-        border: Border.all(color: AppColors.borderSubtle),
+        border: Border.all(color: colors.borderSubtle),
       ),
       child: child,
     );
@@ -216,6 +214,7 @@ class _KpiCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final type = AppTypography.of(context);
     return Semantics(
       label: '$label: ${spokenValue ?? value}',
       excludeSemantics: true,
@@ -229,7 +228,7 @@ class _KpiCard extends StatelessWidget {
               child: Text(
                 value,
                 maxLines: 1,
-                style: AppTypography.headingScreen.copyWith(
+                style: type.headingScreen.copyWith(
                   fontFeatures: AppTypography.tabularFigures,
                 ),
               ),
@@ -239,11 +238,7 @@ class _KpiCard extends StatelessWidget {
             FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
-              child: Text(
-                label,
-                maxLines: 1,
-                style: AppTypography.bodySecondary,
-              ),
+              child: Text(label, maxLines: 1, style: type.bodySecondary),
             ),
           ],
         ),
@@ -259,16 +254,18 @@ class _TagBreakdown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final type = AppTypography.of(context);
     final total = totals.fold<int>(0, (sum, t) => sum + t.focusSec);
     Color colorOf(TagTotal t) =>
-        t.colorHex == null ? AppColors.borderInteractive : Color(t.colorHex!);
+        t.colorHex == null ? colors.borderInteractive : colors.tag(t.colorHex!);
     // Rounded per tag; may not sum to exactly 100.
     int percentOf(TagTotal t) => (t.focusSec * 100 / total).round();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('BY TAG', style: AppTypography.headingSection),
+        Text('BY TAG', style: type.headingSection),
         const SizedBox(height: 12),
         ExcludeSemantics(
           child: ClipRRect(
@@ -304,12 +301,12 @@ class _TagBreakdown extends StatelessWidget {
                   children: [
                     TagDot(color: colorOf(t)),
                     const SizedBox(width: 6),
-                    Text(t.name, style: AppTypography.bodySecondary),
+                    Text(t.name, style: type.bodySecondary),
                     const SizedBox(width: 4),
                     Text(
                       '${percentOf(t)}%',
-                      style: AppTypography.bodySecondary.copyWith(
-                        color: AppColors.textPrimary,
+                      style: type.bodySecondary.copyWith(
+                        color: colors.textPrimary,
                         fontFeatures: AppTypography.tabularFigures,
                       ),
                     ),

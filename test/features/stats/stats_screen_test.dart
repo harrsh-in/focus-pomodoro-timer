@@ -13,6 +13,7 @@ void main() {
   Future<StatsController> pumpStats(
     WidgetTester tester, {
     bool withSession = true,
+    ThemeData? theme,
   }) async {
     final (db, controller) = (await tester.runAsync(() async {
       final db = await openTestDatabase();
@@ -39,7 +40,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
-        theme: AppTheme.dark,
+        theme: theme ?? AppTheme.dark,
         home: Scaffold(
           body: StatsScreen(
             controller: controller,
@@ -102,14 +103,19 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('meets tap target, label and contrast guidelines', (
-    tester,
-  ) async {
-    final handle = tester.ensureSemantics();
-    await pumpStats(tester);
-    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
-    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-    await expectLater(tester, meetsGuideline(textContrastGuideline));
-    handle.dispose();
-  });
+  for (final (label, theme) in [
+    ('dark', AppTheme.dark),
+    ('light', AppTheme.light),
+  ]) {
+    testWidgets('meets tap target, label and contrast guidelines ($label)', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpStats(tester, theme: theme);
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
+      handle.dispose();
+    });
+  }
 }

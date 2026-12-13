@@ -18,6 +18,8 @@ class WeeklyFocusChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final type = AppTypography.of(context);
     final spoken = days
         .map(
           (d) =>
@@ -37,6 +39,7 @@ class WeeklyFocusChart extends StatelessWidget {
             child: CustomPaint(
               size: Size.infinite,
               painter: _BarsPainter(
+                colors: colors,
                 values: [for (final d in days) d.focusSec],
                 targetSec: targetSec,
               ),
@@ -52,10 +55,10 @@ class WeeklyFocusChart extends StatelessWidget {
                     textAlign: TextAlign.center,
                     maxLines: 1,
                     overflow: TextOverflow.clip,
-                    style: AppTypography.captionMono.copyWith(
+                    style: type.captionMono.copyWith(
                       color: i == days.length - 1
-                          ? AppColors.textPrimary
-                          : AppColors.textSecondary,
+                          ? colors.textPrimary
+                          : colors.textSecondary,
                     ),
                   ),
                 ),
@@ -68,11 +71,16 @@ class WeeklyFocusChart extends StatelessWidget {
 }
 
 class _BarsPainter extends CustomPainter {
-  const _BarsPainter({required this.values, required this.targetSec});
+  const _BarsPainter({
+    required this.colors,
+    required this.values,
+    required this.targetSec,
+  });
 
   static const _barWidth = 16.0;
   static const _dotSize = 4.0;
 
+  final AppColors colors;
   final List<int> values;
   final int targetSec;
 
@@ -87,8 +95,8 @@ class _BarsPainter extends CustomPainter {
 
     for (var i = 0; i < values.length; i++) {
       paint.color = i == values.length - 1
-          ? AppColors.accentFocus
-          : AppColors.borderInteractive;
+          ? colors.accentFocus
+          : colors.borderInteractive;
       final centerX = slot * (i + 0.5);
       final value = values[i];
       if (value <= 0) {
@@ -118,7 +126,7 @@ class _BarsPainter extends CustomPainter {
     if (targetSec <= 0) return;
     final y = size.height - targetSec * scale;
     final dash = Paint()
-      ..color = AppColors.textMuted
+      ..color = colors.textMuted
       ..strokeWidth = 1;
     for (double x = 0; x < size.width; x += 8) {
       canvas.drawLine(Offset(x, y), Offset(x + 4, y), dash);
@@ -127,7 +135,9 @@ class _BarsPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_BarsPainter old) =>
-      old.targetSec != targetSec || !_listEquals(old.values, values);
+      old.colors != colors ||
+      old.targetSec != targetSec ||
+      !_listEquals(old.values, values);
 
   static bool _listEquals(List<int> a, List<int> b) {
     if (a.length != b.length) return false;

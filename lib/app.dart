@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/theme/app_colors.dart';
@@ -25,10 +26,13 @@ class PomodoroApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Pomodoro',
+      // Some OEMs relaunch the activity on a system theme change even though
+      // the manifest handles uiMode; restoration keeps UI state across it.
+      restorationScopeId: 'app',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.dark,
+      theme: AppTheme.light,
       darkTheme: AppTheme.dark,
-      themeMode: ThemeMode.dark,
+      themeMode: ThemeMode.system,
       home: AppShell(
         timerController: timerController,
         statsController: statsController,
@@ -54,15 +58,30 @@ class AppShell extends StatefulWidget {
   State<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> {
+class _AppShellState extends State<AppShell> with RestorationMixin {
   static const _statsTab = 1;
 
-  int _tabIndex = 0;
+  final _tabIndex = RestorableInt(0);
+
+  @override
+  String get restorationId => 'app_shell';
+
+  @override
+  void restoreState(RestorationBucket? oldBucket, bool initialRestore) {
+    registerForRestoration(_tabIndex, 'tab_index');
+    if (_tabIndex.value == _statsTab) widget.statsController.refresh();
+  }
+
+  @override
+  void dispose() {
+    _tabIndex.dispose();
+    super.dispose();
+  }
 
   void _selectTab(int index) {
     // Stats are a snapshot; reload whenever the tab is opened.
     if (index == _statsTab) widget.statsController.refresh();
-    setState(() => _tabIndex = index);
+    setState(() => _tabIndex.value = index);
   }
 
   /// One full cycle of focus rounds.
@@ -73,45 +92,49 @@ class _AppShellState extends State<AppShell> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: IndexedStack(
-          index: _tabIndex,
-          children: [
-            TimerScreen(controller: widget.timerController),
-            StatsScreen(
-              controller: widget.statsController,
-              dailyTarget: _dailyTarget,
-            ),
-            SettingsScreen(controller: widget.settingsController),
-          ],
+    final colors = AppColors.of(context);
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: AppTheme.overlayStyle(colors, Theme.of(context).brightness),
+      child: Scaffold(
+        body: SafeArea(
+          bottom: false,
+          child: IndexedStack(
+            index: _tabIndex.value,
+            children: [
+              TimerScreen(controller: widget.timerController),
+              StatsScreen(
+                controller: widget.statsController,
+                dailyTarget: _dailyTarget,
+              ),
+              SettingsScreen(controller: widget.settingsController),
+            ],
+          ),
         ),
-      ),
-      bottomNavigationBar: DecoratedBox(
-        decoration: const BoxDecoration(
-          border: Border(top: BorderSide(color: AppColors.borderSubtle)),
-        ),
-        child: NavigationBar(
-          selectedIndex: _tabIndex,
-          onDestinationSelected: _selectTab,
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.timer_outlined),
-              selectedIcon: Icon(Icons.timer),
-              label: 'Timer',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.bar_chart_outlined),
-              selectedIcon: Icon(Icons.bar_chart),
-              label: 'Stats',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.settings_outlined),
-              selectedIcon: Icon(Icons.settings),
-              label: 'Settings',
-            ),
-          ],
+        bottomNavigationBar: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: colors.borderSubtle)),
+          ),
+          child: NavigationBar(
+            selectedIndex: _tabIndex.value,
+            onDestinationSelected: _selectTab,
+            destinations: const [
+              NavigationDestination(
+                icon: Icon(Icons.timer_outlined),
+                selectedIcon: Icon(Icons.timer),
+                label: 'Timer',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.bar_chart_outlined),
+                selectedIcon: Icon(Icons.bar_chart),
+                label: 'Stats',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.settings_outlined),
+                selectedIcon: Icon(Icons.settings),
+                label: 'Settings',
+              ),
+            ],
+          ),
         ),
       ),
     );

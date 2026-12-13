@@ -11,7 +11,10 @@ import '../../helpers/fake_platform.dart';
 void main() {
   late FakeAudioService audio;
 
-  Future<SettingsController> pumpSettings(WidgetTester tester) async {
+  Future<SettingsController> pumpSettings(
+    WidgetTester tester, {
+    ThemeData? theme,
+  }) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = (await tester.runAsync(SharedPreferences.getInstance))!;
     audio = FakeAudioService();
@@ -21,7 +24,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
-        theme: AppTheme.dark,
+        theme: theme ?? AppTheme.dark,
         home: Scaffold(body: SettingsScreen(controller: controller)),
       ),
     );
@@ -80,14 +83,19 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('meets tap target, label and contrast guidelines', (
-    tester,
-  ) async {
-    final handle = tester.ensureSemantics();
-    await pumpSettings(tester);
-    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
-    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-    await expectLater(tester, meetsGuideline(textContrastGuideline));
-    handle.dispose();
-  });
+  for (final (label, theme) in [
+    ('dark', AppTheme.dark),
+    ('light', AppTheme.light),
+  ]) {
+    testWidgets('meets tap target, label and contrast guidelines ($label)', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpSettings(tester, theme: theme);
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
+      handle.dispose();
+    });
+  }
 }

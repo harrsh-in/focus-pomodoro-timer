@@ -25,23 +25,22 @@ class ModeSegmentedBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
     const radius = BorderRadius.all(Radius.circular(AppTheme.cardRadius));
     return Container(
       height: AppTheme.minTouchTarget,
-      decoration: const BoxDecoration(
-        color: AppColors.bgSurface,
-        borderRadius: radius,
-      ),
+      decoration: BoxDecoration(color: colors.bgSurface, borderRadius: radius),
       child: Row(
         children: [
           for (final type in SessionType.values)
-            Expanded(child: _segment(type, radius)),
+            Expanded(child: _segment(context, type, radius)),
         ],
       ),
     );
   }
 
-  Widget _segment(SessionType type, BorderRadius radius) {
+  Widget _segment(BuildContext context, SessionType type, BorderRadius radius) {
+    final colors = AppColors.of(context);
     final isSelected = type == selected;
     final onSelected = this.onSelected;
     return Semantics(
@@ -49,11 +48,11 @@ class ModeSegmentedBar extends StatelessWidget {
       selected: isSelected,
       enabled: onSelected != null,
       child: Material(
-        color: isSelected ? AppColors.bgSurfaceElevated : Colors.transparent,
+        color: isSelected ? colors.bgSurfaceElevated : Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: radius,
           side: isSelected
-              ? const BorderSide(color: AppColors.borderInteractive)
+              ? BorderSide(color: colors.borderInteractive)
               : BorderSide.none,
         ),
         clipBehavior: Clip.antiAlias,
@@ -69,10 +68,10 @@ class ModeSegmentedBar extends StatelessWidget {
                 child: Text(
                   _labels[type]!,
                   maxLines: 1,
-                  style: AppTypography.labelPill.copyWith(
+                  style: AppTypography.of(context).labelPill.copyWith(
                     color: isSelected
-                        ? AppColors.textPrimary
-                        : AppColors.textSecondary,
+                        ? colors.textPrimary
+                        : colors.textSecondary,
                   ),
                 ),
               ),

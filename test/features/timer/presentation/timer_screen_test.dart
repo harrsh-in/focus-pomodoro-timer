@@ -9,13 +9,16 @@ import 'package:pomodoro/features/timer/presentation/widgets/circular_timer_ring
 import '../../../helpers/test_app.dart';
 
 void main() {
-  Future<TimerController> pumpScreen(WidgetTester tester) async {
+  Future<TimerController> pumpScreen(
+    WidgetTester tester, {
+    ThemeData? theme,
+  }) async {
     final (db, controller) = await createTimerController(tester);
     addTearDown(() => tester.runAsync(db.close));
     addTearDown(controller.dispose);
     await tester.pumpWidget(
       MaterialApp(
-        theme: AppTheme.dark,
+        theme: theme ?? AppTheme.dark,
         home: Scaffold(body: TimerScreen(controller: controller)),
       ),
     );
@@ -101,16 +104,21 @@ void main() {
     );
   });
 
-  testWidgets('meets tap target, label and contrast guidelines', (
-    tester,
-  ) async {
-    final handle = tester.ensureSemantics();
-    await pumpScreen(tester);
-    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
-    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-    await expectLater(tester, meetsGuideline(textContrastGuideline));
-    expect(find.bySemanticsLabel('Reset'), findsOneWidget);
-    expect(find.bySemanticsLabel('Skip'), findsOneWidget);
-    handle.dispose();
-  });
+  for (final (label, theme) in [
+    ('dark', AppTheme.dark),
+    ('light', AppTheme.light),
+  ]) {
+    testWidgets('meets tap target, label and contrast guidelines ($label)', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpScreen(tester, theme: theme);
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
+      expect(find.bySemanticsLabel('Reset'), findsOneWidget);
+      expect(find.bySemanticsLabel('Skip'), findsOneWidget);
+      handle.dispose();
+    });
+  }
 }

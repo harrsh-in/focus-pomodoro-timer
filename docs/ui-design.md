@@ -1,7 +1,7 @@
 # UI Design Specification: Minimalist Focus & Pomodoro Timer
 
 ## 1. Design Philosophy & Visual Direction
-- **Aesthetic:** Minimalist, dual-tone, OLED-first dark mode inspired by Todoist and TickTick—zero visual clutter, no drop shadows, and hairline structural dividers instead of heavy card elevations.
+- **Aesthetic:** Minimalist, dual-tone, OLED-first dark mode inspired by Todoist and TickTick—zero visual clutter, no drop shadows, and hairline structural dividers instead of heavy card elevations. A matching light theme follows the system setting.
 - **Typography-First Hierarchy:** Oversized tabular figures anchor the timer screen so digits never shift horizontally as seconds tick down.
 - **Cognitive Calm:** High-contrast primary controls paired with muted secondary surfaces keep peripheral distractions near zero during deep work intervals.
 - **Offline & Zero-Friction:** Launch straight into the ready-to-start `Timer` screen without login walls, onboarding carousels, or ads.
@@ -17,9 +17,9 @@ lib/
 ├── app.dart
 ├── core/
 │   ├── theme/
-│   │   ├── app_colors.dart            # Verified WCAG color tokens
+│   │   ├── app_colors.dart            # Verified WCAG color tokens (dark + light ThemeExtension)
 │   │   ├── app_typography.dart        # Text styles with tabular numerals
-│   │   └── app_theme.dart             # ThemeData.dark() configuration
+│   │   └── app_theme.dart             # Dark and light ThemeData from the same builder
 │   ├── database/
 │   │   ├── app_database.dart          # SQLite singleton, migrations, foreign keys
 │   │   └── seed_data.dart             # Default preset tags
@@ -95,6 +95,28 @@ All foreground/background pairs follow WCAG 2.1 contrast standards (`>= 4.5:1` f
 ### Strict Contrast Rules
 1. Never use `text.muted` (`#71717A`) on `bg.surface` (`#141417`) for body text (~3.7:1). Always use `text.secondary` (`#A1A1AA`, **7.0:1**).
 2. Avoid pure `#FFFFFF` on `#09090B` to prevent OLED halation/bloom. Use `#FAFAFA` (`19.1:1`).
+
+### Light Theme
+The app follows the system setting (`ThemeMode.system`). Widgets read tokens through `AppColors.of(context)`, never a fixed palette. Same roles, light values:
+
+| Token | Hex | Paired Surface | Contrast Ratio |
+| :--- | :--- | :--- | :--- |
+| `bg.canvas` | `#FFFFFF` | — | — |
+| `bg.surface` | `#F4F4F5` | `#FFFFFF` | ~1.10:1 (`1dp` border) |
+| `bg.surfaceElevated` | `#FFFFFF` | `#F4F4F5` | Structural |
+| `border.subtle` | `#E4E4E7` | `#FFFFFF` | ~1.27:1 |
+| `border.interactive` | `#85858E` | `#FFFFFF` / `#F4F4F5` | **3.66:1** / **3.33:1** |
+| `text.primary` | `#18181B` | `#FFFFFF` / `#F4F4F5` | **17.7:1** / **16.1:1** |
+| `text.secondary` | `#52525B` | `#FFFFFF` / `#F4F4F5` | **7.7:1** / **7.0:1** |
+| `text.muted` | `#71717A` | `#FFFFFF` | **4.8:1** (large text only) |
+| `accent.focus` | `#18181B` | `#FFFFFF` | **17.7:1** |
+| `accent.focusOnFill` | `#FAFAFA` | `#18181B` | **17.0:1** |
+| `accent.break` | `#0369A1` | `#FFFFFF` / `#F4F4F5` | **5.9:1** / **5.4:1** (AA) |
+| `accent.breakOnFill` | `#FFFFFF` | `#0369A1` | **5.9:1** |
+| `status.danger` | `#B91C1C` | `#FFFFFF` / `#F4F4F5` | **6.5:1** / **5.9:1** |
+
+- The neutral preset tag color (`#F4F4F5`) is drawn with `accent.focus` so it stays visible on light surfaces.
+- Status and navigation bar icons switch brightness with the theme; the Android launch window uses `bg.canvas` of the active theme (`values` / `values-night`).
 
 ---
 

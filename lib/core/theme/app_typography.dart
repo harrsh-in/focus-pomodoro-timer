@@ -2,64 +2,84 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_colors.dart';
 
-/// Type scale from docs/ui-design.md §4. Line heights are expressed as
-/// `height` multipliers of the font size.
-abstract final class AppTypography {
+/// Type scale from docs/ui-design.md §4, colored from the active palette.
+/// Line heights are expressed as `height` multipliers of the font size.
+class AppTypography {
+  const AppTypography(this._colors);
+
+  factory AppTypography.of(BuildContext context) =>
+      AppTypography(AppColors.of(context));
+
   static const tabularFigures = [FontFeature.tabularFigures()];
 
-  static const displayTimer = TextStyle(
+  final AppColors _colors;
+
+  static const _displayTimer = TextStyle(
     fontSize: 64,
     height: 72 / 64,
     fontWeight: FontWeight.w600,
     letterSpacing: -1.5,
     fontFeatures: tabularFigures,
-    color: AppColors.textPrimary,
   );
 
-  static const headingScreen = TextStyle(
+  static const _headingScreen = TextStyle(
     fontSize: 22,
     height: 28 / 22,
     fontWeight: FontWeight.w600,
     letterSpacing: -0.3,
-    color: AppColors.textPrimary,
   );
 
-  /// Callers pass uppercase strings; TextStyle cannot transform case.
-  static const headingSection = TextStyle(
+  static const _headingSection = TextStyle(
     fontSize: 14,
     height: 20 / 14,
     fontWeight: FontWeight.w600,
     letterSpacing: 0.8,
-    color: AppColors.textSecondary,
   );
 
-  static const bodyPrimary = TextStyle(
+  static const _bodyPrimary = TextStyle(
     fontSize: 16,
     height: 24 / 16,
     fontWeight: FontWeight.w500,
-    color: AppColors.textPrimary,
   );
 
-  static const bodySecondary = TextStyle(
+  static const _bodySecondary = TextStyle(
     fontSize: 14,
     height: 20 / 14,
     fontWeight: FontWeight.w400,
-    color: AppColors.textSecondary,
   );
 
-  static const labelPill = TextStyle(
+  static const _labelPill = TextStyle(
     fontSize: 13,
     height: 18 / 13,
     fontWeight: FontWeight.w500,
     letterSpacing: 0.2,
-    color: AppColors.textPrimary,
   );
 
-  static const captionMono = TextStyle(
+  static const _captionMono = TextStyle(
     fontSize: 12,
     height: 16 / 12,
     fontWeight: FontWeight.w500,
     fontFeatures: tabularFigures,
-    color: AppColors.textSecondary,
   );
+
+  TextStyle get displayTimer =>
+      _displayTimer.copyWith(color: _colors.textPrimary);
+
+  TextStyle get headingScreen =>
+      _headingScreen.copyWith(color: _colors.textPrimary);
+
+  /// Callers pass uppercase strings; TextStyle cannot transform case.
+  TextStyle get headingSection =>
+      _headingSection.copyWith(color: _colors.textSecondary);
+
+  TextStyle get bodyPrimary =>
+      _bodyPrimary.copyWith(color: _colors.textPrimary);
+
+  TextStyle get bodySecondary =>
+      _bodySecondary.copyWith(color: _colors.textSecondary);
+
+  TextStyle get labelPill => _labelPill.copyWith(color: _colors.textPrimary);
+
+  TextStyle get captionMono =>
+      _captionMono.copyWith(color: _colors.textSecondary);
 }

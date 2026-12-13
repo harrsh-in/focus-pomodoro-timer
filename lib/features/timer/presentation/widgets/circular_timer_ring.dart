@@ -43,6 +43,7 @@ class CircularTimerRing extends StatelessWidget {
           duration: duration,
           builder: (context, animatedProgress, _) => CustomPaint(
             painter: _RingPainter(
+              trackColor: AppColors.of(context).borderSubtle,
               progress: animatedProgress,
               color: animatedColor ?? color,
             ),
@@ -58,8 +59,13 @@ class CircularTimerRing extends StatelessWidget {
 }
 
 class _RingPainter extends CustomPainter {
-  const _RingPainter({required this.progress, required this.color});
+  const _RingPainter({
+    required this.trackColor,
+    required this.progress,
+    required this.color,
+  });
 
+  final Color trackColor;
   final double progress;
   final Color color;
 
@@ -76,7 +82,7 @@ class _RingPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke;
 
-    canvas.drawOval(rect, paint..color = AppColors.borderSubtle);
+    canvas.drawOval(rect, paint..color = trackColor);
 
     if (progress <= 0) return;
     canvas.drawArc(
@@ -92,5 +98,7 @@ class _RingPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_RingPainter old) =>
-      old.progress != progress || old.color != color;
+      old.progress != progress ||
+      old.color != color ||
+      old.trackColor != trackColor;
 }

@@ -134,6 +134,8 @@ class _TimerRing extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final type = AppTypography.of(context);
     final state = controller.state;
     final remainingMs = controller.displayRemainingMs;
     final scale = size / CircularTimerRing.specSize;
@@ -157,8 +159,8 @@ class _TimerRing extends StatelessWidget {
         size: size,
         progress: controller.displayProgress,
         color: state.sessionType == SessionType.focus
-            ? AppColors.accentFocus
-            : AppColors.accentBreak,
+            ? colors.accentFocus
+            : colors.accentBreak,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -168,10 +170,9 @@ class _TimerRing extends StatelessWidget {
                 formatCountdown(remainingMs),
                 // display.timer is specified for the 260dp ring; digits scale
                 // with the ring so the proportions stay the same.
-                style: AppTypography.displayTimer.copyWith(
-                  fontSize: AppTypography.displayTimer.fontSize! * scale,
-                  letterSpacing:
-                      AppTypography.displayTimer.letterSpacing! * scale,
+                style: type.displayTimer.copyWith(
+                  fontSize: type.displayTimer.fontSize! * scale,
+                  letterSpacing: type.displayTimer.letterSpacing! * scale,
                 ),
                 maxLines: 1,
               ),
@@ -179,11 +180,7 @@ class _TimerRing extends StatelessWidget {
             const SizedBox(height: 4),
             FittedBox(
               fit: BoxFit.scaleDown,
-              child: Text(
-                roundLabel,
-                style: AppTypography.captionMono,
-                maxLines: 1,
-              ),
+              child: Text(roundLabel, style: type.captionMono, maxLines: 1),
             ),
           ],
         ),
@@ -248,21 +245,20 @@ class _CircleButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
     return Semantics(
       button: true,
       label: label,
       excludeSemantics: true,
       child: Material(
-        color: AppColors.bgSurface,
-        shape: const CircleBorder(
-          side: BorderSide(color: AppColors.borderSubtle),
-        ),
+        color: colors.bgSurface,
+        shape: CircleBorder(side: BorderSide(color: colors.borderSubtle)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onPressed,
           child: SizedBox.square(
             dimension: AppTheme.minTouchTarget,
-            child: Icon(icon, color: AppColors.textPrimary, size: 22),
+            child: Icon(icon, color: colors.textPrimary, size: 22),
           ),
         ),
       ),
@@ -283,15 +279,17 @@ class _PrimaryPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final type = AppTypography.of(context);
     return Semantics(
       button: true,
       label: label,
       excludeSemantics: true,
       child: Material(
-        color: isRunning ? AppColors.bgSurfaceElevated : AppColors.accentFocus,
+        color: isRunning ? colors.bgSurfaceElevated : colors.accentFocus,
         shape: StadiumBorder(
           side: isRunning
-              ? const BorderSide(color: AppColors.borderInteractive)
+              ? BorderSide(color: colors.borderInteractive)
               : BorderSide.none,
         ),
         clipBehavior: Clip.antiAlias,
@@ -305,11 +303,11 @@ class _PrimaryPill extends StatelessWidget {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: AppTypography.bodyPrimary.copyWith(
+                style: type.bodyPrimary.copyWith(
                   fontWeight: FontWeight.w600,
                   color: isRunning
-                      ? AppColors.textPrimary
-                      : AppColors.accentFocusOnFill,
+                      ? colors.textPrimary
+                      : colors.accentFocusOnFill,
                 ),
               ),
             ),
