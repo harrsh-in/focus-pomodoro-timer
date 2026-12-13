@@ -31,6 +31,17 @@ Read and follow these specifications before implementing or modifying features:
 - Android run: `flutter run`
 - Release AAB: `flutter build appbundle --release`
 
+## Release
+
+When asked to create a new build or release:
+
+1. Find what changed: `git log <latest v* tag>..HEAD`.
+2. Write user-facing notes to `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` (max 500 characters, no commit IDs). Update the listing text and screenshots in `fastlane/metadata/` if the UI or features changed.
+3. Bump `version` in `pubspec.yaml`: minor/patch name as fits, `versionCode` always +1.
+4. Run analyze and tests, build the AAB, and confirm it is not debug-signed (`keytool -printcert -jarfile build/app/outputs/bundle/release/app-release.aab`).
+5. Commit, tag `v<versionName>`, push `master` and the tag. Never move a pushed tag.
+6. Give the user the `.aab` path and the notes; they publish via `docs/release-manual-steps.md`.
+
 ## Coding rule (MUST)
 
 - You MUST load the `andrej-karpathy-skills:karpathy-guidelines` skill with the Skill tool before writing any new code, and before reviewing or refactoring code, and follow it. No exceptions, however small the change.
