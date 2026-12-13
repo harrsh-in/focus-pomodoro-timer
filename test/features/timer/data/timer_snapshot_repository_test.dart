@@ -1,0 +1,100 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pomodoro/features/timer/data/timer_snapshot_repository.dart';
+import 'package:pomodoro/features/timer/domain/pomodoro_state_machine.dart';
+import 'package:pomodoro/features/timer/domain/timer_models.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import '../../../helpers/test_database.dart';
+
+void main() {
+  late Database db;
+  late TimerSnapshotRepository repo;
+
+  setUp(() async {
+    db = await openTestDatabase();
+    repo = TimerSnapshotRepository(db);
+  });
+  tearDown(() => db.close());
+
+  const running = TimerState(
+    status: TimerStatus.running,
+    sessionType: SessionType.shortBreak,
+    activeTagId: 'coding',
+    currentRound: 3,
+    totalRounds: 4,
+    plannedDurationMs: 300000,
+    remainingMsWhenPaused: 300000,
+    targetEndEpochMs: 1765000000000,
+  );
+
+  test('returns null before anything is saved', () async {
+    expect(await repo.load(), isNull);
+  });
+
+  test('round-trips a running snapshot', () async {
+    await repo.save(running);
+    final loaded = (await repo.load())!;
+    expect(loaded.status, TimerStatus.running);
+    expect(loaded.sessionType, SessionType.shortBreak);
+    expect(loaded.activeTagId, 'coding');
+    expect(loaded.currentRound, 3);
+    expect(loaded.totalRounds, 4);
+    expect(loaded.plannedDurationMs, 300000);
+    expect(loaded.remainingMsWhenPaused, 300000);
+    expect(loaded.targetEndEpochMs, 1765000000000);
+  });
+
+  test('overwrites the single snapshot row', () async {
+    await repo.save(running);
+    await repo.save(
+      running.copyWith(
+        status: TimerStatus.paused,
+        remainingMsWhenPaused: 1234,
+        clearTargetEnd: true,
+        clearTag: true,
+      ),
+    );
+    final loaded = (await repo.load())!;
+    expect(loaded.status, TimerStatus.paused);
+    expect(loaded.remainingMsWhenPaused, 1234);
+    expect(loaded.targetEndEpochMs, isNull);
+    expect(loaded.activeTagId, isNull);
+    expect(await db.query('timer_snapshot'), hasLength(1));
+  });
+
+  test('records a completed session with the snapshot', () async {
+    const record = FocusSessionRecord(
+      id: 's1',
+      tagId: 'coding',
+      sessionType: SessionType.focus,
+      plannedDurationSec: 1500,
+      actualDurationSec: 1500,
+      completedAtMs: 1765000000000,
+      localDayKey: '2026-12-13',
+    );
+    await repo.save(running, completedSession: record);
+    final sessions = await db.query('focus_sessions');
+    expect(sessions.single, record.toMap());
+  });
+
+  test('a failed session insert leaves the snapshot unchanged', () async {
+    await repo.save(running);
+    const badRecord = FocusSessionRecord(
+      id: 's1',
+      tagId: 'missing-tag',
+      sessionType: SessionType.focus,
+      plannedDurationSec: 1500,
+      actualDurationSec: 1500,
+      completedAtMs: 0,
+      localDayKey: '2026-12-13',
+    );
+    await expectLater(
+      repo.save(
+        running.copyWith(status: TimerStatus.completed, clearTargetEnd: true),
+        completedSession: badRecord,
+      ),
+      throwsA(isA<DatabaseException>()),
+    );
+    expect((await repo.load())!.status, TimerStatus.running);
+  });
+}
