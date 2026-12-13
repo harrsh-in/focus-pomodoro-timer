@@ -1,11 +1,36 @@
-Pomodoro is a minimalist focus timer built for deep work.
+Sit down, tap Start, and get to work. This is a simple Pomodoro timer for people who want to focus, not set up another app. No sign-up, no ads, no tour. It opens straight to the timer.
 
-• Focus, short break and long break intervals with automatic round tracking
-• On-time completion alerts with a gentle chime, even when your phone is idle
-• Tag your sessions: Deep Work, Coding, Study, Reading, or your own
-• Stats: today's focus time, daily streak, a 7-day chart, time per tag, and full session history
-• Adjustable durations, rounds per cycle, auto-start, keep-screen-awake
-• Dark and light themes that follow your system setting, with large, steady numerals
-• Accessible: TalkBack support, large touch targets, respects reduced motion
+How it works
+Work in focused sprints and take short breaks in between. After a few rounds, you get a longer break. The default is 25 minutes of focus, 5-minute short breaks, and a 15-minute long break every 4 rounds. You can change all of it.
 
-Private by design: no account, no ads, no analytics, no internet access. Everything stays on your device.
+Stays accurate in the background
+Lock your phone, switch apps, or close the app. The timer keeps counting and notifies you when a session ends. When you come back, sessions that finished while you were away are already saved.
+
+See where your time goes
+- Today's focus time, completed sessions, and your current streak
+- A 7-day chart showing how much you focused each day
+- A breakdown by tag, so you can see how much time went to coding, study, reading, or anything else
+- A full session history you can clean up anytime
+
+Tag your sessions
+Start with Deep Work, Coding, Study, and Reading, or create your own tags.
+
+Make it yours
+- Focus: 5 to 90 minutes
+- Short break: 1 to 30 minutes
+- Long break: 5 to 60 minutes
+- 2 to 8 rounds per cycle
+- Start breaks and focus sessions automatically, or start each one yourself
+- Keep the screen on while the timer runs
+- Pick a completion sound (Soft Bell, Woodblock, Digital Pulse, or silence), with optional vibration
+
+Easy on the eyes
+The clean dark design is built for OLED screens and nothing competes for your attention. A light theme follows your system setting. The timer digits stay fixed in place, so they don't jiggle as the seconds tick down.
+
+Accessible
+Works with TalkBack. It announces when sessions start and finish, without reading out every second. It also respects your phone's reduce-motion setting.
+
+Private by design
+No account, no ads, no tracking. Your sessions and settings stay on your phone.
+
+Focus for a while, rest, and do it again.
