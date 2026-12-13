@@ -1,0 +1,99 @@
+enum SessionType { focus, shortBreak, longBreak }
+
+enum TimerStatus { idle, running, paused, completed }
+
+class WorkTag {
+  final String id;
+  final String name;
+  final int colorHex;
+  final bool isCustom;
+  final int sortOrder;
+
+  const WorkTag({
+    required this.id,
+    required this.name,
+    required this.colorHex,
+    this.isCustom = false,
+    this.sortOrder = 0,
+  });
+
+  Map<String, Object?> toMap() => {
+        'id': id,
+        'name': name,
+        'color_hex': colorHex,
+        'is_custom': isCustom ? 1 : 0,
+        'sort_order': sortOrder,
+      };
+}
+
+class FocusSessionRecord {
+  final String id;
+  final String? tagId;
+  final SessionType sessionType;
+  final int plannedDurationSec;
+  final int actualDurationSec;
+  final int completedAtMs;
+  final String localDayKey; // Format: YYYY-MM-DD in device local timezone
+
+  const FocusSessionRecord({
+    required this.id,
+    required this.tagId,
+    required this.sessionType,
+    required this.plannedDurationSec,
+    required this.actualDurationSec,
+    required this.completedAtMs,
+    required this.localDayKey,
+  });
+
+  static String formatDayKey(DateTime localTime) {
+    final y = localTime.year.toString().padLeft(4, '0');
+    final m = localTime.month.toString().padLeft(2, '0');
+    final d = localTime.day.toString().padLeft(2, '0');
+    return '$y-$m-$d';
+  }
+
+  Map<String, Object?> toMap() => {
+        'id': id,
+        'tag_id': tagId,
+        'session_type': sessionType.name,
+        'planned_duration_sec': plannedDurationSec,
+        'actual_duration_sec': actualDurationSec,
+        'completed_at_ms': completedAtMs,
+        'local_day_key': localDayKey,
+      };
+}
+
+class TimerSettings {
+  final Duration focusDuration;
+  final Duration shortBreakDuration;
+  final Duration longBreakDuration;
+  final int roundsBeforeLongBreak;
+  final bool autoStartBreaks;
+  final bool autoStartFocus;
+  final bool keepScreenAwake;
+  final bool hapticsEnabled;
+  final String chimeId;
+
+  const TimerSettings({
+    this.focusDuration = const Duration(minutes: 25),
+    this.shortBreakDuration = const Duration(minutes: 5),
+    this.longBreakDuration = const Duration(minutes: 15),
+    this.roundsBeforeLongBreak = 4,
+    this.autoStartBreaks = false,
+    this.autoStartFocus = false,
+    this.keepScreenAwake = true,
+    this.hapticsEnabled = true,
+    this.chimeId = 'soft_bell',
+  });
+
+  Duration durationFor(SessionType type) {
+    switch (type) {
+      case SessionType.focus:
+        return focusDuration;
+      case SessionType.shortBreak:
+        return shortBreakDuration;
+      case SessionType.longBreak:
+        return longBreakDuration;
+    }
+  }
+}

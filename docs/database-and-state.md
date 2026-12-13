@@ -299,20 +299,8 @@ class PomodoroStateMachine {
       return PomodoroMachineResult(nextState: state);
     }
 
-    if (state.status == TimerStatus.completed) {
-      final prepared = _prepareNextInterval(state);
-      final durationMs = prepared.plannedDurationMs;
-      return PomodoroMachineResult(
-        nextState: prepared.copyWith(
-          status: TimerStatus.running,
-          remainingMsWhenPaused: durationMs,
-          targetEndEpochMs: nowEpochMs + durationMs,
-          clearLastCompleted: true,
-        ),
-        shouldScheduleAlarm: true,
-      );
-    }
-
+    // A completed state already holds the prepared next interval (see
+    // onTickOrAlarm), so it starts at full duration exactly like idle.
     final durationToRun = state.status == TimerStatus.paused
         ? math.max(1000, state.remainingMsWhenPaused)
         : state.plannedDurationMs;
@@ -397,6 +385,12 @@ class PomodoroStateMachine {
       return PomodoroMachineResult(nextState: state);
     }
 
+    final completedAtMs = state.targetEndEpochMs!;
+    // On cold start the interval may have ended long before now (even on a
+    // previous day), so the day key comes from the completion instant.
+    final completedLocal = localNow.subtract(
+      Duration(milliseconds: nowEpochMs - completedAtMs),
+    );
     final plannedSec = (state.plannedDurationMs / 1000).round();
     final record = FocusSessionRecord(
       id: idGenerator(),
@@ -404,8 +398,8 @@ class PomodoroStateMachine {
       sessionType: state.sessionType,
       plannedDurationSec: plannedSec,
       actualDurationSec: plannedSec,
-      completedAtMs: state.targetEndEpochMs!,
-      localDayKey: FocusSessionRecord.formatDayKey(localNow),
+      completedAtMs: completedAtMs,
+      localDayKey: FocusSessionRecord.formatDayKey(completedLocal),
     );
 
     final next = _prepareNextInterval(
