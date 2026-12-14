@@ -42,7 +42,7 @@ void main() {
   test('progress notification is sent to the native side', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
     SharedPreferences.setMockInitialValues({});
-    const channel = MethodChannel('com.harrsh.pomodoro/progress_notification');
+    const channel = MethodChannel('com.harrsh.pomodoroapp/progress_notification');
     final calls = <MethodCall>[];
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {

@@ -1,4 +1,4 @@
-package com.harrsh.pomodoro
+package com.harrsh.pomodoroapp
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -21,7 +21,7 @@ import java.util.Date
  * without the app reposting every second, even after the app is killed.
  */
 object ProgressNotification {
-    private const val CHANNEL = "com.harrsh.pomodoro/progress_notification"
+    private const val CHANNEL = "com.harrsh.pomodoroapp/progress_notification"
     // Ids 1 and 2 are owned by flutter_local_notifications (completion) and
     // this class (progress). Not prefixed "timer_": NotificationService
     // deletes those channels.

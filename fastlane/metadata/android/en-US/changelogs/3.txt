@@ -1,6 +1,0 @@
-- Follows your system light or dark theme
-- Timer ring sizes to your screen and stays centered
-- Smoother mode switching, no tap ripples
-- Fixed the timer screen scrolling when there was nothing to scroll
-- Cleaner bottom tab bar
-- Fixed the tag breakdown strip on the Stats screen

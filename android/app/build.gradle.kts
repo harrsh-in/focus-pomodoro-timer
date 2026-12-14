@@ -16,7 +16,7 @@ val keystoreProperties = Properties().apply {
 }
 
 android {
-    namespace = "com.harrsh.pomodoro"
+    namespace = "com.harrsh.pomodoroapp"
     // flutter_local_notifications 23.x requires compileSdk >= 37.
     compileSdk = 37
     ndkVersion = flutter.ndkVersion

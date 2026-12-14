@@ -15,7 +15,7 @@ class NotificationService {
   // The native side owns the "ongoing_timer" notification channel, outside
   // [_channelPrefix] so _useOnlyChannel never deletes it.
   static const _progressChannel = MethodChannel(
-    'com.harrsh.pomodoro/progress_notification',
+    'com.harrsh.pomodoroapp/progress_notification',
   );
   static const _permissionAskedKey = 'notification_permission_asked';
   static const _channelPrefix = 'timer_';
