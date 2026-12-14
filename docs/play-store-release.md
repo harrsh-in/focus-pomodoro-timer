@@ -1,6 +1,6 @@
 # Google Play Release Guide
 
-How to sign, build and publish `com.harrsh.pomodoro` to Google Play.
+How to sign, build and publish `com.harrsh.pomodoroapp` to Google Play.
 
 ## 1. One-time: create the upload key
 
@@ -68,7 +68,7 @@ adb install -r build/app/outputs/flutter-apk/app-release.apk
 ```
 
 If a debug build is installed, the signatures differ and the install fails.
-Run `adb uninstall com.harrsh.pomodoro` first. **This deletes the app's local
+Run `adb uninstall com.harrsh.pomodoroapp` first. **This deletes the app's local
 sessions and settings on that phone.**
 
 Release smoke test:

@@ -1,0 +1,8 @@
+A simple, private focus timer. No account, no ads, no tracking.
+- Pomodoro cycles with adjustable focus, break and round lengths
+- Stays accurate in the background, with a live countdown notification
+- Tag sessions: Deep Work, Coding, Study, Reading or your own
+- Stats: focus time, streak, 7-day chart, tag breakdown, history
+- Auto-start, keep screen on, sounds and vibration
+- Dark OLED design; light theme follows your system
+- Works with TalkBack and reduce motion
