@@ -76,4 +76,46 @@ void main() {
       'remainingMs': 5,
     });
   });
+
+  test('alarm calls reach the plugin in call order', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
+    AndroidFlutterLocalNotificationsPlugin.registerWith();
+    const channel = MethodChannel('dexterous.com/flutter/local_notifications');
+    final calls = <String>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          final args = call.arguments;
+          calls.add(
+            call.method == 'cancel' ? 'cancel ${(args as Map)['id']}' : call.method,
+          );
+          return switch (call.method) {
+            'canScheduleExactNotifications' => true,
+            'getNotificationChannels' => <Object>[],
+            _ => null,
+          };
+        });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null),
+    );
+    final service = NotificationService(await SharedPreferences.getInstance());
+
+    await Future.wait([
+      service.cancelCompletion(),
+      service.scheduleCompletion(
+        atEpochMs: DateTime.now().millisecondsSinceEpoch + 300000,
+        title: 'Done',
+        body: 'Next',
+        chimeId: 'woodblock',
+        vibrate: true,
+      ),
+      service.cancelAlarms(),
+    ]);
+
+    expect(
+      calls.where((c) => c.startsWith('cancel') || c == 'zonedSchedule'),
+      ['cancel 1', 'cancel 3', 'zonedSchedule', 'cancelAllPendingNotifications'],
+    );
+  });
 }

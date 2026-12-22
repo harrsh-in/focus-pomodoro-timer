@@ -7,8 +7,11 @@ class FakeNotificationService implements NotificationService {
   bool notificationsEnabled = true;
   final shown = <String>[];
   int permissionRequests = 0;
+  bool exactAlarms = true;
   int? scheduledAtMs;
   String? scheduledTitle;
+  String? scheduledChimeId;
+  int completionCancels = 0;
   int? chainedAtMs;
   String? chainedTitle;
   String? progressTitle;
@@ -29,7 +32,7 @@ class FakeNotificationService implements NotificationService {
   }) async {}
 
   @override
-  Future<void> scheduleCompletion({
+  Future<bool> scheduleCompletion({
     required int atEpochMs,
     required String title,
     required String body,
@@ -43,7 +46,9 @@ class FakeNotificationService implements NotificationService {
     } else {
       scheduledAtMs = atEpochMs;
       scheduledTitle = title;
+      scheduledChimeId = chimeId;
     }
+    return exactAlarms;
   }
 
   @override
@@ -59,8 +64,15 @@ class FakeNotificationService implements NotificationService {
 
   @override
   Future<void> cancelCompletion() async {
+    completionCancels++;
+    await cancelAlarms();
+  }
+
+  @override
+  Future<void> cancelAlarms() async {
     scheduledAtMs = null;
     scheduledTitle = null;
+    scheduledChimeId = null;
     await cancelChained();
   }
 

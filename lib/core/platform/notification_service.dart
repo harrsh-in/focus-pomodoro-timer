@@ -31,6 +31,16 @@ class NotificationService {
   final FlutterLocalNotificationsPlugin _plugin;
   String? _channelId;
   Future<void>? _channelSetup;
+  Future<void> _calls = Future.value();
+
+  /// Runs plugin calls for ids 1 and 3 one at a time, in call order. Each
+  /// takes several platform round trips, so otherwise a cancel could land
+  /// after a later schedule for the same id.
+  Future<T> _inOrder<T>(Future<T> Function() call) {
+    final result = _calls.then((_) => call());
+    _calls = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  }
 
   AndroidFlutterLocalNotificationsPlugin? get _android => _plugin
       .resolvePlatformSpecificImplementation<
@@ -93,7 +103,7 @@ class NotificationService {
     required String body,
     required String chimeId,
     required bool vibrate,
-  }) async {
+  }) => _inOrder(() async {
     final android = _android;
     if (android == null ||
         !(await android.areNotificationsEnabled() ?? false)) {
@@ -106,18 +116,19 @@ class NotificationService {
       notificationDetails: await _details(chimeId: chimeId, vibrate: vibrate),
     );
     return true;
-  }
+  });
 
   /// Schedules the alarm for the running interval, or with [chained] the
-  /// one for the interval that auto-start runs right after it.
-  Future<void> scheduleCompletion({
+  /// one for the interval that auto-start runs right after it. Returns true
+  /// when the alarm is exact.
+  Future<bool> scheduleCompletion({
     required int atEpochMs,
     required String title,
     required String body,
     required String chimeId,
     required bool vibrate,
     bool chained = false,
-  }) async {
+  }) => _inOrder(() async {
     final details = await _details(chimeId: chimeId, vibrate: vibrate);
     final canBeExact = await _android?.canScheduleExactNotifications() ?? false;
     await _plugin.zonedSchedule(
@@ -136,7 +147,8 @@ class NotificationService {
       title: title,
       body: body,
     );
-  }
+    return canBeExact;
+  });
 
   Future<NotificationDetails> _details({
     required String chimeId,
@@ -152,6 +164,8 @@ class NotificationService {
         importance: Importance.high,
         priority: Priority.high,
         category: AndroidNotificationCategory.alarm,
+        // Session type and next step only: nothing private on the lock screen.
+        visibility: NotificationVisibility.public,
         playSound: channel.playSound,
         sound: channel.sound,
         enableVibration: channel.enableVibration,
@@ -160,13 +174,17 @@ class NotificationService {
   }
 
   /// Cancels pending alarms and removes them from the shade if already shown.
-  Future<void> cancelCompletion() async {
+  Future<void> cancelCompletion() => _inOrder(() async {
     await _plugin.cancel(id: completionId);
-    await cancelChained();
-  }
+    await _plugin.cancel(id: chainedId);
+  });
+
+  /// Cancels pending alarms but leaves a shown completion in the shade.
+  /// Ids 1 and 3 are the app's only scheduled notifications.
+  Future<void> cancelAlarms() => _inOrder(_plugin.cancelAllPendingNotifications);
 
   /// Cancels only the second alarm, for the auto-started interval.
-  Future<void> cancelChained() => _plugin.cancel(id: chainedId);
+  Future<void> cancelChained() => _inOrder(() => _plugin.cancel(id: chainedId));
 
   /// Shows or replaces the ongoing in-progress notification, drawn natively
   /// (ProgressNotification.kt) so the countdown is large and ticks without
