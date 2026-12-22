@@ -100,6 +100,12 @@ class TimerSettings {
   /// Null until the user sets it; then the goal is one full cycle of focus.
   final int? dailyGoalMinutes;
 
+  /// Looping sound during focus: an id from AmbientService.sounds.
+  final String ambientId;
+
+  /// Percent, 10 to 100.
+  final int ambientVolume;
+
   const TimerSettings({
     this.focusDuration = const Duration(minutes: 25),
     this.shortBreakDuration = const Duration(minutes: 5),
@@ -111,6 +117,8 @@ class TimerSettings {
     this.hapticsEnabled = true,
     this.chimeId = 'soft_bell',
     this.dailyGoalMinutes,
+    this.ambientId = 'none',
+    this.ambientVolume = 50,
   });
 
   /// Focus time wanted per day.
@@ -130,6 +138,8 @@ class TimerSettings {
     bool? hapticsEnabled,
     String? chimeId,
     int? dailyGoalMinutes,
+    String? ambientId,
+    int? ambientVolume,
   }) {
     return TimerSettings(
       focusDuration: focusDuration ?? this.focusDuration,
@@ -143,6 +153,8 @@ class TimerSettings {
       hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
       chimeId: chimeId ?? this.chimeId,
       dailyGoalMinutes: dailyGoalMinutes ?? this.dailyGoalMinutes,
+      ambientId: ambientId ?? this.ambientId,
+      ambientVolume: ambientVolume ?? this.ambientVolume,
     );
   }
 

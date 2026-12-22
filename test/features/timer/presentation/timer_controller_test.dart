@@ -19,6 +19,7 @@ void main() {
   late List<String> announced;
   late FakeNotificationService notifications;
   late FakeAudioService audio;
+  late FakeAmbientService ambient;
   late FakeWakelockService wakelock;
 
   TimerController buildController() => TimerController(
@@ -26,6 +27,7 @@ void main() {
     tagRepository: TagRepository(db),
     notifications: notifications,
     audio: audio,
+    ambient: ambient,
     wakelock: wakelock,
     clock: () => now,
   );
@@ -38,6 +40,7 @@ void main() {
     now = DateTime(2026, 12, 13, 9);
     notifications = FakeNotificationService();
     audio = FakeAudioService();
+    ambient = FakeAmbientService();
     wakelock = FakeWakelockService();
     setLifecycle(AppLifecycleState.resumed);
     controller = buildController();
@@ -205,6 +208,53 @@ void main() {
     },
   );
 
+  group('focus sound', () {
+    const rain = TimerSettings(ambientId: 'rain', ambientVolume: 70);
+
+    test('plays only while a focus interval runs', () async {
+      await controller.init();
+      await controller.updateSettings(rain);
+      expect(ambient.last, (null, 70, null));
+
+      await controller.startOrResume();
+      final end = now.millisecondsSinceEpoch + 25 * 60 * 1000;
+      expect(ambient.last, ('rain', 70, end));
+
+      await controller.pause();
+      expect(ambient.last?.$1, isNull);
+      await controller.startOrResume();
+      expect(ambient.last?.$1, 'rain');
+
+      // The service keeps playing when the app is hidden.
+      setLifecycle(AppLifecycleState.inactive);
+      setLifecycle(AppLifecycleState.hidden);
+      expect(ambient.last?.$1, 'rain');
+      setLifecycle(AppLifecycleState.inactive);
+      setLifecycle(AppLifecycleState.resumed);
+
+      await controller.skip();
+      expect(ambient.last?.$1, isNull);
+      await controller.startOrResume();
+      expect(controller.state.sessionType, SessionType.shortBreak);
+      expect(ambient.last?.$1, isNull);
+    });
+
+    test('passes a volume change to the running sound', () async {
+      await controller.init();
+      await controller.updateSettings(rain);
+      await controller.startOrResume();
+      await controller.updateSettings(rain.copyWith(ambientVolume: 30));
+      expect(ambient.last?.$1, 'rain');
+      expect(ambient.last?.$2, 30);
+    });
+
+    test('None never plays', () async {
+      await controller.init();
+      await controller.startOrResume();
+      expect(ambient.syncs.map((s) => s.$1), everyElement(isNull));
+    });
+  });
+
   test('schedules the alarm only while hidden', () async {
     await controller.init();
     await controller.startOrResume();
@@ -232,6 +282,7 @@ void main() {
       tagRepository: TagRepository(db),
       notifications: notifications,
       audio: audio,
+      ambient: ambient,
       wakelock: wakelock,
       settings: const TimerSettings(autoStartBreaks: true),
       clock: () => now,

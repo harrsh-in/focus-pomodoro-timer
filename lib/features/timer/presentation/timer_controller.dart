@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/platform/ambient_service.dart';
 import '../../../core/platform/audio_service.dart';
 import '../../../core/platform/notification_service.dart';
 import '../../../core/platform/wakelock_service.dart';
@@ -20,6 +21,7 @@ class TimerController extends ChangeNotifier {
     required this._tagRepository,
     required this._notifications,
     required this._audio,
+    required this._ambient,
     required this._wakelock,
     TimerSettings settings = const TimerSettings(),
     DateTime Function()? clock,
@@ -36,6 +38,7 @@ class TimerController extends ChangeNotifier {
   final TagRepository _tagRepository;
   final NotificationService _notifications;
   final AudioService _audio;
+  final AmbientService _ambient;
   final WakelockService _wakelock;
   final DateTime Function() _clock;
   final _announcements = StreamController<String>.broadcast();
@@ -361,6 +364,21 @@ class TimerController extends ChangeNotifier {
     }
 
     unawaited(_wakelock.setEnabled(shouldTick && settings.keepScreenAwake));
+    // The sound plays whenever a focus interval runs, visible or not: the
+    // native service stops itself at the end time. Sent before the progress
+    // notification so a stop is handled first.
+    final playing =
+        isRunning &&
+        _state.sessionType == SessionType.focus &&
+        settings.ambientId != AmbientService.noneId;
+    unawaited(
+      _ambient.sync(
+        soundId: playing ? settings.ambientId : null,
+        volume: settings.ambientVolume,
+        endsAtEpochMs: playing ? _state.targetEndEpochMs : null,
+        title: _progressTitle(_state),
+      ),
+    );
     _syncProgress();
 
     final alarmAt = !_isVisible && isRunning ? _state.targetEndEpochMs : null;

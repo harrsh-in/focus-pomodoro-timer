@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
 import 'core/database/app_database.dart';
+import 'core/platform/ambient_service.dart';
 import 'core/platform/audio_service.dart';
 import 'core/platform/notification_service.dart';
 import 'core/platform/wakelock_service.dart';
@@ -23,9 +24,11 @@ Future<void> main() async {
   await notifications.init();
 
   final audio = AudioService();
+  final ambient = AmbientService();
   final settingsController = SettingsController(
     SettingsRepository(prefs),
     audio,
+    ambient,
   );
 
   final timerController = TimerController(
@@ -33,6 +36,7 @@ Future<void> main() async {
     tagRepository: TagRepository(db),
     notifications: notifications,
     audio: audio,
+    ambient: ambient,
     wakelock: WakelockService(),
     settings: settingsController.settings,
   );

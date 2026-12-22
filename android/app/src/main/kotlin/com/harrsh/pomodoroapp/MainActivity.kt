@@ -7,5 +7,6 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         ProgressNotification.register(this, flutterEngine.dartExecutor.binaryMessenger)
+        AmbientSound.register(this, flutterEngine.dartExecutor.binaryMessenger)
     }
 }

@@ -32,6 +32,7 @@ void main() {
         settingsController: SettingsController(
           SettingsRepository(prefs),
           FakeAudioService(),
+          FakeAmbientService(),
         ),
       ),
     );
@@ -87,7 +88,7 @@ void main() {
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
     // Tall enough that APPEARANCE, last in the lazy list, is built.
-    tester.view.physicalSize = const Size(1080, 3600);
+    tester.view.physicalSize = const Size(1080, 4800);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     await pumpApp(tester);

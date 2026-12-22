@@ -4,11 +4,14 @@ import 'dart:math' as math;
 import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/platform/ambient_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/time_formatter.dart';
 import '../../../core/widgets/segmented_bar.dart';
+import '../../settings/presentation/settings_controller.dart';
+import '../../settings/presentation/widgets/choice_sheet.dart';
 import '../../stats/presentation/stats_controller.dart';
 import '../domain/timer_models.dart';
 import 'timer_controller.dart';
@@ -20,9 +23,13 @@ class TimerScreen extends StatefulWidget {
     super.key,
     required this.controller,
     required this.statsController,
+    required this.settingsController,
   });
 
   final TimerController controller;
+
+  /// Opens the focus sound sheet from the headphones button.
+  final SettingsController settingsController;
 
   /// Source of today's focus total for the goal caption.
   final StatsController statsController;
@@ -69,6 +76,10 @@ class _TimerScreenState extends State<TimerScreen> {
       builder: (context, _) {
         final state = controller.state;
         final isRunning = state.status == TimerStatus.running;
+        final soundId = controller.settings.ambientId;
+        final sound = soundId == AmbientService.noneId
+            ? null
+            : AmbientService.sounds[soundId];
         return LayoutBuilder(
           builder: (context, constraints) {
             final ringSize = _ringSize(constraints);
@@ -94,10 +105,30 @@ class _TimerScreenState extends State<TimerScreen> {
                               : controller.selectSessionType,
                         ),
                         const SizedBox(height: 16),
-                        TagSelectorPill(
-                          tag: controller.activeTag,
-                          onTap: () =>
-                              showTagSelectorSheet(context, controller),
+                        // Same 48dp row as before, so the ring budget is
+                        // unchanged.
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Flexible(
+                              child: TagSelectorPill(
+                                tag: controller.activeTag,
+                                onTap: () =>
+                                    showTagSelectorSheet(context, controller),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            _CircleButton(
+                              icon: sound == null
+                                  ? Icons.headphones_outlined
+                                  : Icons.headphones,
+                              label: 'Focus sound: ${sound ?? 'None'}. Change',
+                              onPressed: () => showAmbientSheet(
+                                context,
+                                widget.settingsController,
+                              ),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 8),
                         _GoalCaption(

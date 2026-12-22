@@ -17,7 +17,7 @@ The app stores the following locally on your device only:
 - Completed focus sessions (start and end time, duration, and the tag you chose)
 - The tags you create
 - The current timer state, so a running timer survives the app being closed
-- Your settings (durations, auto-start, chime, haptics, keep-screen-awake)
+- Your settings (durations, goal, auto-start, chime, focus sound, haptics, keep-screen-awake, theme)
 
 This data never leaves your device. It is removed when you uninstall the app
 or clear its storage in Android settings. You can delete individual sessions
@@ -32,6 +32,11 @@ from the Stats screen.
   time, even when the phone is idle.
 - **Vibration** — to vibrate when a session ends, if you enable Haptic
   Feedback.
+- **Foreground service (media playback)** — to keep the background sound
+  you choose playing during a focus session while the screen is off. It
+  runs only during a focus session and stops when the session ends.
+- **Prevent the phone from sleeping (wake lock)** — to keep that sound
+  playing without interruption while the screen is off.
 
 ## Children
 

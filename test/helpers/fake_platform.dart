@@ -1,3 +1,4 @@
+import 'package:pomodoro/core/platform/ambient_service.dart';
 import 'package:pomodoro/core/platform/audio_service.dart';
 import 'package:pomodoro/core/platform/notification_service.dart';
 import 'package:pomodoro/core/platform/wakelock_service.dart';
@@ -91,6 +92,26 @@ class FakeAudioService implements AudioService {
 
   @override
   Future<void> dispose() async {}
+}
+
+class FakeAmbientService implements AmbientService {
+  /// Every sync as (sound, volume, ends at); the last one is the state.
+  final syncs = <(String?, int, int?)>[];
+  final previews = <String>[];
+
+  (String?, int, int?)? get last => syncs.isEmpty ? null : syncs.last;
+
+  @override
+  Future<void> sync({
+    required String? soundId,
+    required int volume,
+    required int? endsAtEpochMs,
+    required String title,
+  }) async => syncs.add((soundId, volume, endsAtEpochMs));
+
+  @override
+  Future<void> preview(String soundId, int volume) async =>
+      previews.add(soundId);
 }
 
 class FakeWakelockService implements WakelockService {

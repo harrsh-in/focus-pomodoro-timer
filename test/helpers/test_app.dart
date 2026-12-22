@@ -20,6 +20,7 @@ Future<(Database, TimerController)> createTimerController(
       tagRepository: TagRepository(db),
       notifications: FakeNotificationService(),
       audio: FakeAudioService(),
+      ambient: FakeAmbientService(),
       wakelock: FakeWakelockService(),
       clock: clock,
     );

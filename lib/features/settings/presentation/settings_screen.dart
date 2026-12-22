@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/platform/ambient_service.dart';
 import '../../../core/platform/audio_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
@@ -8,6 +9,7 @@ import '../../../core/utils/time_formatter.dart';
 import '../../../core/widgets/section_header.dart';
 import '../../../core/widgets/segmented_bar.dart';
 import 'settings_controller.dart';
+import 'widgets/choice_sheet.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key, required this.controller});
@@ -119,13 +121,49 @@ class SettingsScreen extends StatelessWidget {
             const SectionHeader('FEEDBACK'),
             _Group(
               children: [
-                _ChimeRow(controller: controller),
+                _ChoiceRow(
+                  title: 'Completion Chime',
+                  current: AudioService.chimes[s.chimeId] ?? 'None',
+                  onTap: () => showModalBottomSheet<void>(
+                    context: context,
+                    isScrollControlled: true,
+                    builder: (_) => ChoiceSheet(
+                      title: 'COMPLETION CHIME',
+                      listenable: controller,
+                      choices: AudioService.chimes,
+                      selectedId: () => controller.settings.chimeId,
+                      onSelect: controller.selectChime,
+                      subtitleOf: (id) => id == AudioService.noneChimeId
+                          ? null
+                          : 'Tap to select and preview',
+                    ),
+                  ),
+                ),
                 _SwitchRow(
                   title: 'Haptic Feedback',
                   subtitle: 'Vibrate when a session ends',
                   value: s.hapticsEnabled,
                   onChanged: (v) => update(s.copyWith(hapticsEnabled: v)),
                 ),
+              ],
+            ),
+            const SizedBox(height: 24),
+            const SectionHeader('FOCUS SOUND'),
+            _Group(
+              children: [
+                _ChoiceRow(
+                  title: 'Background Sound',
+                  current: AmbientService.sounds[s.ambientId] ?? 'None',
+                  onTap: () => showAmbientSheet(context, controller),
+                ),
+                if (s.ambientId != AmbientService.noneId)
+                  _StepperRow(
+                    title: 'Sound Volume',
+                    value: s.ambientVolume,
+                    range: SettingsController.ambientVolume,
+                    unit: _Unit.percent,
+                    onChanged: (v) => update(s.copyWith(ambientVolume: v)),
+                  ),
               ],
             ),
             const SizedBox(height: 24),
@@ -145,7 +183,7 @@ class SettingsScreen extends StatelessWidget {
   }
 }
 
-enum _Unit { minutes, rounds }
+enum _Unit { minutes, rounds, percent }
 
 const _themeItems = [
   SegmentedBarItem(
@@ -214,11 +252,13 @@ class _StepperRow extends StatelessWidget {
   String _display(int v) => switch (unit) {
     _Unit.minutes => formatDuration(Duration(minutes: v)),
     _Unit.rounds => '$v',
+    _Unit.percent => '$v%',
   };
 
   String _spoken(int v) => switch (unit) {
     _Unit.minutes => spokenDuration(Duration(minutes: v)),
     _Unit.rounds => '$v rounds',
+    _Unit.percent => '$v percent',
   };
 
   @override
@@ -310,20 +350,25 @@ class _SwitchRow extends StatelessWidget {
   }
 }
 
-class _ChimeRow extends StatelessWidget {
-  const _ChimeRow({required this.controller});
+class _ChoiceRow extends StatelessWidget {
+  const _ChoiceRow({
+    required this.title,
+    required this.current,
+    required this.onTap,
+  });
 
-  final SettingsController controller;
+  final String title;
+  final String current;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final type = AppTypography.of(context);
-    final current = AudioService.chimes[controller.settings.chimeId] ?? 'None';
     return ListTile(
       minTileHeight: 56,
       contentPadding: const EdgeInsets.only(left: 16, right: 12),
-      title: Text('Completion Chime', style: type.bodyPrimary),
+      title: Text(title, style: type.bodyPrimary),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -332,63 +377,7 @@ class _ChimeRow extends StatelessWidget {
           Icon(Icons.chevron_right, color: colors.textSecondary),
         ],
       ),
-      onTap: () => showModalBottomSheet<void>(
-        context: context,
-        builder: (_) => _ChimeSheet(controller: controller),
-      ),
-    );
-  }
-}
-
-class _ChimeSheet extends StatelessWidget {
-  const _ChimeSheet({required this.controller});
-
-  final SettingsController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    final type = AppTypography.of(context);
-    return SafeArea(
-      child: ListenableBuilder(
-        listenable: controller,
-        builder: (context, _) => Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                AppTheme.screenPadding,
-                0,
-                AppTheme.screenPadding,
-                8,
-              ),
-              child: Text('COMPLETION CHIME', style: type.headingSection),
-            ),
-            for (final MapEntry(key: id, value: name)
-                in AudioService.chimes.entries)
-              ListTile(
-                minTileHeight: 56,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: AppTheme.screenPadding,
-                ),
-                selected: id == controller.settings.chimeId,
-                title: Text(name, style: type.bodyPrimary),
-                subtitle: id == AudioService.noneChimeId
-                    ? null
-                    : Text(
-                        'Tap to select and preview',
-                        style: type.bodySecondary,
-                      ),
-                trailing: id == controller.settings.chimeId
-                    ? Icon(Icons.check, color: colors.textPrimary)
-                    : null,
-                onTap: () => controller.selectChime(id),
-              ),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
+      onTap: onTap,
     );
   }
 }

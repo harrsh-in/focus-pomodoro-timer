@@ -30,7 +30,7 @@ object ProgressNotification {
     // Created at IMPORTANCE_LOW by an earlier build. Android never raises an
     // existing channel's importance, so it is replaced, not updated.
     private const val LEGACY_CHANNEL_ID = "progress"
-    private const val NOTIFICATION_ID = 2
+    const val NOTIFICATION_ID = 2
 
     fun register(context: Context, messenger: BinaryMessenger) {
         val appContext = context.applicationContext
@@ -54,21 +54,37 @@ object ProgressNotification {
         }
     }
 
-    /** Running when [endsAtEpochMs] is set, otherwise paused with [pausedRemainingMs] left. */
     private fun show(
         context: Context,
         title: String,
         endsAtEpochMs: Long?,
         pausedRemainingMs: Long?,
     ) {
+        val notification = build(context, title, endsAtEpochMs, pausedRemainingMs)
+        if (notification == null) {
+            manager(context).cancel(NOTIFICATION_ID)
+        } else {
+            manager(context).notify(NOTIFICATION_ID, notification)
+        }
+    }
+
+    /**
+     * The notification itself, also used by the ambient sound service as its
+     * foreground notification so the shade shows one entry. Running when
+     * [endsAtEpochMs] is set, otherwise paused with [pausedRemainingMs] left.
+     * Null when no time is left.
+     */
+    fun build(
+        context: Context,
+        title: String,
+        endsAtEpochMs: Long?,
+        pausedRemainingMs: Long?,
+    ): Notification? {
         val running = endsAtEpochMs != null
         val remainingMs = endsAtEpochMs?.let { it - System.currentTimeMillis() }
             ?: pausedRemainingMs
             ?: 0L
-        if (remainingMs <= 0) {
-            manager(context).cancel(NOTIFICATION_ID)
-            return
-        }
+        if (remainingMs <= 0) return null
         val status = if (running) {
             context.getString(
                 R.string.progress_ends_at,
@@ -116,7 +132,7 @@ object ProgressNotification {
             // into negative time; the completion alert takes over.
             builder.setTimeoutAfter(remainingMs)
         }
-        manager(context).notify(NOTIFICATION_ID, builder.build())
+        return builder.build()
     }
 
     private fun ensureChannel(context: Context) {

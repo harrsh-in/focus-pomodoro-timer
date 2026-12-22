@@ -16,6 +16,8 @@ void main() {
     expect(s.chimeId, 'soft_bell');
     expect(repo.loadThemeMode(), ThemeMode.system);
     // Until set, the goal is one cycle of focus.
+    expect(s.ambientId, 'none');
+    expect(s.ambientVolume, 50);
     expect(s.dailyGoalMinutes, isNull);
     expect(s.dailyGoal, const Duration(minutes: 100));
   });
@@ -51,6 +53,8 @@ void main() {
       keepScreenAwake: false,
       hapticsEnabled: false,
       chimeId: 'woodblock',
+      ambientId: 'forest',
+      ambientVolume: 30,
     );
     await SettingsRepository(prefs).save(saved);
 
@@ -64,5 +68,7 @@ void main() {
     expect(s.keepScreenAwake, isFalse);
     expect(s.hapticsEnabled, isFalse);
     expect(s.chimeId, 'woodblock');
+    expect(s.ambientId, 'forest');
+    expect(s.ambientVolume, 30);
   });
 }

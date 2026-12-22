@@ -10,6 +10,7 @@ import '../../helpers/fake_platform.dart';
 
 void main() {
   late FakeAudioService audio;
+  late FakeAmbientService ambient;
 
   Future<SettingsController> pumpSettings(
     WidgetTester tester, {
@@ -18,8 +19,13 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final prefs = (await tester.runAsync(SharedPreferences.getInstance))!;
     audio = FakeAudioService();
-    final controller = SettingsController(SettingsRepository(prefs), audio);
-    tester.view.physicalSize = const Size(1080, 3600);
+    ambient = FakeAmbientService();
+    final controller = SettingsController(
+      SettingsRepository(prefs),
+      audio,
+      ambient,
+    );
+    tester.view.physicalSize = const Size(1080, 4800);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -49,6 +55,28 @@ void main() {
       find.widgetWithIcon(IconButton, Icons.remove).at(1),
     );
     expect(decrease.onPressed, isNull);
+  });
+
+  testWidgets('choosing a focus sound previews it and shows its volume', (
+    tester,
+  ) async {
+    final controller = await pumpSettings(tester);
+    expect(find.text('Sound Volume'), findsNothing);
+
+    await tester.tap(find.text('Background Sound'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rain'));
+    await tester.pumpAndSettle();
+    expect(controller.settings.ambientId, 'rain');
+    expect(ambient.previews, ['rain']);
+
+    // Close the sheet by tapping outside it.
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(find.text('50%'), findsOneWidget);
+    await tester.tap(find.byTooltip('Increase Sound Volume'));
+    await tester.pump();
+    expect(controller.settings.ambientVolume, 60);
   });
 
   testWidgets('daily goal starts at one cycle and steps by 15 minutes', (

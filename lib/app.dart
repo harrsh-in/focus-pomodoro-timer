@@ -120,6 +120,7 @@ class _AppShellState extends State<AppShell> with RestorationMixin {
               TimerScreen(
                 controller: widget.timerController,
                 statsController: widget.statsController,
+                settingsController: widget.settingsController,
               ),
               StatsScreen(
                 controller: widget.statsController,

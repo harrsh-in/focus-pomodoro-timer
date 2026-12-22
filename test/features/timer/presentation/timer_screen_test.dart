@@ -1,6 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pomodoro/core/theme/app_theme.dart';
+import 'package:pomodoro/features/settings/data/settings_repository.dart';
+import 'package:pomodoro/features/settings/presentation/settings_controller.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:pomodoro/features/stats/data/stats_repository.dart';
 import 'package:pomodoro/features/stats/presentation/stats_controller.dart';
 import 'package:pomodoro/features/timer/domain/timer_models.dart';
@@ -8,9 +11,24 @@ import 'package:pomodoro/features/timer/presentation/timer_controller.dart';
 import 'package:pomodoro/features/timer/presentation/timer_screen.dart';
 import 'package:pomodoro/features/timer/presentation/widgets/circular_timer_ring.dart';
 
+import '../../../helpers/fake_platform.dart';
 import '../../../helpers/test_app.dart';
 
 void main() {
+  late FakeAmbientService ambient;
+  late SettingsController settings;
+
+  Future<SettingsController> makeSettings(WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = (await tester.runAsync(SharedPreferences.getInstance))!;
+    ambient = FakeAmbientService();
+    return settings = SettingsController(
+      SettingsRepository(prefs),
+      FakeAudioService(),
+      ambient,
+    );
+  }
+
   Future<TimerController> pumpScreen(
     WidgetTester tester, {
     ThemeData? theme,
@@ -25,7 +43,11 @@ void main() {
       MaterialApp(
         theme: theme ?? AppTheme.dark,
         home: Scaffold(
-          body: TimerScreen(controller: controller, statsController: stats),
+          body: TimerScreen(
+            controller: controller,
+            statsController: stats,
+            settingsController: await makeSettings(tester),
+          ),
         ),
       ),
     );
@@ -65,7 +87,11 @@ void main() {
       MaterialApp(
         theme: AppTheme.dark,
         home: Scaffold(
-          body: TimerScreen(controller: controller, statsController: stats),
+          body: TimerScreen(
+            controller: controller,
+            statsController: stats,
+            settingsController: await makeSettings(tester),
+          ),
         ),
       ),
     );
@@ -189,6 +215,22 @@ void main() {
     await tester.tap(find.text('Coding'));
     await tester.pumpAndSettle();
     expect(controller.activeTag?.name, 'Coding');
+  });
+
+  testWidgets('the headphones button picks a focus sound', (tester) async {
+    final handle = tester.ensureSemantics();
+    await pumpScreen(tester);
+    expect(find.bySemanticsLabel('Focus sound: None. Change'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Focus sound: None. Change'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Pauses other audio.'), findsOneWidget);
+    await tester.tap(find.text('Rain'));
+    await settle(tester);
+    await tester.pumpAndSettle();
+    expect(settings.settings.ambientId, 'rain');
+    expect(ambient.previews, ['rain']);
+    handle.dispose();
   });
 
   testWidgets('Manage Tags renames and deletes tags', (tester) async {

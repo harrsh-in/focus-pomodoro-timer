@@ -81,6 +81,11 @@ Release smoke test:
       notification arrives on time.
 - [ ] Settings > Completion Chime > tap each option: preview plays.
 - [ ] Stats shows the completed focus session after a focus round.
+- [ ] Settings > Background Sound > Rain: a preview plays. Start a focus,
+      lock the screen: the sound keeps playing. It stops at 0:00.
+- [ ] During a focus with sound, pause: sound stops. Resume: it plays again.
+- [ ] Unplug wired or Bluetooth headphones during a focus: sound stops.
+- [ ] Receive a call during a focus: sound pauses and resumes after.
 
 ## 3. Play Console: app setup (first release only)
 
@@ -99,6 +104,7 @@ complete before you can publish:
 | Target audience | 18 and over (or 13+). Do not include under-13 unless you want the Families policy requirements. |
 | Data safety | No data collected, no data shared. No account creation. |
 | Exact alarm permission | No declaration: the app uses `SCHEDULE_EXACT_ALARM`, not `USE_EXACT_ALARM` (Play restricts that to alarm-clock and calendar apps). On Android 14+ it is not pre-granted; the app asks for **Alarms & reminders** after notification permission on the first **Start**, and falls back to inexact alarms if denied. |
+| Foreground service | Declare type **Media playback** (`FOREGROUND_SERVICE_MEDIA_PLAYBACK`). Use: plays the user's chosen ambient sound while a focus interval runs, also with the screen off; it stops at the interval's end. It starts only while the app is open, from a visible Start. Add a short screen recording of Settings > Background Sound and a focus run with the screen off if Play asks for a video. |
 | Government apps / Financial features / Health | Not applicable / None. |
 
 **Store listing** (Grow users > Store presence > Main store listing). The
