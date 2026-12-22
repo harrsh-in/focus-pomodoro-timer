@@ -43,6 +43,25 @@
             android:name=".AmbientSoundService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+        <!-- Home screen widget. BOOT_COMPLETED, MY_PACKAGE_REPLACED and
+             TIME_SET set its end alarm again and redraw it. -->
+        <receiver
+            android:name=".TimerWidget"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/timer_widget_info" />
+        </receiver>
+        <!-- Widget and notification buttons, and the end alarm. -->
+        <receiver
+            android:name=".TimerActionReceiver"
+            android:exported="false" />
         <receiver
             android:exported="false"
             android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />

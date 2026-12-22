@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.SystemClock
 import android.text.format.DateFormat
@@ -67,7 +68,7 @@ object ProgressNotification {
         last?.let { (title, endsAt, remaining) -> show(context, title, endsAt, remaining) }
     }
 
-    private fun show(
+    fun show(
         context: Context,
         title: String,
         endsAtEpochMs: Long?,
@@ -107,9 +108,7 @@ object ProgressNotification {
         } else {
             context.getString(R.string.progress_paused)
         }
-        // Chronometer truncates to whole seconds; +999 rounds up so it shows
-        // the same digits as the in-app timer (25:00 at start, 00:00 at end).
-        val base = SystemClock.elapsedRealtime() + remainingMs + 999
+        val base = SystemClock.elapsedRealtime() + chronometerMs(remainingMs, running)
 
         fun views(layout: Int) = RemoteViews(context.packageName, layout).apply {
             setTextViewText(R.id.progress_title, title)
@@ -134,6 +133,7 @@ object ProgressNotification {
             .setCustomContentView(views(R.layout.notification_progress))
             .setCustomBigContentView(views(R.layout.notification_progress_expanded))
             .setContentIntent(launchIntent(context))
+            .addAction(toggleAction(context, running))
             .setCategory(Notification.CATEGORY_PROGRESS)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setShowWhen(false)
@@ -147,6 +147,30 @@ object ProgressNotification {
             builder.setTimeoutAfter(remainingMs)
         }
         return builder.build()
+    }
+
+    /**
+     * How far past now a countdown Chronometer's base must be. It truncates to
+     * whole seconds; +999 rounds up so it shows the same digits as the in-app
+     * timer (25:00 at start, 00:00 at end). A stopped one is read by the
+     * launcher a little later, so it gets whole seconds plus half a second of
+     * room, and the digits cannot drop by one.
+     */
+    fun chronometerMs(remainingMs: Long, running: Boolean): Long =
+        if (running) remainingMs + 999 else (remainingMs + 999) / 1000 * 1000 + 500
+
+    /** Pause while running, Resume while paused. A broadcast, so no activity opens. */
+    private fun toggleAction(context: Context, running: Boolean): Notification.Action {
+        val (icon, label, action) = if (running) {
+            Triple(R.drawable.ic_pause, R.string.action_pause, "pause")
+        } else {
+            Triple(R.drawable.ic_play, R.string.action_resume, "resume")
+        }
+        return Notification.Action.Builder(
+            Icon.createWithResource(context, icon),
+            context.getString(label),
+            TimerActions.pending(context, action),
+        ).build()
     }
 
     private fun ensureChannel(context: Context) {
