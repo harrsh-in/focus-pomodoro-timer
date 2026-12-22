@@ -22,6 +22,7 @@ Future<(Database, TimerController)> createTimerController(
       audio: FakeAudioService(),
       ambient: FakeAmbientService(),
       wakelock: FakeWakelockService(),
+      widget: FakeTimerWidgetService(),
       clock: clock,
     );
     await controller.init();

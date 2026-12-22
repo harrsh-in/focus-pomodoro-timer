@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/platform/ambient_service.dart';
 import '../../../core/platform/audio_service.dart';
 import '../../../core/platform/notification_service.dart';
+import '../../../core/platform/timer_widget_service.dart';
 import '../../../core/platform/wakelock_service.dart';
 import '../../../core/utils/id_generator.dart';
 import '../data/tag_repository.dart';
@@ -25,6 +26,7 @@ class TimerController extends ChangeNotifier {
     required AudioService audio,
     required AmbientService ambient,
     required WakelockService wakelock,
+    required TimerWidgetService widget,
     TimerSettings settings = const TimerSettings(),
     DateTime Function()? clock,
   }) : _machine = PomodoroStateMachine(settings),
@@ -33,6 +35,7 @@ class TimerController extends ChangeNotifier {
          audio: audio,
          ambient: ambient,
          wakelock: wakelock,
+         widget: widget,
        ),
        _clock = clock ?? DateTime.now;
 
@@ -51,6 +54,7 @@ class TimerController extends ChangeNotifier {
   Timer? _ticker;
   AppLifecycleListener? _lifecycleListener;
   bool _isVisible = true;
+  bool _headless = false;
   bool _disposed = false;
 
   /// Whole seconds left, updated when the displayed second changes. Only the
@@ -100,7 +104,11 @@ class TimerController extends ChangeNotifier {
 
   int get _nowMs => _clock().millisecondsSinceEpoch;
 
-  Future<void> init() async {
+  /// With [headless] there is no screen: a widget or notification tap started
+  /// the app only to apply an action. Nothing is shown, no ticker runs, and
+  /// the alarms and notifications of the running process are kept.
+  Future<void> init({bool headless = false}) async {
+    _headless = headless;
     _tags = await _tagRepository.getAll();
     final saved = await _snapshotRepository.load();
     if (saved == null) {
@@ -123,26 +131,27 @@ class TimerController extends ChangeNotifier {
     }
     // Alarms and notifications left by a previous process are stale; the
     // ones that still apply are recreated below from the restored state.
-    _effects.clearStale();
+    if (!headless) _effects.clearStale();
     // Records and advances intervals that finished while the app was dead.
-    // Twice: the second call records the interval the first one started.
-    await _tick(catchUp: true);
-    await _tick();
+    await _catchUp();
     // The app may have been hidden while init awaited.
-    _isVisible = switch (WidgetsBinding.instance.lifecycleState) {
-      AppLifecycleState.hidden ||
-      AppLifecycleState.paused ||
-      AppLifecycleState.detached => false,
-      _ => true,
-    };
+    _isVisible =
+        !headless &&
+        switch (WidgetsBinding.instance.lifecycleState) {
+          AppLifecycleState.hidden ||
+          AppLifecycleState.paused ||
+          AppLifecycleState.detached => false,
+          _ => true,
+        };
+    // A headless run changes things only when it applies an action: syncing
+    // the saved state first would flash the old state on the widget.
+    if (headless) return;
     _syncRuntime();
     _lifecycleListener = AppLifecycleListener(
       onShow: () {
         _isVisible = true;
         _effects.onShown();
-        // Twice, as in init: _apply sets the state at once.
-        _tick(catchUp: true);
-        _tick();
+        unawaited(_catchUp());
         _syncRuntime();
       },
       onHide: () {
@@ -152,13 +161,35 @@ class TimerController extends ChangeNotifier {
     );
   }
 
-  Future<void> startOrResume() {
+  /// Applies a tap from the widget or the notification: `pause`, `resume`,
+  /// `start`, or `tick` (an interval ended). An action that does not fit the
+  /// state does nothing, so a stale widget or a double tap is harmless.
+  /// [atMs] is when the user tapped. A run with no screen needs a second or
+  /// more to start, and the time lost must not count: the widget showed the
+  /// result at the tap time already.
+  /// Returns false when the app must open instead: Start before the
+  /// notification permission was asked, which only a screen can do.
+  Future<bool> handleAction(String action, {int? atMs}) async {
+    await _catchUp();
+    switch (action) {
+      case 'pause' when _state.status == TimerStatus.running:
+        await pause(atMs: atMs);
+      case 'resume' when _state.status == TimerStatus.paused:
+        await startOrResume(atMs: atMs);
+      case 'start' when isAtIntervalStart:
+        if (!_effects.permissionAsked) return false;
+        await startOrResume(atMs: atMs);
+    }
+    return true;
+  }
+
+  Future<void> startOrResume({int? atMs}) {
     final wasPaused = _state.status == TimerStatus.paused;
     if (_state.status != TimerStatus.running) {
       _effects.onStart(() => _state);
       _tapHaptic();
     }
-    final result = _machine.startOrResume(_state, _nowMs);
+    final result = _machine.startOrResume(_state, atMs ?? _nowMs);
     final label = result.nextState.sessionType.label;
     return _apply(
       result,
@@ -166,10 +197,10 @@ class TimerController extends ChangeNotifier {
     );
   }
 
-  Future<void> pause() {
+  Future<void> pause({int? atMs}) {
     _tapHaptic();
     return _apply(
-      _machine.pause(_state, _nowMs),
+      _machine.pause(_state, atMs ?? _nowMs),
       announcement: '${_state.sessionType.label} timer paused',
     );
   }
@@ -384,22 +415,34 @@ class TimerController extends ChangeNotifier {
     });
   }
 
-  Future<void> _tick({bool catchUp = false}) {
+  /// Ticks until no interval has run out. [_apply] sets the state at once, so
+  /// the loop ends when a tick changes nothing. Auto-start stops at the end of
+  /// a cycle, so it is short.
+  Future<void> _catchUp() async {
+    TimerState before;
+    do {
+      before = _state;
+      await _tick();
+    } while (!identical(before, _state));
+  }
+
+  Future<void> _tick() {
     final now = _clock();
     final result = _machine.onTickOrAlarm(
       _state,
       now.millisecondsSinceEpoch,
       now,
       idGenerator: generateId,
-      catchUp: catchUp,
     );
     final completed = result.sessionToPersist;
     if (completed != null) {
       // Completions older than the alarm backstop were signalled by the alarm
-      // (or happened while the app was closed), so they get no chime.
+      // (or happened while the app was closed), so they get no chime. A
+      // headless run starts at the end time, when the alarm rings itself.
       final isFresh =
+          !_headless &&
           now.millisecondsSinceEpoch - completed.completedAtMs <
-          TimerEffects.alarmGraceMs;
+              TimerEffects.alarmGraceMs;
       if (isFresh) unawaited(_effects.signalCompletion(_state, settings));
       return _apply(
         result,
@@ -425,7 +468,9 @@ class TimerController extends ChangeNotifier {
 
   /// Button feedback; Android drops it when system touch feedback is off.
   void _tapHaptic() {
-    if (settings.hapticsEnabled) unawaited(HapticFeedback.lightImpact());
+    if (settings.hapticsEnabled && !_headless) {
+      unawaited(HapticFeedback.lightImpact());
+    }
   }
 
   /// Listeners are told only while the controller is alive: tag and settings

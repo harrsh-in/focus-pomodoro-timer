@@ -216,7 +216,7 @@ class PomodoroStateMachine {
       state.copyWith(cycleStartMs: cycleStartMs),
     );
 
-    if (_shouldAutoStart(next.sessionType)) {
+    if (_shouldAutoStart(state.sessionType, next.sessionType)) {
       return PomodoroMachineResult(
         nextState: _run(next, nowEpochMs, next.plannedDurationMs),
         sessionToPersist: record,
@@ -233,16 +233,15 @@ class PomodoroStateMachine {
     );
   }
 
-  /// With [catchUp] the auto-started next interval starts even if it has run
-  /// out (the second alarm told the user it ended); the following call,
-  /// without [catchUp], records it, and an interval after it that has run out
-  /// waits.
+  /// Records the interval that ended. With auto-start the next one starts at
+  /// the true end time, even if it has run out too: call again until the
+  /// state stops changing. The end of a cycle (a long break) never
+  /// auto-starts, so that chain is at most one cycle long.
   PomodoroMachineResult onTickOrAlarm(
     TimerState state,
     int nowEpochMs,
     DateTime localNow, {
     required String Function() idGenerator,
-    bool catchUp = false,
   }) {
     if (state.status != TimerStatus.running || state.targetEndEpochMs == null) {
       return PomodoroMachineResult(nextState: state);
@@ -269,11 +268,8 @@ class PomodoroStateMachine {
     final next = _prepareNextInterval(state);
 
     // Auto-start begins when the previous interval ended, not now, so the
-    // time while the phone was locked still counts. An interval that has
-    // already run out unseen is not started: no one was there, so the app
-    // waits instead of recording hours of unattended intervals.
-    if (_shouldAutoStart(next.sessionType) &&
-        (catchUp || completedAtMs + next.plannedDurationMs > nowEpochMs)) {
+    // time while the phone was locked still counts.
+    if (_shouldAutoStart(state.sessionType, next.sessionType)) {
       return PomodoroMachineResult(
         nextState: _run(next, completedAtMs, next.plannedDurationMs),
         sessionToPersist: record,
@@ -360,7 +356,7 @@ class PomodoroStateMachine {
     final end = state.targetEndEpochMs;
     if (state.status != TimerStatus.running || end == null) return null;
     final next = _prepareNextInterval(state);
-    if (!_shouldAutoStart(next.sessionType)) return null;
+    if (!_shouldAutoStart(state.sessionType, next.sessionType)) return null;
     return (endEpochMs: end + next.plannedDurationMs, next: next);
   }
 
@@ -427,7 +423,10 @@ class PomodoroStateMachine {
           idGenerator,
         );
 
-  bool _shouldAutoStart(SessionType nextType) {
+  /// Auto-start never runs past the end of a cycle: after a long break the
+  /// next cycle waits for the user.
+  bool _shouldAutoStart(SessionType finishedType, SessionType nextType) {
+    if (finishedType == SessionType.longBreak) return false;
     if (nextType == SessionType.focus) {
       return settings.autoStartFocus;
     }

@@ -6,6 +6,7 @@ import '../../../core/platform/ambient_service.dart';
 import '../../../core/platform/audio_service.dart';
 import '../../../core/platform/notification_service.dart';
 import '../../../core/platform/sound_ids.dart';
+import '../../../core/platform/timer_widget_service.dart';
 import '../../../core/platform/wakelock_service.dart';
 import '../domain/pomodoro_state_machine.dart';
 import '../domain/timer_models.dart';
@@ -20,12 +21,14 @@ class TimerEffects {
     required this._audio,
     required this._ambient,
     required this._wakelock,
+    required this._widget,
   });
 
   final NotificationService _notifications;
   final AudioService _audio;
   final AmbientService _ambient;
   final WakelockService _wakelock;
+  final TimerWidgetService _widget;
 
   /// While the app is visible the ticker signals the end itself. The alarm is
   /// still set, this long after the end, as a backstop: it rings only if the
@@ -47,6 +50,12 @@ class TimerEffects {
   /// Last posted in-progress notification, so unchanged states are not
   /// reposted on every visibility change.
   (String, int?, int?)? _shownProgress;
+
+  /// Last state sent to the home screen widget.
+  (String, String, int?, int?, bool)? _widgetSent;
+
+  /// True once the notification permission prompts were shown.
+  bool get permissionAsked => _notifications.permissionAsked;
 
   /// The app just started: an alarm or notification left by a previous
   /// process is stale, because the app is visible now.
@@ -121,6 +130,7 @@ class TimerEffects {
       );
     }
     _syncProgress(state);
+    _syncWidget(state);
 
     final end = isRunning ? state.targetEndEpochMs : null;
     // With auto-start, the next interval runs on its own: a second alarm
@@ -247,6 +257,31 @@ class TimerEffects {
         ),
       );
     }
+  }
+
+  /// Keeps the home screen widget in step with the state. The widget ticks
+  /// by itself from the end time, so this only sends changes.
+  void _syncWidget(TimerState state) {
+    final running = state.status == TimerStatus.running;
+    final shown = (
+      state.status.name,
+      _progressTitle(state),
+      running ? state.targetEndEpochMs : null,
+      running ? null : state.remainingMsWhenPaused,
+      state.sessionType != SessionType.focus,
+    );
+    if (shown == _widgetSent) return;
+    _widgetSent = shown;
+    final (status, title, endsAt, remaining, isBreak) = shown;
+    unawaited(
+      _widget.update(
+        status: status,
+        title: title,
+        endsAtEpochMs: endsAt,
+        remainingMs: remaining,
+        isBreak: isBreak,
+      ),
+    );
   }
 
   static String _progressTitle(TimerState state) =>

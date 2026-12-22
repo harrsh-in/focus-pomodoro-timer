@@ -22,6 +22,7 @@ void main() {
   late FakeAudioService audio;
   late FakeAmbientService ambient;
   late FakeWakelockService wakelock;
+  late FakeTimerWidgetService widget;
 
   TimerController buildController() => TimerController(
     snapshotRepository: TimerSnapshotRepository(db),
@@ -30,6 +31,7 @@ void main() {
     audio: audio,
     ambient: ambient,
     wakelock: wakelock,
+    widget: widget,
     clock: () => now,
   );
 
@@ -43,6 +45,7 @@ void main() {
     audio = FakeAudioService();
     ambient = FakeAmbientService();
     wakelock = FakeWakelockService();
+    widget = FakeTimerWidgetService();
     setLifecycle(AppLifecycleState.resumed);
     controller = buildController();
     announced = [];
@@ -396,6 +399,108 @@ void main() {
     );
   });
 
+  test('the widget gets each state', () async {
+    await controller.init();
+    final start = now.millisecondsSinceEpoch;
+    expect(widget.last, ('idle', null, 25 * 60 * 1000));
+
+    await controller.startOrResume();
+    expect(widget.last, ('running', start + 25 * 60 * 1000, null));
+
+    now = now.add(const Duration(minutes: 10));
+    await controller.pause();
+    expect(widget.last, ('paused', null, 15 * 60 * 1000));
+  });
+
+  group('actions from the widget or notification', () {
+    test('pause and resume apply once, and only in a fitting state', () async {
+      await controller.init();
+      await controller.handleAction('pause');
+      expect(controller.state.status, TimerStatus.idle);
+
+      await controller.startOrResume();
+      now = now.add(const Duration(minutes: 10));
+      await controller.handleAction('resume');
+      expect(controller.state.status, TimerStatus.running);
+
+      await controller.handleAction('pause');
+      await controller.handleAction('pause');
+      expect(controller.state.status, TimerStatus.paused);
+      expect(controller.state.remainingMsWhenPaused, 15 * 60 * 1000);
+      expect((await savedSnapshot())!.status, TimerStatus.paused);
+
+      await controller.handleAction('resume');
+      expect(
+        controller.state.targetEndEpochMs,
+        now.millisecondsSinceEpoch + 15 * 60 * 1000,
+      );
+    });
+
+    test('the tap time counts, not the time the run took to start', () async {
+      await controller.init();
+      await controller.startOrResume();
+      final start = now.millisecondsSinceEpoch;
+
+      // The tap was at 10 minutes; the run with no screen began 2 s later.
+      now = now.add(const Duration(minutes: 10, seconds: 2));
+      await controller.handleAction('pause', atMs: start + 10 * 60 * 1000);
+      expect(controller.state.remainingMsWhenPaused, 15 * 60 * 1000);
+
+      now = now.add(const Duration(minutes: 5));
+      final tap = now.millisecondsSinceEpoch - 1000;
+      await controller.handleAction('resume', atMs: tap);
+      expect(controller.state.targetEndEpochMs, tap + 15 * 60 * 1000);
+    });
+
+    test('start needs the permission prompt first', () async {
+      notifications.permissionAsked = false;
+      await controller.init();
+      expect(await controller.handleAction('start'), isFalse);
+      expect(controller.state.status, TimerStatus.idle);
+
+      notifications.permissionAsked = true;
+      expect(await controller.handleAction('start'), isTrue);
+      expect(controller.state.status, TimerStatus.running);
+    });
+
+    test('a run with no screen shows only the result of the action', () async {
+      await controller.init();
+      await controller.startOrResume();
+      controller.dispose();
+      final updates = widget.updates.length;
+      final posts = notifications.progressPosts;
+
+      controller = buildController();
+      await controller.init(headless: true);
+      expect(widget.updates.length, updates);
+      expect(notifications.progressPosts, posts);
+
+      await controller.handleAction('pause');
+      expect(widget.updates.skip(updates).map((u) => u.$1), ['paused']);
+    });
+
+    test('a run with no screen keeps alarms exact and stays silent', () async {
+      await controller.init();
+      await controller.startOrResume();
+      final end = now.millisecondsSinceEpoch + 25 * 60 * 1000;
+      controller.dispose();
+
+      now = now.add(const Duration(minutes: 26));
+      controller = buildController();
+      await controller.init(headless: true);
+      await controller.handleAction('tick');
+      expect(controller.state.status, TimerStatus.completed);
+      expect(notifications.shown, isEmpty);
+      expect((await db.query('focus_sessions')).single['completed_at_ms'], end);
+
+      await controller.handleAction('start');
+      expect(
+        notifications.scheduledAtMs,
+        now.millisecondsSinceEpoch + 5 * 60 * 1000,
+      );
+    });
+  });
+
   test('a chime change while running sets the alarm again', () async {
     await controller.init();
     await controller.startOrResume();
@@ -414,6 +519,7 @@ void main() {
       audio: audio,
       ambient: ambient,
       wakelock: wakelock,
+      widget: widget,
       settings: const TimerSettings(autoStartBreaks: true),
       clock: () => now,
     );
@@ -444,6 +550,7 @@ void main() {
       audio: audio,
       ambient: ambient,
       wakelock: wakelock,
+      widget: widget,
       settings: const TimerSettings(autoStartBreaks: true),
       clock: () => now,
     );

@@ -76,10 +76,14 @@ class NotificationService {
     );
   }
 
+  /// True once the permission prompts were shown. Only an Activity can show
+  /// them, so a start from the widget needs this first.
+  bool get permissionAsked => _prefs.getBool(_permissionAskedKey) ?? false;
+
   /// Shows the system permission prompts the first time only; later calls
   /// are no-ops so a denial is never nagged.
   Future<void> requestPermissionOnce() async {
-    if (_prefs.getBool(_permissionAskedKey) ?? false) return;
+    if (permissionAsked) return;
     final android = _android;
     if (android == null) return;
     final notificationsAllowed =

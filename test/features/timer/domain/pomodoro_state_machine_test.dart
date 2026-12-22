@@ -16,14 +16,12 @@ void main() {
   PomodoroMachineResult tick(
     PomodoroStateMachine machine,
     TimerState state,
-    int nowMs, {
-    bool catchUp = false,
-  }) => machine.onTickOrAlarm(
+    int nowMs,
+  ) => machine.onTickOrAlarm(
     state,
     nowMs,
     DateTime.fromMillisecondsSinceEpoch(nowMs),
     idGenerator: nextId,
-    catchUp: catchUp,
   );
 
   DateTime at(int ms) => DateTime.fromMillisecondsSinceEpoch(ms);
@@ -515,19 +513,10 @@ void main() {
       expect(result.nextState.remainingMsAt(end + 2 * _min), 3 * _min);
     });
 
-    test('an interval that ran out unseen waits for the user', () {
-      final running = machine.startOrResume(initial(), t0).nextState;
-      final result = tick(machine, running, t0 + 60 * _min);
-      expect(result.sessionToPersist, isNotNull);
-      expect(result.nextState.status, TimerStatus.completed);
-      expect(result.nextState.sessionType, SessionType.shortBreak);
-      expect(result.nextState.targetEndEpochMs, isNull);
-    });
-
-    test('catch-up also starts the interval the second alarm announced', () {
+    test('an interval that ran out unseen starts at its true end', () {
       final running = machine.startOrResume(initial(), t0).nextState;
       final now = t0 + 31 * _min;
-      final first = tick(machine, running, now, catchUp: true);
+      final first = tick(machine, running, now);
       expect(first.nextState.status, TimerStatus.running);
       expect(first.nextState.sessionType, SessionType.shortBreak);
       expect(first.nextState.targetEndEpochMs, t0 + 30 * _min);
@@ -551,6 +540,47 @@ void main() {
       final running = manual.startOrResume(initial(), t0).nextState;
       expect(manual.chainedInterval(running), isNull);
       expect(machine.chainedInterval(initial()), isNull);
+    });
+  });
+
+  group('end of a cycle', () {
+    const machine = PomodoroStateMachine(
+      TimerSettings(autoStartBreaks: true, autoStartFocus: true),
+    );
+    final longBreak = initial().copyWith(
+      sessionType: SessionType.longBreak,
+      currentRound: 4,
+    );
+
+    test('a finished long break waits even with auto-start on', () {
+      final running = machine.startOrResume(longBreak, t0).nextState;
+      final result = tick(machine, running, t0 + 30 * _min);
+      expect(result.sessionToPersist, isNotNull);
+      expect(result.nextState.status, TimerStatus.completed);
+      expect(result.nextState.sessionType, SessionType.focus);
+      expect(result.nextState.currentRound, 1);
+    });
+
+    test('a skipped long break waits and has no chained interval', () {
+      final running = machine.startOrResume(longBreak, t0).nextState;
+      expect(machine.chainedInterval(running), isNull);
+      final result = skip(machine, running, t0 + _min);
+      expect(result.nextState.status, TimerStatus.idle);
+    });
+
+    test('auto-start runs through the whole cycle, then stops', () {
+      var state = machine.startOrResume(initial(), t0).nextState;
+      var intervals = 0;
+      // Far in the future: every interval has run out unseen.
+      while (state.status == TimerStatus.running) {
+        state = tick(machine, state, t0 + 1000 * _min).nextState;
+        intervals++;
+      }
+      // 4 focus, 3 short breaks, 1 long break.
+      expect(intervals, 8);
+      expect(state.status, TimerStatus.completed);
+      expect(state.sessionType, SessionType.focus);
+      expect(state.currentRound, 1);
     });
   });
 

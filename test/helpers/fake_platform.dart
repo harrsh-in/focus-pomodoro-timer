@@ -1,12 +1,15 @@
 import 'package:pomodoro/core/platform/ambient_service.dart';
 import 'package:pomodoro/core/platform/audio_service.dart';
 import 'package:pomodoro/core/platform/notification_service.dart';
+import 'package:pomodoro/core/platform/timer_widget_service.dart';
 import 'package:pomodoro/core/platform/wakelock_service.dart';
 
 class FakeNotificationService implements NotificationService {
   bool notificationsEnabled = true;
   final shown = <String>[];
   int permissionRequests = 0;
+  @override
+  bool permissionAsked = true;
   bool alertsOnTime = true;
   int allowAlertsRequests = 0;
   bool exactAlarms = true;
@@ -132,6 +135,31 @@ class FakeAmbientService implements AmbientService {
   @override
   Future<void> preview(String soundId, int volume) async =>
       previews.add(soundId);
+}
+
+class FakeTimerWidgetService implements TimerWidgetService {
+  /// Every update as (status, ends at, remaining); the last one is the state.
+  final updates = <(String, int?, int?)>[];
+
+  (String, int?, int?)? get last => updates.isEmpty ? null : updates.last;
+
+  @override
+  Future<void> update({
+    required String status,
+    required String title,
+    required int? endsAtEpochMs,
+    required int? remainingMs,
+    required bool isBreak,
+  }) async => updates.add((status, endsAtEpochMs, remainingMs));
+
+  @override
+  Future<void> setTheme(String mode) async {}
+
+  @override
+  void onAction(Future<bool> Function(String action, int atMs) handler) {}
+
+  @override
+  Future<void> done({required bool handled}) async {}
 }
 
 class FakeWakelockService implements WakelockService {
