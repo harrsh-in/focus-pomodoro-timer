@@ -35,6 +35,17 @@ void main() {
     );
   });
 
+  test('saves only the settings that changed', () async {
+    final prefs = await SharedPreferences.getInstance();
+    final repo = SettingsRepository(prefs);
+    final before = repo.load();
+    // Another writer changed the chime; saving something else must not undo it.
+    await prefs.setString('settings.chime_id', 'woodblock');
+    await repo.save(before.copyWith(hapticsEnabled: false));
+    expect(prefs.getString('settings.chime_id'), 'woodblock');
+    expect(prefs.getBool('settings.haptics_enabled'), isFalse);
+  });
+
   test('round-trips the theme mode', () async {
     final repo = SettingsRepository(await SharedPreferences.getInstance());
     await repo.saveThemeMode(ThemeMode.dark);

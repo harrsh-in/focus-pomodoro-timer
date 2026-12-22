@@ -17,7 +17,11 @@ class SettingsController extends ChangeNotifier {
   static const SettingRange shortBreakMinutes = (min: 1, max: 30, step: 1);
   static const SettingRange longBreakMinutes = (min: 5, max: 60, step: 5);
   static const SettingRange rounds = (min: 2, max: 8, step: 1);
-  static const SettingRange dailyGoalMinutes = (min: 15, max: 480, step: 15);
+  static const SettingRange dailyGoalMinutes = (
+    min: TimerSettings.minDailyGoalMinutes,
+    max: TimerSettings.maxDailyGoalMinutes,
+    step: TimerSettings.dailyGoalStepMinutes,
+  );
   static const SettingRange ambientVolume = (min: 10, max: 100, step: 10);
 
   final SettingsRepository _repository;

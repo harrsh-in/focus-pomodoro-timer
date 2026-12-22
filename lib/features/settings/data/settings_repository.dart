@@ -6,9 +6,13 @@ import '../../timer/domain/timer_models.dart';
 /// Persists [TimerSettings] in shared preferences. Missing keys fall back to
 /// the [TimerSettings] defaults.
 class SettingsRepository {
+  SettingsRepository(this._prefs);
+
   final SharedPreferences _prefs;
 
-  const SettingsRepository(this._prefs);
+  /// What is stored now, so [save] writes only what changed: each write
+  /// rewrites the preferences file.
+  late TimerSettings _saved = _read();
 
   static const _focusMinutes = 'settings.focus_minutes';
   static const _shortBreakMinutes = 'settings.short_break_minutes';
@@ -24,7 +28,9 @@ class SettingsRepository {
   static const _ambientId = 'settings.ambient_id';
   static const _ambientVolume = 'settings.ambient_volume';
 
-  TimerSettings load() {
+  TimerSettings load() => _saved = _read();
+
+  TimerSettings _read() {
     const d = TimerSettings();
     Duration minutes(String key, Duration fallback) =>
         Duration(minutes: _prefs.getInt(key) ?? fallback.inMinutes);
@@ -52,21 +58,64 @@ class SettingsRepository {
   Future<void> saveThemeMode(ThemeMode mode) =>
       _prefs.setString(_themeMode, mode.name);
 
-  Future<void> save(TimerSettings s) async {
-    await Future.wait([
-      _prefs.setInt(_focusMinutes, s.focusDuration.inMinutes),
-      _prefs.setInt(_shortBreakMinutes, s.shortBreakDuration.inMinutes),
-      _prefs.setInt(_longBreakMinutes, s.longBreakDuration.inMinutes),
-      _prefs.setInt(_rounds, s.roundsBeforeLongBreak),
-      _prefs.setBool(_autoStartBreaks, s.autoStartBreaks),
-      _prefs.setBool(_autoStartFocus, s.autoStartFocus),
-      _prefs.setBool(_keepScreenAwake, s.keepScreenAwake),
-      _prefs.setBool(_hapticsEnabled, s.hapticsEnabled),
-      _prefs.setString(_chimeId, s.chimeId),
-      if (s.dailyGoalMinutes != null)
-        _prefs.setInt(_dailyGoalMinutes, s.dailyGoalMinutes!),
-      _prefs.setString(_ambientId, s.ambientId),
-      _prefs.setInt(_ambientVolume, s.ambientVolume),
-    ]);
+  Future<void> save(TimerSettings s) {
+    final old = _saved;
+    _saved = s;
+    final writes = <Future<bool>>[];
+    void put<T>(
+      String key,
+      T before,
+      T after,
+      Future<bool> Function(String, T) write,
+    ) {
+      if (before != after) writes.add(write(key, after));
+    }
+
+    put(
+      _focusMinutes,
+      old.focusDuration.inMinutes,
+      s.focusDuration.inMinutes,
+      _prefs.setInt,
+    );
+    put(
+      _shortBreakMinutes,
+      old.shortBreakDuration.inMinutes,
+      s.shortBreakDuration.inMinutes,
+      _prefs.setInt,
+    );
+    put(
+      _longBreakMinutes,
+      old.longBreakDuration.inMinutes,
+      s.longBreakDuration.inMinutes,
+      _prefs.setInt,
+    );
+    put(
+      _rounds,
+      old.roundsBeforeLongBreak,
+      s.roundsBeforeLongBreak,
+      _prefs.setInt,
+    );
+    put(
+      _autoStartBreaks,
+      old.autoStartBreaks,
+      s.autoStartBreaks,
+      _prefs.setBool,
+    );
+    put(_autoStartFocus, old.autoStartFocus, s.autoStartFocus, _prefs.setBool);
+    put(
+      _keepScreenAwake,
+      old.keepScreenAwake,
+      s.keepScreenAwake,
+      _prefs.setBool,
+    );
+    put(_hapticsEnabled, old.hapticsEnabled, s.hapticsEnabled, _prefs.setBool);
+    put(_chimeId, old.chimeId, s.chimeId, _prefs.setString);
+    put(_ambientId, old.ambientId, s.ambientId, _prefs.setString);
+    put(_ambientVolume, old.ambientVolume, s.ambientVolume, _prefs.setInt);
+    final goal = s.dailyGoalMinutes;
+    if (goal != null && goal != old.dailyGoalMinutes) {
+      writes.add(_prefs.setInt(_dailyGoalMinutes, goal));
+    }
+    return Future.wait(writes);
   }
 }

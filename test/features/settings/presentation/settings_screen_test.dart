@@ -6,7 +6,7 @@ import 'package:pomodoro/features/settings/presentation/settings_controller.dart
 import 'package:pomodoro/features/settings/presentation/settings_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../helpers/fake_platform.dart';
+import '../../../helpers/fake_platform.dart';
 
 void main() {
   late FakeAudioService audio;
