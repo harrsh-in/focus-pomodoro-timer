@@ -2,7 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../timer/domain/timer_models.dart';
 import '../data/stats_repository.dart';
-import '../domain/cycles.dart';
+import '../domain/cycle.dart';
+import '../domain/history_grouping.dart';
+import '../domain/insights.dart';
+import '../domain/stats_models.dart';
 
 class StatsController extends ChangeNotifier {
   StatsController(this._repository, {DateTime Function()? clock})
@@ -11,6 +14,8 @@ class StatsController extends ChangeNotifier {
   final StatsRepository _repository;
   final DateTime Function() _clock;
 
+  int _refreshId = 0;
+  int _selectId = 0;
   StatsSummary? _summary;
   DateTime _loadedAt = DateTime.fromMillisecondsSinceEpoch(0);
   // Null follows today, so the panel moves on at midnight.
@@ -25,7 +30,7 @@ class StatsController extends ChangeNotifier {
   /// Local time of the last load; "Today" headers are relative to it.
   DateTime get loadedAt => _loadedAt;
 
-  /// The History list: the last 30 days, grouped into cycles.
+  /// The History list: cycles of the last 30 days, grouped by day.
   List<HistoryDay> get historyDays => _historyDays;
 
   /// A few sentences about the last 30 days; empty until there is data.
@@ -34,20 +39,32 @@ class StatsController extends ChangeNotifier {
   /// The day shown in the heatmap's day panel.
   DateTime get selectedDay => _pickedDay ?? _dayOf(_loadedAt);
 
-  /// Completed focus sessions of [selectedDay], newest first.
+  /// Focus sessions of [selectedDay] that ran, newest first.
   List<HistoryEntry> get dayEntries => _dayEntries;
 
   static DateTime _dayOf(DateTime t) => DateTime(t.year, t.month, t.day);
 
+  Future<List<HistoryEntry>> _loadDay(DateTime day) =>
+      _repository.dayDetail(FocusSessionRecord.formatDayKey(day));
+
+  /// Reloads everything. Several triggers can overlap (session saved, app
+  /// resumed, tab opened), so only the newest call applies its result; an
+  /// older one that finishes late must not overwrite newer data.
   Future<void> refresh() async {
+    final id = ++_refreshId;
     final now = _clock();
     final summary = await _repository.load(now);
-    final day = _pickedDay ?? _dayOf(now);
-    _dayEntries = await _repository.dayDetail(
-      FocusSessionRecord.formatDayKey(day),
-    );
+    // The picked day can change while loading: read it again until stable.
+    DateTime day;
+    List<HistoryEntry> dayEntries;
+    do {
+      day = _pickedDay ?? _dayOf(now);
+      dayEntries = await _loadDay(day);
+    } while (day != (_pickedDay ?? _dayOf(now)));
+    if (id != _refreshId) return;
+    _dayEntries = dayEntries;
     final cycles = groupCycles(summary.intervals);
-    _historyDays = groupHistory(cycles, summary.intervals);
+    _historyDays = groupHistory(cycles);
     _insights = buildInsights(
       cycles: cycles,
       intervals: summary.intervals,
@@ -60,11 +77,12 @@ class StatsController extends ChangeNotifier {
   }
 
   Future<void> selectDay(DateTime day) async {
+    final id = ++_selectId;
     final picked = _dayOf(day);
     _pickedDay = picked == _dayOf(_clock()) ? null : picked;
-    _dayEntries = await _repository.dayDetail(
-      FocusSessionRecord.formatDayKey(picked),
-    );
+    final entries = await _loadDay(picked);
+    if (id != _selectId) return;
+    _dayEntries = entries;
     notifyListeners();
   }
 

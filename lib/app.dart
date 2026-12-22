@@ -122,10 +122,14 @@ class _AppShellState extends State<AppShell> with RestorationMixin {
                 statsController: widget.statsController,
                 settingsController: widget.settingsController,
               ),
-              StatsScreen(
-                controller: widget.statsController,
-                dailyTarget: widget.timerController.settings.dailyGoal,
-                onStartFocusing: () => _selectTab(_timerTab),
+              // The goal comes from Settings, so follow it, not the tab rebuild.
+              ListenableBuilder(
+                listenable: widget.settingsController,
+                builder: (context, _) => StatsScreen(
+                  controller: widget.statsController,
+                  dailyTarget: widget.settingsController.settings.dailyGoal,
+                  onStartFocusing: () => _selectTab(_timerTab),
+                ),
               ),
               SettingsScreen(controller: widget.settingsController),
             ],

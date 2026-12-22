@@ -2,166 +2,9 @@ import 'dart:math' as math;
 
 import '../../../core/utils/time_formatter.dart';
 import '../../timer/domain/timer_models.dart';
-import '../data/stats_repository.dart';
+import 'cycle.dart';
 import 'heatmap.dart';
-
-/// The intervals that share one `cycle_start_ms`, oldest first.
-class Cycle {
-  Cycle(this.startMs, List<HistoryEntry> entries)
-    : intervals = ([...entries]..sort(_byTime));
-
-  final int startMs;
-  final List<HistoryEntry> intervals;
-
-  static int _startOf(HistoryEntry e) => e.startedAtMs ?? e.completedAtMs;
-
-  static int _byTime(HistoryEntry a, HistoryEntry b) =>
-      _startOf(a).compareTo(_startOf(b));
-
-  int get endMs => intervals.map((e) => e.completedAtMs).reduce(math.max);
-
-  /// Start to end, whatever happened in between. Never negative, so a
-  /// changed phone clock cannot make it so.
-  int get wallSec => math.max(0, (endMs - startMs) ~/ 1000);
-
-  int get totalRounds => intervals.last.totalRounds ?? 0;
-
-  /// Rounds whose focus ran to the end.
-  Set<int> get completedRounds => {
-    for (final e in intervals)
-      if (e.sessionType == SessionType.focus &&
-          e.outcome == SessionOutcome.completed &&
-          e.roundNumber != null)
-        e.roundNumber!,
-  };
-
-  /// Focus rounds 1..N all finished and the last interval is the long break
-  /// (finished or skipped).
-  bool get isComplete {
-    final last = intervals.last;
-    return last.sessionType == SessionType.longBreak &&
-        last.outcome != SessionOutcome.stopped &&
-        totalRounds > 0 &&
-        {for (var i = 1; i <= totalRounds; i++) i}
-            .difference(completedRounds)
-            .isEmpty;
-  }
-
-  /// Rounds or lengths changed part-way through.
-  bool get settingsChanged {
-    final lengths = <SessionType, Set<int>>{};
-    for (final e in intervals) {
-      (lengths[e.sessionType] ??= {}).add(e.plannedSec);
-    }
-    return intervals.map((e) => e.totalRounds).toSet().length > 1 ||
-        lengths.values.any((l) => l.length > 1);
-  }
-
-  int get plannedSec => intervals.fold(0, (sum, e) => sum + e.plannedSec);
-
-  int _runSec(bool focus) => intervals
-      .where((e) => (e.sessionType == SessionType.focus) == focus)
-      .fold(0, (sum, e) => sum + e.durationSec);
-
-  /// Time run in focus intervals, finished or not.
-  int get focusSec => _runSec(true);
-
-  int get breakSec => _runSec(false);
-
-  /// Start to end of each started interval, minus the time it ran.
-  int get pausedSec => intervals
-      .where((e) => e.startedAtMs != null)
-      .fold(0, (sum, e) => sum + _pausedIn(e));
-
-  /// Gaps between one interval ending and the next starting.
-  int get waitingSec {
-    var total = 0;
-    for (var i = 1; i < intervals.length; i++) {
-      total += math.max(
-        0,
-        (_startOf(intervals[i]) - intervals[i - 1].completedAtMs) ~/ 1000,
-      );
-    }
-    return total;
-  }
-}
-
-int _pausedIn(HistoryEntry e) =>
-    math.max(0, (e.completedAtMs - e.startedAtMs!) ~/ 1000 - e.durationSec);
-
-/// One row of the History list: a cycle, or an old row that has no cycle.
-sealed class HistoryItem {
-  /// Newest first within a day.
-  int get sortMs;
-}
-
-class CycleItem extends HistoryItem {
-  CycleItem(this.cycle);
-
-  final Cycle cycle;
-
-  @override
-  int get sortMs => cycle.startMs;
-}
-
-class SessionItem extends HistoryItem {
-  SessionItem(this.entry);
-
-  final HistoryEntry entry;
-
-  @override
-  int get sortMs => entry.completedAtMs;
-}
-
-class HistoryDay {
-  const HistoryDay(this.day, this.items);
-
-  final DateTime day;
-  final List<HistoryItem> items;
-}
-
-/// Cycles from rows that carry a cycle key. Older rows have none.
-List<Cycle> groupCycles(List<HistoryEntry> intervals) {
-  final byKey = <int, List<HistoryEntry>>{};
-  for (final e in intervals) {
-    final key = e.cycleStartMs;
-    if (key != null) (byKey[key] ??= []).add(e);
-  }
-  return [
-    for (final MapEntry(:key, :value) in byKey.entries) Cycle(key, value),
-  ];
-}
-
-/// Days newest first. A cycle is listed under the day it started, even if it
-/// ran past midnight. Rows saved before cycles existed are not guessed into
-/// cycles: they show as plain focus sessions under their own day.
-List<HistoryDay> groupHistory(
-  List<Cycle> cycles,
-  List<HistoryEntry> intervals,
-) {
-  final byDay = <DateTime, List<HistoryItem>>{};
-  void add(DateTime at, HistoryItem item) =>
-      (byDay[DateTime(at.year, at.month, at.day)] ??= []).add(item);
-
-  for (final c in cycles) {
-    add(DateTime.fromMillisecondsSinceEpoch(c.startMs), CycleItem(c));
-  }
-  for (final e in intervals) {
-    if (e.cycleStartMs == null &&
-        e.sessionType == SessionType.focus &&
-        e.outcome == SessionOutcome.completed) {
-      add(DateTime.parse(e.localDayKey), SessionItem(e));
-    }
-  }
-  final days = byDay.keys.toList()..sort((a, b) => b.compareTo(a));
-  return [
-    for (final day in days)
-      HistoryDay(
-        day,
-        byDay[day]!..sort((a, b) => b.sortMs.compareTo(a.sortMs)),
-      ),
-  ];
-}
+import 'stats_models.dart';
 
 // Minimum data before an insight is shown.
 const _minCycles = 3;
@@ -190,9 +33,7 @@ List<String> buildInsights({
   final breaks = intervals
       .where((e) => e.sessionType != SessionType.focus)
       .toList();
-  final completedFocus = focus
-      .where((e) => e.outcome == SessionOutcome.completed)
-      .toList();
+  final workedFocus = focus.where((e) => e.durationSec > 0).toList();
   final fullCycles = cycles.where((c) => c.isComplete).toList();
 
   final lines = <String?>[
@@ -203,7 +44,7 @@ List<String> buildInsights({
     if (started.length >= _minIntervals)
       'You finished ${(100 * started.where((e) => e.outcome == SessionOutcome.completed).length / started.length).round()}% '
           'of the focus rounds you started',
-    if (completedFocus.length >= _minIntervals) _busiestHours(completedFocus),
+    if (workedFocus.length >= _minIntervals) _busiestHours(workedFocus),
     _bestWeekday(dayTotals, today),
     if (breaks.length >= _minIntervals) _skippedBreaks(breaks),
     _waitBeforeFocus(cycles, dur),
@@ -241,11 +82,11 @@ String? _weekVsWeek(
       '(${change >= 0 ? '+' : ''}$change%)';
 }
 
-/// Two-hour window with the most finished focus, by estimated start. Of two
-/// equal windows, the one whose first hour is busier wins.
-String _busiestHours(List<HistoryEntry> completedFocus) {
+/// Two-hour window with the most focus, by estimated start. Of two equal
+/// windows, the one whose first hour is busier wins.
+String _busiestHours(List<HistoryEntry> workedFocus) {
   final byHour = List.filled(24, 0);
-  for (final e in completedFocus) {
+  for (final e in workedFocus) {
     byHour[e.start.hour] += e.durationSec;
   }
   var from = 0;
@@ -331,7 +172,7 @@ String? _pausedPerSession(
   String Function(int) dur,
 ) {
   final average =
-      started.fold(0, (sum, e) => sum + _pausedIn(e)) / started.length;
+      started.fold(0, (sum, e) => sum + pausedSecOf(e)) / started.length;
   if (average < 60) return null;
   return 'About ${dur(average.round())} paused per focus session';
 }

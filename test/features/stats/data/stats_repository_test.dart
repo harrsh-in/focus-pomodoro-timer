@@ -3,7 +3,7 @@ import 'package:pomodoro/features/stats/data/stats_repository.dart';
 import 'package:pomodoro/features/timer/data/tag_repository.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-import '../../helpers/test_database.dart';
+import '../../../helpers/test_database.dart';
 
 void main() {
   late Database db;
@@ -14,17 +14,18 @@ void main() {
   Future<void> addSession(
     DateTime day, {
     int minutes = 25,
+    int? run,
     String type = 'focus',
     String? tagId = 'coding',
     String outcome = 'completed',
   }) async {
     final completed = DateTime(day.year, day.month, day.day, 10, counter);
-    await db.insert('focus_sessions', {
+    await insertSession(db, {
       'id': 's${counter++}',
       'tag_id': tagId,
       'session_type': type,
       'planned_duration_sec': minutes * 60,
-      'actual_duration_sec': minutes * 60,
+      'actual_duration_sec': (run ?? minutes) * 60,
       'completed_at_ms': completed.millisecondsSinceEpoch,
       'outcome': outcome,
       'local_day_key':
@@ -63,36 +64,38 @@ void main() {
     expect(s.intervals, hasLength(3));
   });
 
-  test('skipped and stopped rows count nowhere', () async {
+  test('time run counts whatever the outcome; nothing else does', () async {
     await addSession(now);
     await addSession(now, minutes: 40, outcome: 'skipped');
     await addSession(now, minutes: 30, outcome: 'stopped');
-    // A day with only skipped work is not a streak day.
-    await addSession(daysAgo(1), outcome: 'skipped');
+    // A day where nothing ran is not a streak day.
+    await addSession(daysAgo(1), run: 0, outcome: 'skipped');
     final s = await repo.load(now);
-    expect(s.todayFocusSec, 25 * 60);
-    expect(s.todaySessions, 1);
+    expect(s.todayFocusSec, 95 * 60);
+    expect(s.todaySessions, 3);
     expect(s.streakDays, 1);
     expect(s.lastSevenDays[5].focusSec, 0);
-    expect(s.tagBreakdown.single.focusSec, 25 * 60);
-    // Skipped and stopped rows stay listed in History.
+    expect(s.tagBreakdown.single.focusSec, 95 * 60);
+    // History lists every interval, also the one that never ran.
     expect(s.intervals, hasLength(4));
   });
 
-  test('day totals and detail cover one day of completed focus', () async {
+  test('day totals and detail cover one day of focus that ran', () async {
     await addSession(now);
     await addSession(now, minutes: 50, tagId: null);
     await addSession(now, minutes: 5, type: 'shortBreak', tagId: null);
     await addSession(now, outcome: 'skipped');
+    await addSession(now, run: 0, outcome: 'skipped');
     await addSession(daysAgo(1));
     final s = await repo.load(now);
     expect(s.dayTotals, {
-      '2026-12-13': (sec: 75 * 60, n: 2),
+      '2026-12-13': (sec: 100 * 60, n: 3),
       '2026-12-12': (sec: 25 * 60, n: 1),
     });
 
     final detail = await repo.dayDetail('2026-12-13');
     expect(detail.map((e) => (e.durationSec, e.tagName)), [
+      (25 * 60, 'Coding'),
       (50 * 60, null),
       (25 * 60, 'Coding'),
     ]);
@@ -140,6 +143,29 @@ void main() {
         ('No tag', 25 * 60),
       ]),
     );
+  });
+
+  test('history lists whole cycles that began inside the window', () async {
+    final since = DateTime(2026, 12, 13 - StatsRepository.historyDays + 1);
+    final inside = since.millisecondsSinceEpoch;
+    await insertSession(db, {
+      'id': 'in-1',
+      'completed_at_ms': inside + 1,
+      'cycle_start_ms': inside,
+    });
+    await insertSession(db, {
+      'id': 'in-2',
+      'completed_at_ms': inside + 2,
+      'cycle_start_ms': inside,
+    });
+    // Began a millisecond before the window: the whole cycle is left out.
+    await insertSession(db, {
+      'id': 'out',
+      'completed_at_ms': inside + 3,
+      'cycle_start_ms': inside - 1,
+    });
+    final s = await repo.load(now);
+    expect(s.intervals.map((e) => e.id), ['in-2', 'in-1']);
   });
 
   test('intervals are newest first and can be deleted', () async {

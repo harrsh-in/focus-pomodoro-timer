@@ -3,12 +3,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/utils/clock_format.dart';
 import '../../../../core/utils/time_formatter.dart';
+import '../../../../core/widgets/surface_card.dart';
+import '../../../../core/widgets/tag_dot.dart';
 import '../../../timer/domain/timer_models.dart';
-import '../../../timer/presentation/widgets/tag_selector_sheet.dart';
-import '../../data/stats_repository.dart';
-import '../../domain/cycles.dart';
-import 'session_history_tile.dart';
+import '../../domain/cycle.dart';
+import '../../domain/stats_models.dart';
 
 /// One cycle: totals when collapsed, one row per interval when expanded.
 class CycleCard extends StatelessWidget {
@@ -41,13 +42,8 @@ class CycleCard extends StatelessWidget {
         'Planned ${dur(c.plannedSec)}'
         '${extra.abs() >= 60 ? ' (${extra > 0 ? '+' : '-'}${dur(extra.abs())})' : ''}';
 
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.bgSurface,
-        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-        border: Border.all(color: colors.borderSubtle),
-      ),
-      clipBehavior: Clip.antiAlias,
+    return SurfaceCard(
+      padding: EdgeInsets.zero,
       child: Theme(
         // No divider lines above and below the open tile; the card has its
         // own border.
@@ -115,12 +111,6 @@ class _IntervalRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final type = AppTypography.of(context);
-    final kind = switch (entry.sessionType) {
-      SessionType.focus => 'Focus',
-      SessionType.shortBreak => 'Short break',
-      SessionType.longBreak => 'Long break',
-    };
-    final round = entry.roundNumber;
     final tagColor = entry.sessionType == SessionType.focus
         ? entry.tagColorHex
         : null;
@@ -151,7 +141,7 @@ class _IntervalRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${round == null ? '' : 'Round $round · '}$kind'
+                  'Round ${entry.roundNumber} · ${entry.sessionType.label}'
                   '${entry.tagName == null || tagColor == null ? '' : ' · ${entry.tagName}'}',
                   style: type.bodyPrimary,
                   maxLines: 1,

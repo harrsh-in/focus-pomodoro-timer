@@ -3,20 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/utils/clock_format.dart';
 import '../../../../core/utils/time_formatter.dart';
-import '../../../timer/presentation/widgets/tag_selector_sheet.dart';
-import '../../data/stats_repository.dart';
-
-/// Time of day in the phone's 12 or 24 hour format.
-String formatClock(BuildContext context, DateTime time) =>
-    MaterialLocalizations.of(context).formatTimeOfDay(
-      TimeOfDay.fromDateTime(time),
-      alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
-    );
-
-/// Start time of [entry]; `~` marks an estimate for old rows.
-String formatStart(BuildContext context, HistoryEntry entry) =>
-    '${entry.startIsEstimate ? '~' : ''}${formatClock(context, entry.start)}';
+import '../../../../core/widgets/tag_dot.dart';
+import '../../domain/stats_models.dart';
 
 class SessionHistoryTile extends StatelessWidget {
   const SessionHistoryTile({
@@ -59,7 +49,7 @@ class SessionHistoryTile extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
                 Text(
-                  '${formatStart(context, entry)} – ${formatClock(context, end)}',
+                  '${formatClock(context, entry.start)} – ${formatClock(context, end)}',
                   style: type.bodySecondary.copyWith(
                     fontFeatures: AppTypography.tabularFigures,
                   ),

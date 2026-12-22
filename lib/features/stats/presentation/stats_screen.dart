@@ -3,13 +3,16 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../core/utils/clock_format.dart';
 import '../../../core/utils/time_formatter.dart';
+import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/section_header.dart';
 import '../../../core/widgets/segmented_bar.dart';
+import '../../../core/widgets/surface_card.dart';
+import '../../../core/widgets/tag_dot.dart';
 import '../../timer/domain/timer_models.dart';
-import '../../timer/presentation/widgets/tag_selector_sheet.dart';
 import '../data/stats_repository.dart';
-import '../domain/cycles.dart';
+import '../domain/stats_models.dart';
 import 'stats_controller.dart';
 import 'widgets/cycle_card.dart';
 import 'widgets/focus_heatmap.dart';
@@ -116,7 +119,7 @@ class _StatsScreenState extends State<StatsScreen> {
         ),
       ),
       const SizedBox(height: 16),
-      _Card(
+      SurfaceCard(
         child: Column(
           children: [
             FocusHeatmap(
@@ -136,7 +139,7 @@ class _StatsScreenState extends State<StatsScreen> {
         ),
       ),
       const SizedBox(height: 16),
-      _Card(
+      SurfaceCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -164,11 +167,11 @@ class _StatsScreenState extends State<StatsScreen> {
       ),
       if (summary.tagBreakdown.isNotEmpty) ...[
         const SizedBox(height: 16),
-        _Card(child: _TagBreakdown(totals: summary.tagBreakdown)),
+        SurfaceCard(child: _TagBreakdown(totals: summary.tagBreakdown)),
       ],
       if (controller.insights.isNotEmpty) ...[
         const SizedBox(height: 16),
-        _Card(
+        SurfaceCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -252,7 +255,7 @@ class _StatsScreenState extends State<StatsScreen> {
 
   static String _earlier(String a, String b) => a.compareTo(b) <= 0 ? a : b;
 
-  /// Cycles by day, newest first. Old rows without a cycle are plain rows.
+  /// Cycles by day, newest first.
   List<Widget> _history(BuildContext context) {
     final type = AppTypography.of(context);
     final days = controller.historyDays;
@@ -269,20 +272,14 @@ class _StatsScreenState extends State<StatsScreen> {
             ),
           ),
         ),
-        for (final item in day.items)
-          switch (item) {
-            CycleItem(:final cycle) => Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: CycleCard(
-                cycle: cycle,
-                onDelete: (e) => _confirmDelete(context, e),
-              ),
+        for (final cycle in day.cycles)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: CycleCard(
+              cycle: cycle,
+              onDelete: (e) => _confirmDelete(context, e),
             ),
-            SessionItem(:final entry) => SessionHistoryTile(
-              entry: entry,
-              onDelete: () => _confirmDelete(context, entry),
-            ),
-          },
+          ),
       ],
       Padding(
         padding: const EdgeInsets.symmetric(vertical: 16),
@@ -301,46 +298,28 @@ class _StatsScreenState extends State<StatsScreen> {
     final tag = e.tagName == null ? '' : '${e.tagName} ';
     final what = switch ((e.sessionType, e.outcome)) {
       (SessionType.focus, SessionOutcome.completed) => '$run ${tag}session',
-      (_, SessionOutcome.completed) => '$run ${_kind(e.sessionType)}',
-      _ => '${e.outcome.name} ${_kind(e.sessionType)}',
+      (_, SessionOutcome.completed) =>
+        '$run ${e.sessionType.label.toLowerCase()}',
+      _ => '${e.outcome.name} ${e.sessionType.label.toLowerCase()}',
     };
-    return 'Delete $what (${formatStart(context, e)})?';
+    return 'Delete $what (${formatClock(context, e.start)})?';
   }
 
-  static String _kind(SessionType type) => switch (type) {
-    SessionType.focus => 'focus',
-    SessionType.shortBreak => 'short break',
-    SessionType.longBreak => 'long break',
-  };
-
   Future<void> _confirmDelete(BuildContext context, HistoryEntry entry) async {
-    final colors = AppColors.of(context);
     final counted =
         entry.sessionType == SessionType.focus &&
         entry.outcome == SessionOutcome.completed;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(_deleteTitle(context, entry)),
-        content: Text(
+    final confirmed = await confirmDialog(
+      context,
+      title: _deleteTitle(context, entry),
+      message:
           'This removes it from your ${counted ? 'stats' : 'history'}. '
           'It cannot be undone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            style: TextButton.styleFrom(foregroundColor: colors.textSecondary),
-            child: const Text('Keep'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(foregroundColor: colors.statusDanger),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+      cancelLabel: 'Keep',
+      confirmLabel: 'Delete',
+      destructive: true,
     );
-    if (confirmed ?? false) await controller.deleteSession(entry.id);
+    if (confirmed) await controller.deleteSession(entry.id);
   }
 }
 
@@ -352,7 +331,7 @@ class _EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final type = AppTypography.of(context);
-    return _Card(
+    return SurfaceCard(
       child: SizedBox(
         width: double.infinity,
         child: Column(
@@ -375,26 +354,6 @@ class _EmptyState extends StatelessWidget {
   }
 }
 
-class _Card extends StatelessWidget {
-  const _Card({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    return Container(
-      padding: const EdgeInsets.all(AppTheme.cardPadding),
-      decoration: BoxDecoration(
-        color: colors.bgSurface,
-        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-        border: Border.all(color: colors.borderSubtle),
-      ),
-      child: child,
-    );
-  }
-}
-
 class _KpiCard extends StatelessWidget {
   const _KpiCard({required this.label, required this.value, this.spokenValue});
 
@@ -408,7 +367,7 @@ class _KpiCard extends StatelessWidget {
     return Semantics(
       label: '$label: ${spokenValue ?? value}',
       excludeSemantics: true,
-      child: _Card(
+      child: SurfaceCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

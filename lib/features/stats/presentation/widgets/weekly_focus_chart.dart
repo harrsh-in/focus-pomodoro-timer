@@ -1,9 +1,10 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/time_formatter.dart';
-import '../../data/stats_repository.dart';
+import '../../domain/stats_models.dart';
 
 /// Seven vertical bars, oldest first, with a dashed daily target line.
 class WeeklyFocusChart extends StatelessWidget {
@@ -139,13 +140,5 @@ class _BarsPainter extends CustomPainter {
   bool shouldRepaint(_BarsPainter old) =>
       old.colors != colors ||
       old.targetSec != targetSec ||
-      !_listEquals(old.values, values);
-
-  static bool _listEquals(List<int> a, List<int> b) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
-    }
-    return true;
-  }
+      !listEquals(old.values, values);
 }

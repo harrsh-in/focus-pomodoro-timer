@@ -1,108 +1,10 @@
 import 'package:sqflite/sqflite.dart';
 
 import '../../timer/domain/timer_models.dart';
+import '../domain/stats_models.dart';
 
-typedef DayFocus = ({int sec, int n});
-
-class DayTotal {
-  final DateTime day;
-  final int focusSec;
-
-  const DayTotal({required this.day, required this.focusSec});
-}
-
-class TagTotal {
-  final String? tagId;
-  final String name;
-  final int? colorHex;
-  final int focusSec;
-
-  const TagTotal({
-    required this.tagId,
-    required this.name,
-    required this.colorHex,
-    required this.focusSec,
-  });
-}
-
-/// One stored interval of any type and outcome.
-class HistoryEntry {
-  final String id;
-  final SessionType sessionType;
-  final SessionOutcome outcome;
-  final String? tagName;
-  final int? tagColorHex;
-
-  /// Time actually run.
-  final int durationSec;
-  final int plannedSec;
-
-  /// When the interval ended.
-  final int completedAtMs;
-  final String localDayKey;
-  final int? cycleStartMs;
-  final int? roundNumber;
-  final int? totalRounds;
-
-  /// First Start of the interval; null for rows saved before it was stored.
-  final int? startedAtMs;
-
-  /// Old rows have no start: it is estimated as end minus length, which
-  /// ignores pauses.
-  bool get startIsEstimate => startedAtMs == null;
-
-  DateTime get start => DateTime.fromMillisecondsSinceEpoch(
-    startedAtMs ?? completedAtMs - durationSec * Duration.millisecondsPerSecond,
-  );
-
-  const HistoryEntry({
-    required this.id,
-    required this.sessionType,
-    required this.outcome,
-    required this.tagName,
-    required this.tagColorHex,
-    required this.durationSec,
-    required this.plannedSec,
-    required this.completedAtMs,
-    required this.localDayKey,
-    required this.startedAtMs,
-    required this.cycleStartMs,
-    required this.roundNumber,
-    required this.totalRounds,
-  });
-}
-
-class StatsSummary {
-  final int todayFocusSec;
-  final int todaySessions;
-  final int streakDays;
-
-  /// Oldest first, ending today.
-  final List<DayTotal> lastSevenDays;
-
-  /// Focus time per tag over [lastSevenDays], largest first.
-  final List<TagTotal> tagBreakdown;
-
-  /// Every interval of the last [StatsRepository.historyDays] days, of any
-  /// type and outcome, most recent first.
-  final List<HistoryEntry> intervals;
-
-  /// Focus seconds and session count for every day with focus, by day key.
-  final Map<String, DayFocus> dayTotals;
-
-  const StatsSummary({
-    required this.todayFocusSec,
-    required this.todaySessions,
-    required this.streakDays,
-    required this.lastSevenDays,
-    required this.tagBreakdown,
-    required this.intervals,
-    required this.dayTotals,
-  });
-}
-
-/// Read model over completed focus sessions. Breaks, skipped and stopped
-/// intervals are excluded.
+/// Read model over focus time. Breaks and intervals with no time run are
+/// excluded from every total.
 class StatsRepository {
   final Database _db;
 
@@ -111,8 +13,9 @@ class StatsRepository {
   static const historyDays = 30;
 
   /// Every total, streak and list in the app must use this filter: the table
-  /// also holds skipped and stopped intervals and breaks.
-  static const _focus = "session_type = 'focus' AND outcome = 'completed'";
+  /// also holds breaks and intervals that never ran. Time run counts whether
+  /// the interval finished, was stopped or was skipped: the user worked it.
+  static const _focus = "session_type = 'focus' AND actual_duration_sec > 0";
 
   Future<StatsSummary> load(DateTime localNow) async {
     final today = DateTime(localNow.year, localNow.month, localNow.day);
@@ -146,15 +49,16 @@ class StatsRepository {
       [FocusSessionRecord.formatDayKey(weekDays.first)],
     );
 
-    // The one query without the _focus filter: History lists skipped and
-    // stopped intervals and breaks too. Nothing here may feed a total.
+    // The one query without the _focus filter: History lists breaks and
+    // intervals with no time too. Nothing here may feed a total. Whole
+    // cycles only: one that began before the window is left out, not cut.
     final since = DateTime(
       today.year,
       today.month,
       today.day - historyDays + 1,
     );
     final historyRows = await _db.rawQuery(
-      '$_entrySelect WHERE f.completed_at_ms >= ? '
+      '$_entrySelect WHERE f.cycle_start_ms >= ? '
       'ORDER BY f.completed_at_ms DESC',
       [since.millisecondsSinceEpoch],
     );
@@ -184,7 +88,7 @@ class StatsRepository {
     );
   }
 
-  /// One day's completed focus sessions, newest first.
+  /// One day's focus sessions that ran, newest first.
   Future<List<HistoryEntry>> dayDetail(String dayKey) async {
     final rows = await _db.rawQuery(
       '$_entrySelect WHERE f.$_focus AND f.local_day_key = ? '
@@ -212,9 +116,9 @@ class StatsRepository {
     completedAtMs: r['completed_at_ms']! as int,
     localDayKey: r['local_day_key']! as String,
     startedAtMs: r['started_at_ms'] as int?,
-    cycleStartMs: r['cycle_start_ms'] as int?,
-    roundNumber: r['round_number'] as int?,
-    totalRounds: r['total_rounds'] as int?,
+    cycleStartMs: r['cycle_start_ms']! as int,
+    roundNumber: r['round_number']! as int,
+    totalRounds: r['total_rounds']! as int,
   );
 
   Future<void> deleteSession(String id) =>

@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pomodoro/features/stats/data/stats_repository.dart';
-import 'package:pomodoro/features/stats/domain/cycles.dart';
+import 'package:pomodoro/features/stats/domain/cycle.dart';
+import 'package:pomodoro/features/stats/domain/history_grouping.dart';
+import 'package:pomodoro/features/stats/domain/insights.dart';
+import 'package:pomodoro/features/stats/domain/stats_models.dart';
 import 'package:pomodoro/features/timer/domain/timer_models.dart';
 
 const _min = 60 * 1000;
@@ -18,8 +20,8 @@ void main() {
     SessionOutcome outcome = SessionOutcome.completed,
     int? planned,
     int? run,
-    int? total = 4,
-    int? cycle = 0,
+    int total = 4,
+    int cycle = 0,
     DateTime? day,
   }) {
     final end = t0 + endMin * _min;
@@ -34,7 +36,7 @@ void main() {
       completedAtMs: end,
       localDayKey: _key(day ?? DateTime.fromMillisecondsSinceEpoch(end)),
       startedAtMs: t0 + startMin * _min,
-      cycleStartMs: cycle == null ? null : t0 + cycle * _min,
+      cycleStartMs: t0 + cycle * _min,
       roundNumber: round,
       totalRounds: total,
     );
@@ -164,30 +166,23 @@ void main() {
         row(25, DateTime(2026, 12, 10), SessionType.focus),
         row(50, DateTime(2026, 12, 11), SessionType.focus),
       ];
-      final days = groupHistory(groupCycles(rows), rows);
+      final days = groupHistory(groupCycles(rows));
       expect(days.map((d) => d.day), [DateTime(2026, 12, 10)]);
-      expect(days.single.items.single, isA<CycleItem>());
+      expect(days.single.cycles, hasLength(1));
     });
 
-    test('old rows without a cycle are plain focus rows under their day', () {
-      final legacyFocus = entry(SessionType.focus, 1, 0, 25, cycle: null);
-      final legacyBreak = entry(SessionType.shortBreak, 1, 25, 30, cycle: null);
-      final recent = entry(
-        SessionType.focus,
-        1,
-        24 * 60,
-        24 * 60 + 25,
-        cycle: 24 * 60,
-      );
-      final rows = [legacyFocus, legacyBreak, recent];
-      final days = groupHistory(groupCycles(rows), rows);
+    test('days and the cycles in them are listed newest first', () {
+      final rows = [
+        ...fullCycle(),
+        ...fullCycle(from: 200),
+        ...fullCycle(from: 24 * 60),
+      ];
+      final days = groupHistory(groupCycles(rows));
       expect(days.map((d) => d.day), [
         DateTime(2026, 12, 11),
         DateTime(2026, 12, 10),
       ]);
-      expect(days.first.items.single, isA<CycleItem>());
-      final plain = days.last.items.single as SessionItem;
-      expect(plain.entry, same(legacyFocus));
+      expect(days.last.cycles.map((c) => c.startMs), [t0 + 200 * _min, t0]);
     });
   });
 

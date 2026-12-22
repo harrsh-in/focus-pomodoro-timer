@@ -9,7 +9,7 @@ import '../../../../core/utils/time_formatter.dart';
 import '../../../../core/widgets/section_header.dart';
 import '../../../../core/widgets/segmented_bar.dart';
 import '../../../timer/domain/timer_models.dart';
-import '../../data/stats_repository.dart';
+import '../../domain/stats_models.dart';
 import '../../domain/heatmap.dart';
 
 /// Focus per day as a grid of week columns (Monday first) with the day's
@@ -341,6 +341,7 @@ class _HeatmapPainter extends CustomPainter {
       old.goalSec != goalSec ||
       old.selected != selected ||
       old.isYear != isYear ||
+      old.labelStyle != labelStyle ||
       old.geometry.cell != geometry.cell ||
       old.geometry.today != geometry.today ||
       old.colors != colors;

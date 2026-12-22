@@ -6,7 +6,7 @@ import 'package:pomodoro/features/timer/domain/timer_models.dart';
 import 'package:pomodoro/features/stats/presentation/stats_controller.dart';
 import 'package:pomodoro/features/stats/presentation/stats_screen.dart';
 
-import '../../helpers/test_database.dart';
+import '../../../helpers/test_database.dart';
 
 void main() {
   final now = DateTime(2026, 12, 13, 18);
@@ -28,19 +28,19 @@ void main() {
       if (withSession) {
         final day = sessionDay ?? now;
         final end = DateTime(day.year, day.month, day.day, 9, 25);
-        await db.insert('focus_sessions', {
+        await insertSession(db, {
           'id': 's1',
           'tag_id': 'coding',
           'session_type': 'focus',
           'planned_duration_sec': 1500,
           'actual_duration_sec': 1500,
           'completed_at_ms': end.millisecondsSinceEpoch,
-          'started_at_ms': startedAtMs,
+          'started_at_ms': startedAtMs ?? end.millisecondsSinceEpoch - 1500000,
           'local_day_key': FocusSessionRecord.formatDayKey(day),
         });
       }
       for (final row in extraRows) {
-        await db.insert('focus_sessions', row);
+        await insertSession(db, row);
       }
       final controller = StatsController(
         StatsRepository(db),
@@ -83,8 +83,7 @@ void main() {
     expect(tester.getSize(segment.first).height, 8);
     expect(find.text('Today · 25m · 1 session'), findsOneWidget);
     expect(find.text('Coding'), findsWidgets);
-    // An old row has no stored start, so it is estimated and marked.
-    expect(find.text('~9:00 AM – 9:25 AM'), findsWidgets);
+    expect(find.text('9:00 AM – 9:25 AM'), findsWidgets);
   });
 
   testWidgets('shows the stored start time after a pause', (tester) async {
@@ -118,7 +117,7 @@ void main() {
     await step('Previous day');
     expect(find.text('Mon, Nov 30 · 25m · 1 session'), findsOneWidget);
     // The day's sessions are listed, and nothing exists before the first.
-    expect(find.text('~9:00 AM – 9:25 AM'), findsWidgets);
+    expect(find.text('9:00 AM – 9:25 AM'), findsWidgets);
     expect(
       tester
           .widget<IconButton>(
@@ -160,6 +159,7 @@ void main() {
     // 25m focus paused 5m, 2m wait, 5m break, 3m wait, focus skipped at 3m.
     await pumpStats(
       tester,
+      withSession: false,
       extraRows: [
         row('a', 'focus', 'completed', 1, at(9, 0), at(9, 30), 25, 25),
         row('b', 'shortBreak', 'completed', 1, at(9, 32), at(9, 37), 5, 5),
@@ -178,8 +178,6 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Planned 55m (-12m)'), findsOneWidget);
-    // The row from before cycles existed stays a plain session.
-    expect(find.text('~9:00 AM – 9:25 AM'), findsOneWidget);
     expect(
       find.textContaining('Tap a day on the heatmap for older days.'),
       findsOneWidget,
@@ -201,6 +199,7 @@ void main() {
     final end = DateTime(2026, 12, 13, 9, 30).millisecondsSinceEpoch;
     await pumpStats(
       tester,
+      withSession: false,
       extraRows: [
         {
           'id': 'a',
@@ -250,7 +249,7 @@ void main() {
     // The day panel and History both list today's session.
     await tester.tap(find.byTooltip('Delete').first);
     await tester.pumpAndSettle();
-    expect(find.text('Delete 25m Coding session (~9:00 AM)?'), findsOneWidget);
+    expect(find.text('Delete 25m Coding session (9:00 AM)?'), findsOneWidget);
     await tester.tap(find.widgetWithText(TextButton, 'Delete'));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 50)),
