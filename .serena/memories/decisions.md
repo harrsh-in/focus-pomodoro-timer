@@ -14,4 +14,5 @@
 - Another app takes audio (e.g. YouTube Music): the sound stops. Returning to the app restarts it only if no other audio is playing (owner choice).
 - Each Reset interval or Start over opens a new cycle in History. A mode change keeps the cycle (owner).
 - Play listing screenshots (`fastlane/.../phoneScreenshots/`) are 8 dark-theme images, numbered in show order (Play allows at most 8). Replace them on a UI release.
+- App icon (owner): white focus arc on a dark ring, white centre dot, small blue knob at the arc head. Sources are media/icon.svg, media/icon_foreground.svg and media/icon.png. Launcher foreground is the hand-written vector drawable res/drawable/ic_launcher_foreground.xml. Legacy mipmaps and the Play icon are PNGs rendered straight from the SVG at each size. flutter_launcher_icons is removed.
 - History cycle card is lean (owner): rounds done, focus time on the right, one line with time range and breaks. No Paused, Waiting, Planned or settings note.
