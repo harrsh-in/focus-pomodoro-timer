@@ -1,0 +1,8 @@
+New: focus sounds. Play Rain, Stream, Forest or Wind while you focus, even with the screen off.
+- Daily focus goal and a focus heatmap
+- New History tab with cycles and insights
+- Rename, recolour and delete tags
+- Dark, Light or System theme
+- Alerts now survive a phone restart
+- Fixes for alarms and auto-start
+Note: sessions and tags saved in version 1 are reset by this update.
