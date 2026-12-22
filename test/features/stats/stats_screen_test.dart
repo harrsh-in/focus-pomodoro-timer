@@ -16,6 +16,7 @@ void main() {
   Future<StatsController> pumpStats(
     WidgetTester tester, {
     bool withSession = true,
+    int? startedAtMs,
     ThemeData? theme,
   }) async {
     final (db, controller) = (await tester.runAsync(() async {
@@ -29,6 +30,7 @@ void main() {
           'planned_duration_sec': 1500,
           'actual_duration_sec': 1500,
           'completed_at_ms': end.millisecondsSinceEpoch,
+          'started_at_ms': startedAtMs,
           'local_day_key': '2026-12-13',
         });
       }
@@ -70,7 +72,17 @@ void main() {
     expect(tester.getSize(segment.first).height, 8);
     expect(find.text('Today'), findsWidgets);
     expect(find.text('Coding'), findsWidgets);
-    expect(find.text('9:00 AM – 9:25 AM'), findsOneWidget);
+    // An old row has no stored start, so it is estimated and marked.
+    expect(find.text('~9:00 AM – 9:25 AM'), findsOneWidget);
+  });
+
+  testWidgets('shows the stored start time after a pause', (tester) async {
+    // Paused for 10 minutes: 8:45 start, 9:25 end, 25m of focus.
+    await pumpStats(
+      tester,
+      startedAtMs: DateTime(2026, 12, 13, 8, 45).millisecondsSinceEpoch,
+    );
+    expect(find.text('8:45 AM – 9:25 AM'), findsOneWidget);
   });
 
   testWidgets('empty state offers a way to start focusing', (tester) async {
@@ -96,7 +108,7 @@ void main() {
     final controller = await pumpStats(tester);
     await tester.tap(find.byTooltip('Delete'));
     await tester.pumpAndSettle();
-    expect(find.text('Delete 25m Coding session (9:00 AM)?'), findsOneWidget);
+    expect(find.text('Delete 25m Coding session (~9:00 AM)?'), findsOneWidget);
     await tester.tap(find.widgetWithText(TextButton, 'Delete'));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 50)),

@@ -15,6 +15,7 @@ void main() {
     int minutes = 25,
     String type = 'focus',
     String? tagId = 'coding',
+    String outcome = 'completed',
   }) async {
     final completed = DateTime(day.year, day.month, day.day, 10, counter);
     await db.insert('focus_sessions', {
@@ -24,6 +25,7 @@ void main() {
       'planned_duration_sec': minutes * 60,
       'actual_duration_sec': minutes * 60,
       'completed_at_ms': completed.millisecondsSinceEpoch,
+      'outcome': outcome,
       'local_day_key':
           '${day.year}-${day.month.toString().padLeft(2, '0')}-'
           '${day.day.toString().padLeft(2, '0')}',
@@ -57,6 +59,21 @@ void main() {
     expect(s.todayFocusSec, 75 * 60);
     expect(s.todaySessions, 2);
     expect(s.history, hasLength(2));
+  });
+
+  test('skipped and stopped rows count nowhere', () async {
+    await addSession(now);
+    await addSession(now, minutes: 40, outcome: 'skipped');
+    await addSession(now, minutes: 30, outcome: 'stopped');
+    // A day with only skipped work is not a streak day.
+    await addSession(daysAgo(1), outcome: 'skipped');
+    final s = await repo.load(now);
+    expect(s.todayFocusSec, 25 * 60);
+    expect(s.todaySessions, 1);
+    expect(s.streakDays, 1);
+    expect(s.lastSevenDays[5].focusSec, 0);
+    expect(s.tagBreakdown.single.focusSec, 25 * 60);
+    expect(s.history, hasLength(1));
   });
 
   test('streak survives a today without focus but not a gap', () async {

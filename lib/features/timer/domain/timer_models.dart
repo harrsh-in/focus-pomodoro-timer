@@ -2,6 +2,9 @@ enum SessionType { focus, shortBreak, longBreak }
 
 enum TimerStatus { idle, running, paused, completed }
 
+/// How an interval left its slot. Only [completed] counts in stats.
+enum SessionOutcome { completed, skipped, stopped }
+
 class WorkTag {
   final String id;
   final String name;
@@ -35,6 +38,16 @@ class FocusSessionRecord {
   final int completedAtMs;
   final String localDayKey; // Format: YYYY-MM-DD in device local timezone
 
+  /// First Start of the interval. Null for old rows and for intervals
+  /// skipped before they started.
+  final int? startedAtMs;
+
+  /// Start of the cycle's first interval. Null for old rows.
+  final int? cycleStartMs;
+  final int? roundNumber;
+  final int? totalRounds;
+  final SessionOutcome outcome;
+
   const FocusSessionRecord({
     required this.id,
     required this.tagId,
@@ -43,6 +56,11 @@ class FocusSessionRecord {
     required this.actualDurationSec,
     required this.completedAtMs,
     required this.localDayKey,
+    this.startedAtMs,
+    this.cycleStartMs,
+    this.roundNumber,
+    this.totalRounds,
+    this.outcome = SessionOutcome.completed,
   });
 
   static String formatDayKey(DateTime localTime) {
@@ -60,6 +78,11 @@ class FocusSessionRecord {
     'actual_duration_sec': actualDurationSec,
     'completed_at_ms': completedAtMs,
     'local_day_key': localDayKey,
+    'started_at_ms': startedAtMs,
+    'cycle_start_ms': cycleStartMs,
+    'round_number': roundNumber,
+    'total_rounds': totalRounds,
+    'outcome': outcome.name,
   };
 }
 

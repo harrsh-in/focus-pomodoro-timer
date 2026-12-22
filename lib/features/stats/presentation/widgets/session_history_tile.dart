@@ -14,6 +14,10 @@ String formatClock(BuildContext context, DateTime time) =>
       alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
     );
 
+/// Start time of [entry]; `~` marks an estimate for old rows.
+String formatStart(BuildContext context, HistoryEntry entry) =>
+    '${entry.startIsEstimate ? '~' : ''}${formatClock(context, entry.start)}';
+
 class SessionHistoryTile extends StatelessWidget {
   const SessionHistoryTile({
     super.key,
@@ -55,7 +59,7 @@ class SessionHistoryTile extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
                 Text(
-                  '${formatClock(context, entry.start)} – ${formatClock(context, end)}',
+                  '${formatStart(context, entry)} – ${formatClock(context, end)}',
                   style: type.bodySecondary.copyWith(
                     fontFeatures: AppTypography.tabularFigures,
                   ),

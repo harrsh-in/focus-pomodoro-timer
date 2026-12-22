@@ -188,6 +188,55 @@ void main() {
     expect(wakelock.enabled, isTrue);
   });
 
+  test('auto-start schedules a second alarm for the next interval', () async {
+    controller.dispose();
+    controller = TimerController(
+      snapshotRepository: TimerSnapshotRepository(db),
+      tagRepository: TagRepository(db),
+      notifications: notifications,
+      audio: audio,
+      wakelock: wakelock,
+      settings: const TimerSettings(autoStartBreaks: true),
+      clock: () => now,
+    );
+    await controller.init();
+    await controller.startOrResume();
+
+    setLifecycle(AppLifecycleState.inactive);
+    setLifecycle(AppLifecycleState.hidden);
+    final start = now.millisecondsSinceEpoch;
+    expect(notifications.scheduledAtMs, start + 25 * 60 * 1000);
+    expect(notifications.chainedAtMs, start + 30 * 60 * 1000);
+    expect(notifications.chainedTitle, 'Break over');
+
+    setLifecycle(AppLifecycleState.inactive);
+    setLifecycle(AppLifecycleState.resumed);
+    expect(notifications.chainedAtMs, isNull);
+  });
+
+  test('skip and reset record the time run without counting it', () async {
+    await controller.init();
+    await controller.startOrResume();
+    now = now.add(const Duration(minutes: 3));
+    expect(controller.startedFocusTime, const Duration(minutes: 3));
+    await controller.skip();
+    expect(controller.startedFocusTime, isNull);
+
+    await controller.startOrResume();
+    now = now.add(const Duration(minutes: 1));
+    await controller.reset();
+
+    final rows = await db.query('focus_sessions', orderBy: 'completed_at_ms');
+    expect(rows.map((r) => (r['outcome'], r['actual_duration_sec'])), [
+      ('skipped', 180),
+      ('stopped', 60),
+    ]);
+    expect(
+      rows.first['started_at_ms'],
+      DateTime(2026, 12, 13, 9).millisecondsSinceEpoch,
+    );
+  });
+
   test('ongoing notification follows running, paused and idle', () async {
     await controller.init();
     expect(notifications.progressTitle, isNull);

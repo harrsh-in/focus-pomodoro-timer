@@ -24,6 +24,33 @@ void main() {
     idGenerator: nextId,
   );
 
+  DateTime at(int ms) => DateTime.fromMillisecondsSinceEpoch(ms);
+
+  PomodoroMachineResult skip(
+    PomodoroStateMachine machine,
+    TimerState state,
+    int nowMs,
+  ) => machine.skip(state, nowMs, at(nowMs), idGenerator: nextId);
+
+  PomodoroMachineResult reset(
+    PomodoroStateMachine machine,
+    TimerState state,
+    int nowMs,
+  ) => machine.reset(state, nowMs, at(nowMs), idGenerator: nextId);
+
+  PomodoroMachineResult select(
+    PomodoroStateMachine machine,
+    TimerState state,
+    SessionType type,
+    int nowMs,
+  ) => machine.selectSessionType(
+    state,
+    type,
+    nowMs,
+    at(nowMs),
+    idGenerator: nextId,
+  );
+
   /// Starts the current interval and lets it run to its target end.
   PomodoroMachineResult runToCompletion(
     PomodoroStateMachine machine,
@@ -262,25 +289,21 @@ void main() {
   group('skip', () {
     const machine = PomodoroStateMachine(_settings);
 
-    test(
-      'skipping a running focus goes to an idle break without recording',
-      () {
-        final running = machine.startOrResume(initial(), t0).nextState;
-        final result = machine.skip(running, t0 + 3 * _min);
-        expect(result.sessionToPersist, isNull);
-        expect(result.shouldCancelAlarm, isTrue);
-        expect(result.shouldScheduleAlarm, isFalse);
-        expect(result.nextState.status, TimerStatus.idle);
-        expect(result.nextState.sessionType, SessionType.shortBreak);
-        expect(result.nextState.currentRound, 1);
-        expect(result.nextState.targetEndEpochMs, isNull);
-        expect(result.nextState.remainingMsAt(t0), 5 * _min);
-      },
-    );
+    test('skipping a running focus goes to an idle break', () {
+      final running = machine.startOrResume(initial(), t0).nextState;
+      final result = skip(machine, running, t0 + 3 * _min);
+      expect(result.shouldCancelAlarm, isTrue);
+      expect(result.shouldScheduleAlarm, isFalse);
+      expect(result.nextState.status, TimerStatus.idle);
+      expect(result.nextState.sessionType, SessionType.shortBreak);
+      expect(result.nextState.currentRound, 1);
+      expect(result.nextState.targetEndEpochMs, isNull);
+      expect(result.nextState.remainingMsAt(t0), 5 * _min);
+    });
 
     test('skipping a short break advances the round', () {
-      final onBreak = machine.skip(initial(), t0).nextState;
-      final result = machine.skip(onBreak, t0);
+      final onBreak = skip(machine, initial(), t0).nextState;
+      final result = skip(machine, onBreak, t0);
       expect(result.nextState.sessionType, SessionType.focus);
       expect(result.nextState.currentRound, 2);
     });
@@ -290,33 +313,34 @@ void main() {
         sessionType: SessionType.longBreak,
         currentRound: 4,
       );
-      final result = machine.skip(longBreak, t0);
+      final result = skip(machine, longBreak, t0);
       expect(result.nextState.sessionType, SessionType.focus);
       expect(result.nextState.currentRound, 1);
     });
 
     test('skip with auto-start runs the next interval immediately', () {
       const auto = PomodoroStateMachine(TimerSettings(autoStartBreaks: true));
-      final result = auto.skip(initial(), t0);
+      final result = skip(auto, initial(), t0);
       expect(result.nextState.status, TimerStatus.running);
       expect(result.nextState.sessionType, SessionType.shortBreak);
       expect(result.nextState.targetEndEpochMs, t0 + 5 * _min);
       expect(result.shouldScheduleAlarm, isTrue);
-      expect(result.sessionToPersist, isNull);
+      expect(result.sessionToPersist!.outcome, SessionOutcome.skipped);
     });
   });
 
   group('reset', () {
     test('returns the current interval to idle at full duration', () {
       const machine = PomodoroStateMachine(_settings);
-      final onBreak = machine.skip(initial(), t0).nextState;
+      final onBreak = skip(machine, initial(), t0).nextState;
       final running = machine.startOrResume(onBreak, t0).nextState;
-      final result = machine.reset(running);
+      final result = reset(machine, running, t0);
       expect(result.shouldCancelAlarm, isTrue);
       expect(result.nextState.status, TimerStatus.idle);
       expect(result.nextState.sessionType, SessionType.shortBreak);
       expect(result.nextState.currentRound, 1);
       expect(result.nextState.targetEndEpochMs, isNull);
+      expect(result.nextState.intervalStartMs, isNull);
       expect(result.nextState.remainingMsAt(t0 + 99 * _min), 5 * _min);
     });
 
@@ -330,10 +354,10 @@ void main() {
           roundsBeforeLongBreak: 6,
         ),
       );
-      final reset = updated.reset(paused).nextState;
-      expect(reset.plannedDurationMs, 50 * _min);
-      expect(reset.remainingMsWhenPaused, 50 * _min);
-      expect(reset.totalRounds, 6);
+      final next = reset(updated, paused, t0 + _min).nextState;
+      expect(next.plannedDurationMs, 50 * _min);
+      expect(next.remainingMsWhenPaused, 50 * _min);
+      expect(next.totalRounds, 6);
     });
   });
 
@@ -342,20 +366,27 @@ void main() {
       const machine = PomodoroStateMachine(_settings);
       var state = initial();
       for (var i = 0; i < 4; i++) {
-        state = machine.skip(state, t0).nextState;
+        state = skip(machine, state, t0).nextState;
       }
       expect(state.currentRound, 3);
       expect(state.sessionType, SessionType.focus);
 
-      final onBreak = machine.skip(state, t0).nextState;
+      final onBreak = skip(machine, state, t0).nextState;
       final running = machine.startOrResume(onBreak, t0).nextState;
-      final result = machine.resetRounds(running);
+      final result = machine.resetRounds(
+        running,
+        t0,
+        at(t0),
+        idGenerator: nextId,
+      );
       expect(result.shouldCancelAlarm, isTrue);
       expect(result.nextState.status, TimerStatus.idle);
       expect(result.nextState.sessionType, SessionType.focus);
       expect(result.nextState.currentRound, 1);
       expect(result.nextState.activeTagId, 'deep-work');
       expect(result.nextState.targetEndEpochMs, isNull);
+      expect(result.nextState.intervalStartMs, isNull);
+      expect(result.nextState.cycleStartMs, isNull);
       expect(result.nextState.remainingMsAt(t0 + 99 * _min), 25 * _min);
     });
   });
@@ -364,10 +395,7 @@ void main() {
     const machine = PomodoroStateMachine(_settings);
 
     test('selecting a session type loads its full duration', () {
-      final result = machine.selectSessionType(
-        initial(),
-        SessionType.longBreak,
-      );
+      final result = select(machine, initial(), SessionType.longBreak, t0);
       expect(result.nextState.status, TimerStatus.idle);
       expect(result.nextState.sessionType, SessionType.longBreak);
       expect(result.nextState.plannedDurationMs, 15 * _min);
@@ -375,14 +403,141 @@ void main() {
 
     test('selecting a session type is ignored while running', () {
       final running = machine.startOrResume(initial(), t0).nextState;
-      final result = machine.selectSessionType(running, SessionType.longBreak);
+      final result = select(machine, running, SessionType.longBreak, t0);
       expect(identical(result.nextState, running), isTrue);
+      expect(result.sessionToPersist, isNull);
     });
 
     test('selecting a tag sets and clears the active tag', () {
       final coding = machine.selectTag(initial(), 'coding').nextState;
       expect(coding.activeTagId, 'coding');
       expect(machine.selectTag(coding, null).nextState.activeTagId, isNull);
+    });
+  });
+
+  group('recording', () {
+    const machine = PomodoroStateMachine(_settings);
+
+    test('a completed row has the real start, cycle, round and outcome', () {
+      final running = machine.startOrResume(initial(), t0).nextState;
+      final paused = machine.pause(running, t0 + 10 * _min).nextState;
+      // Paused for 50 minutes: the start stays the first Start.
+      final resumed = machine.startOrResume(paused, t0 + 60 * _min).nextState;
+      final record = tick(
+        machine,
+        resumed,
+        resumed.targetEndEpochMs!,
+      ).sessionToPersist!;
+      expect(record.outcome, SessionOutcome.completed);
+      expect(record.startedAtMs, t0);
+      expect(record.cycleStartMs, t0);
+      expect(record.roundNumber, 1);
+      expect(record.totalRounds, 4);
+      expect(record.actualDurationSec, 25 * 60);
+    });
+
+    test('skip records a skipped row with the time run', () {
+      final running = machine.startOrResume(initial(), t0).nextState;
+      final record = skip(machine, running, t0 + 3 * _min).sessionToPersist!;
+      expect(record.outcome, SessionOutcome.skipped);
+      expect(record.actualDurationSec, 3 * 60);
+      expect(record.plannedDurationSec, 25 * 60);
+      expect(record.startedAtMs, t0);
+      expect(record.completedAtMs, t0 + 3 * _min);
+      expect(record.tagId, 'deep-work');
+    });
+
+    test('skip records an interval that never started as 0 s', () {
+      final onBreak = skip(machine, initial(), t0).nextState;
+      final result = skip(machine, onBreak, t0 + _min);
+      final record = result.sessionToPersist!;
+      expect(record.outcome, SessionOutcome.skipped);
+      expect(record.sessionType, SessionType.shortBreak);
+      expect(record.tagId, isNull);
+      expect(record.actualDurationSec, 0);
+      expect(record.startedAtMs, isNull);
+      // Both skips share one cycle key, stamped by the first.
+      expect(record.cycleStartMs, t0);
+      expect(result.nextState.cycleStartMs, t0);
+    });
+
+    test('reset, start over and mode change record a started interval', () {
+      final running = machine.startOrResume(initial(), t0).nextState;
+      final paused = machine.pause(running, t0 + 12 * _min).nextState;
+      for (final result in [
+        reset(machine, paused, t0 + 20 * _min),
+        machine.resetRounds(
+          paused,
+          t0 + 20 * _min,
+          at(t0 + 20 * _min),
+          idGenerator: nextId,
+        ),
+        select(machine, paused, SessionType.longBreak, t0 + 20 * _min),
+      ]) {
+        final record = result.sessionToPersist!;
+        expect(record.outcome, SessionOutcome.stopped);
+        expect(record.actualDurationSec, 12 * 60);
+        expect(record.startedAtMs, t0);
+        expect(record.completedAtMs, t0 + 20 * _min);
+      }
+    });
+
+    test('reset and mode change record nothing before the first Start', () {
+      expect(reset(machine, initial(), t0).sessionToPersist, isNull);
+      final result = select(machine, initial(), SessionType.longBreak, t0);
+      expect(result.sessionToPersist, isNull);
+    });
+
+    test('the cycle key lasts a cycle and a long break ends it', () {
+      var state = initial();
+      var now = t0;
+      final keys = <int?>[];
+      for (var i = 0; i < 8; i++) {
+        final result = runToCompletion(machine, state, now);
+        keys.add(result.sessionToPersist!.cycleStartMs);
+        now = result.sessionToPersist!.completedAtMs + _min;
+        state = result.nextState;
+      }
+      expect(keys, everyElement(t0));
+      expect(state.cycleStartMs, isNull);
+    });
+  });
+
+  group('auto-start while the app is hidden', () {
+    const machine = PomodoroStateMachine(TimerSettings(autoStartBreaks: true));
+
+    test('the next interval starts when the previous one ended', () {
+      final running = machine.startOrResume(initial(), t0).nextState;
+      final end = t0 + 25 * _min;
+      final result = tick(machine, running, end + 2 * _min);
+      expect(result.nextState.status, TimerStatus.running);
+      expect(result.nextState.sessionType, SessionType.shortBreak);
+      expect(result.nextState.targetEndEpochMs, end + 5 * _min);
+      expect(result.nextState.intervalStartMs, end);
+      expect(result.nextState.remainingMsAt(end + 2 * _min), 3 * _min);
+    });
+
+    test('an interval that ran out unseen waits for the user', () {
+      final running = machine.startOrResume(initial(), t0).nextState;
+      final result = tick(machine, running, t0 + 60 * _min);
+      expect(result.sessionToPersist, isNotNull);
+      expect(result.nextState.status, TimerStatus.completed);
+      expect(result.nextState.sessionType, SessionType.shortBreak);
+      expect(result.nextState.targetEndEpochMs, isNull);
+    });
+
+    test('chainedInterval gives the auto-started end and message state', () {
+      final running = machine.startOrResume(initial(), t0).nextState;
+      final chained = machine.chainedInterval(running)!;
+      expect(chained.endEpochMs, t0 + 30 * _min);
+      expect(chained.next.sessionType, SessionType.shortBreak);
+    });
+
+    test('chainedInterval is null without auto-start or a running state', () {
+      const manual = PomodoroStateMachine(_settings);
+      final running = manual.startOrResume(initial(), t0).nextState;
+      expect(manual.chainedInterval(running), isNull);
+      expect(machine.chainedInterval(initial()), isNull);
     });
   });
 

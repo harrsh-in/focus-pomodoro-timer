@@ -5,13 +5,15 @@ import 'package:timezone/timezone.dart' as tz;
 
 import 'audio_service.dart';
 
-/// Schedules the single "interval finished" notification and keeps the
+/// Schedules the "interval finished" notification (and a second one for the
+/// interval that auto-start runs next) and keeps the
 /// ongoing "interval in progress" notification in the shade.
 class NotificationService {
   NotificationService(this._prefs, {FlutterLocalNotificationsPlugin? plugin})
     : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
 
   static const _completionId = 1;
+  static const _chainedId = 2;
   // The native side owns the "ongoing_timer" notification channel, outside
   // [_channelPrefix] so _useOnlyChannel never deletes it.
   static const _progressChannel = MethodChannel(
@@ -99,17 +101,20 @@ class NotificationService {
     return true;
   }
 
+  /// Schedules the alarm for the running interval, or with [chained] the
+  /// one for the interval that auto-start runs right after it.
   Future<void> scheduleCompletion({
     required int atEpochMs,
     required String title,
     required String body,
     required String chimeId,
     required bool vibrate,
+    bool chained = false,
   }) async {
     final details = await _details(chimeId: chimeId, vibrate: vibrate);
     final canBeExact = await _android?.canScheduleExactNotifications() ?? false;
     await _plugin.zonedSchedule(
-      id: _completionId,
+      id: chained ? _chainedId : _completionId,
       // An absolute instant: UTC avoids loading the timezone database.
       scheduledDate: tz.TZDateTime.fromMillisecondsSinceEpoch(
         tz.UTC,
@@ -147,8 +152,14 @@ class NotificationService {
     );
   }
 
-  /// Cancels a pending alarm and removes it from the shade if already shown.
-  Future<void> cancelCompletion() => _plugin.cancel(id: _completionId);
+  /// Cancels pending alarms and removes them from the shade if already shown.
+  Future<void> cancelCompletion() async {
+    await _plugin.cancel(id: _completionId);
+    await cancelChained();
+  }
+
+  /// Cancels only the second alarm, for the auto-started interval.
+  Future<void> cancelChained() => _plugin.cancel(id: _chainedId);
 
   /// Shows or replaces the ongoing in-progress notification, drawn natively
   /// (ProgressNotification.kt) so the countdown is large and ticks without

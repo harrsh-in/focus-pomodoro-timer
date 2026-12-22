@@ -31,9 +31,15 @@ class HistoryEntry {
   final int completedAtMs;
   final String localDayKey;
 
-  /// End minus length. Pauses are not stored yet, so this is an estimate.
+  /// First Start of the interval; null for rows saved before it was stored.
+  final int? startedAtMs;
+
+  /// Old rows have no start: it is estimated as end minus length, which
+  /// ignores pauses.
+  bool get startIsEstimate => startedAtMs == null;
+
   DateTime get start => DateTime.fromMillisecondsSinceEpoch(
-    completedAtMs - durationSec * Duration.millisecondsPerSecond,
+    startedAtMs ?? completedAtMs - durationSec * Duration.millisecondsPerSecond,
   );
 
   const HistoryEntry({
@@ -43,6 +49,7 @@ class HistoryEntry {
     required this.durationSec,
     required this.completedAtMs,
     required this.localDayKey,
+    required this.startedAtMs,
   });
 }
 
@@ -70,14 +77,18 @@ class StatsSummary {
   });
 }
 
-/// Read model over completed focus sessions. Breaks are excluded.
+/// Read model over completed focus sessions. Breaks, skipped and stopped
+/// intervals are excluded.
 class StatsRepository {
   final Database _db;
 
   const StatsRepository(this._db);
 
   static const historyLimit = 100;
-  static const _focus = "session_type = 'focus'";
+
+  /// Every total, streak and list in the app must use this filter: the table
+  /// also holds skipped and stopped intervals and breaks.
+  static const _focus = "session_type = 'focus' AND outcome = 'completed'";
 
   Future<StatsSummary> load(DateTime localNow) async {
     final today = DateTime(localNow.year, localNow.month, localNow.day);
@@ -107,7 +118,7 @@ class StatsRepository {
 
     final historyRows = await _db.rawQuery(
       'SELECT f.id, f.actual_duration_sec, f.completed_at_ms, '
-      'f.local_day_key, t.name, t.color_hex '
+      'f.local_day_key, f.started_at_ms, t.name, t.color_hex '
       'FROM focus_sessions f LEFT JOIN tags t ON t.id = f.tag_id '
       'WHERE f.$_focus ORDER BY f.completed_at_ms DESC LIMIT ?',
       [historyLimit],
@@ -142,6 +153,7 @@ class StatsRepository {
             durationSec: r['actual_duration_sec']! as int,
             completedAtMs: r['completed_at_ms']! as int,
             localDayKey: r['local_day_key']! as String,
+            startedAtMs: r['started_at_ms'] as int?,
           ),
       ],
     );

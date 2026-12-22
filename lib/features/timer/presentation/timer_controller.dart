@@ -48,7 +48,7 @@ class TimerController extends ChangeNotifier {
   AppLifecycleListener? _lifecycleListener;
   bool _isVisible = true;
   int? _lastShownSecond;
-  int? _alarmScheduledFor;
+  (int?, int?) _alarmsScheduled = (null, null);
 
   /// Last posted in-progress notification, so unchanged states are not
   /// reposted on every visibility change.
@@ -158,23 +158,53 @@ class TimerController extends ChangeNotifier {
 
   Future<void> reset() {
     _tapHaptic();
+    final now = _clock();
     return _apply(
-      _machine.reset(_state),
+      _machine.reset(
+        _state,
+        now.millisecondsSinceEpoch,
+        now,
+        idGenerator: generateId,
+      ),
       announcement: '${_typeLabel(_state.sessionType)} timer reset',
     );
   }
 
   Future<void> resetRounds() {
     _tapHaptic();
+    final now = _clock();
     return _apply(
-      _machine.resetRounds(_state),
+      _machine.resetRounds(
+        _state,
+        now.millisecondsSinceEpoch,
+        now,
+        idGenerator: generateId,
+      ),
       announcement: 'Started over from round 1',
+    );
+  }
+
+  /// Time run in the current interval if it is a started focus, else null.
+  /// A skip throws this time away, so the screen tells the user.
+  Duration? get startedFocusTime {
+    final started =
+        _state.status == TimerStatus.running ||
+        _state.status == TimerStatus.paused;
+    if (_state.sessionType != SessionType.focus || !started) return null;
+    return Duration(
+      milliseconds: _state.plannedDurationMs - _state.remainingMsAt(_nowMs),
     );
   }
 
   Future<void> skip() {
     _tapHaptic();
-    final result = _machine.skip(_state, _nowMs);
+    final now = _clock();
+    final result = _machine.skip(
+      _state,
+      now.millisecondsSinceEpoch,
+      now,
+      idGenerator: generateId,
+    );
     final next = result.nextState;
     final verb = next.status == TimerStatus.running ? 'started' : 'ready';
     return _apply(
@@ -187,8 +217,15 @@ class TimerController extends ChangeNotifier {
     if (type == _state.sessionType && _state.status == TimerStatus.idle) {
       return Future.value();
     }
+    final now = _clock();
     return _apply(
-      _machine.selectSessionType(_state, type),
+      _machine.selectSessionType(
+        _state,
+        type,
+        now.millisecondsSinceEpoch,
+        now,
+        idGenerator: generateId,
+      ),
       announcement: '${_typeLabel(type)} selected',
     );
   }
@@ -215,7 +252,15 @@ class TimerController extends ChangeNotifier {
     _machine = PomodoroStateMachine(next);
     if (_state.status == TimerStatus.idle ||
         _state.status == TimerStatus.completed) {
-      final reset = _machine.reset(_state).nextState;
+      final now = _clock();
+      final reset = _machine
+          .reset(
+            _state,
+            now.millisecondsSinceEpoch,
+            now,
+            idGenerator: generateId,
+          )
+          .nextState;
       final rounds = next.roundsBeforeLongBreak;
       return _apply(
         PomodoroMachineResult(
@@ -291,22 +336,43 @@ class TimerController extends ChangeNotifier {
     _syncProgress();
 
     final alarmAt = !_isVisible && isRunning ? _state.targetEndEpochMs : null;
-    if (alarmAt == _alarmScheduledFor) return;
-    _alarmScheduledFor = alarmAt;
+    // With auto-start, the next interval runs on its own: a second alarm
+    // tells the user when that one ends.
+    final chained = alarmAt == null ? null : _machine.chainedInterval(_state);
+    if ((alarmAt, chained?.endEpochMs) == _alarmsScheduled) return;
+    _alarmsScheduled = (alarmAt, chained?.endEpochMs);
     if (alarmAt == null) {
       unawaited(_notifications.cancelCompletion());
+      return;
+    }
+    _scheduleAlarm(alarmAt, _completionMessage(_state), chained: false);
+    if (chained == null) {
+      unawaited(_notifications.cancelChained());
     } else {
-      final (title, body) = _completionMessage(_state);
-      unawaited(
-        _notifications.scheduleCompletion(
-          atEpochMs: alarmAt,
-          title: title,
-          body: body,
-          chimeId: settings.chimeId,
-          vibrate: settings.hapticsEnabled,
-        ),
+      _scheduleAlarm(
+        chained.endEpochMs,
+        _completionMessage(chained.next),
+        chained: true,
       );
     }
+  }
+
+  void _scheduleAlarm(
+    int atMs,
+    (String, String) message, {
+    required bool chained,
+  }) {
+    final (title, body) = message;
+    unawaited(
+      _notifications.scheduleCompletion(
+        atEpochMs: atMs,
+        title: title,
+        body: body,
+        chimeId: settings.chimeId,
+        vibrate: settings.hapticsEnabled,
+        chained: chained,
+      ),
+    );
   }
 
   /// Keeps the ongoing notification in step with a running or paused

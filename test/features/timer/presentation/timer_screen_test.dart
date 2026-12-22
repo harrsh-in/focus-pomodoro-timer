@@ -12,8 +12,9 @@ void main() {
   Future<TimerController> pumpScreen(
     WidgetTester tester, {
     ThemeData? theme,
+    DateTime Function()? clock,
   }) async {
-    final (db, controller) = await createTimerController(tester);
+    final (db, controller) = await createTimerController(tester, clock: clock);
     addTearDown(() => tester.runAsync(db.close));
     addTearDown(controller.dispose);
     await tester.pumpWidget(
@@ -89,6 +90,41 @@ void main() {
     expect(find.text('ROUND 1 OF 4'), findsOneWidget);
     expect(controller.state.sessionType, SessionType.focus);
     expect(controller.canReset, isFalse);
+  });
+
+  testWidgets('breaks name the round that follows', (tester) async {
+    final controller = await pumpScreen(tester);
+    await controller.skip();
+    await settle(tester);
+    expect(find.text('NEXT: ROUND 2 OF 4'), findsOneWidget);
+
+    for (var i = 0; i < 6; i++) {
+      await controller.skip();
+    }
+    await settle(tester);
+    expect(controller.state.sessionType, SessionType.longBreak);
+    expect(find.text('CYCLE DONE · NEXT: ROUND 1'), findsOneWidget);
+  });
+
+  testWidgets('skipping a started focus says what was not counted', (
+    tester,
+  ) async {
+    var now = DateTime(2026, 12, 13, 9);
+    final controller = await pumpScreen(tester, clock: () => now);
+    await controller.skip();
+    await settle(tester);
+    await tester.tap(find.bySemanticsLabel('Skip'));
+    await settle(tester);
+    // A skipped break says nothing.
+    expect(find.textContaining('not counted'), findsNothing);
+
+    await tester.tap(find.text('Focus'));
+    await settle(tester);
+    await controller.startOrResume();
+    now = now.add(const Duration(minutes: 18));
+    await tester.tap(find.bySemanticsLabel('Skip'));
+    await settle(tester);
+    expect(find.text('Focus skipped · 18m not counted'), findsOneWidget);
   });
 
   testWidgets('long-pressing a control shows its name', (tester) async {

@@ -148,7 +148,22 @@ class _TimerRing extends StatelessWidget {
     final state = controller.state;
     final remainingMs = controller.displayRemainingMs;
     final scale = size / CircularTimerRing.specSize;
-    final roundLabel = 'ROUND ${state.currentRound} OF ${state.totalRounds}';
+    // A break shows the round that follows it; after the long break, a new
+    // cycle.
+    final (roundLabel, spokenRound) = switch (state.sessionType) {
+      SessionType.focus => (
+        'ROUND ${state.currentRound} OF ${state.totalRounds}',
+        'round ${state.currentRound} of ${state.totalRounds}',
+      ),
+      SessionType.shortBreak => (
+        'NEXT: ROUND ${state.currentRound + 1} OF ${state.totalRounds}',
+        'next round ${state.currentRound + 1} of ${state.totalRounds}',
+      ),
+      SessionType.longBreak => (
+        'CYCLE DONE · NEXT: ROUND 1',
+        'cycle done, next round 1',
+      ),
+    };
     final typeLabel = switch (state.sessionType) {
       SessionType.focus => 'Focus',
       SessionType.shortBreak => 'Short break',
@@ -160,9 +175,7 @@ class _TimerRing extends StatelessWidget {
     );
 
     return Semantics(
-      label:
-          '$typeLabel, about $spokenRemaining remaining, '
-          'round ${state.currentRound} of ${state.totalRounds}',
+      label: '$typeLabel, about $spokenRemaining remaining, $spokenRound',
       excludeSemantics: true,
       child: CircularTimerRing(
         size: size,
@@ -238,10 +251,24 @@ class _Controls extends StatelessWidget {
         _CircleButton(
           icon: Icons.skip_next,
           label: 'Skip',
-          onPressed: controller.skip,
+          onPressed: () => _skip(context),
         ),
       ],
     );
+  }
+
+  void _skip(BuildContext context) {
+    final lost = controller.startedFocusTime;
+    controller.skip();
+    // Under a minute reads as "0m not counted"; say nothing then.
+    if (lost == null || lost.inMinutes < 1) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('Focus skipped · ${formatDuration(lost)} not counted'),
+        ),
+      );
   }
 
   Future<void> _confirmResetRounds(BuildContext context) async {

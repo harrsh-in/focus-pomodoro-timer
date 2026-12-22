@@ -13,6 +13,12 @@ class TimerState {
   final int? targetEndEpochMs;
   final FocusSessionRecord? lastCompletedSession;
 
+  /// First Start of the current interval; null until it starts.
+  final int? intervalStartMs;
+
+  /// Start of the first interval of the current cycle; null until it starts.
+  final int? cycleStartMs;
+
   const TimerState({
     required this.status,
     required this.sessionType,
@@ -23,6 +29,8 @@ class TimerState {
     required this.remainingMsWhenPaused,
     required this.targetEndEpochMs,
     this.lastCompletedSession,
+    this.intervalStartMs,
+    this.cycleStartMs,
   });
 
   factory TimerState.initial({
@@ -76,6 +84,10 @@ class TimerState {
     bool clearTargetEnd = false,
     FocusSessionRecord? lastCompletedSession,
     bool clearLastCompleted = false,
+    int? intervalStartMs,
+    bool clearIntervalStart = false,
+    int? cycleStartMs,
+    bool clearCycleStart = false,
   }) {
     return TimerState(
       status: status ?? this.status,
@@ -92,6 +104,12 @@ class TimerState {
       lastCompletedSession: clearLastCompleted
           ? null
           : (lastCompletedSession ?? this.lastCompletedSession),
+      intervalStartMs: clearIntervalStart
+          ? null
+          : (intervalStartMs ?? this.intervalStartMs),
+      cycleStartMs: clearCycleStart
+          ? null
+          : (cycleStartMs ?? this.cycleStartMs),
     );
   }
 }
@@ -127,11 +145,10 @@ class PomodoroStateMachine {
         : state.plannedDurationMs;
 
     return PomodoroMachineResult(
-      nextState: state.copyWith(
-        status: TimerStatus.running,
-        remainingMsWhenPaused: durationToRun,
-        targetEndEpochMs: nowEpochMs + durationToRun,
-        clearLastCompleted: true,
+      nextState: _run(
+        state.copyWith(clearLastCompleted: true),
+        nowEpochMs,
+        durationToRun,
       ),
       shouldScheduleAlarm: true,
     );
@@ -152,7 +169,12 @@ class PomodoroStateMachine {
     );
   }
 
-  PomodoroMachineResult reset(TimerState state) {
+  PomodoroMachineResult reset(
+    TimerState state,
+    int nowEpochMs,
+    DateTime localNow, {
+    required String Function() idGenerator,
+  }) {
     final fullMs = settings.durationFor(state.sessionType).inMilliseconds;
     return PomodoroMachineResult(
       nextState: state.copyWith(
@@ -162,13 +184,20 @@ class PomodoroStateMachine {
         remainingMsWhenPaused: fullMs,
         clearTargetEnd: true,
         clearLastCompleted: true,
+        clearIntervalStart: true,
       ),
+      sessionToPersist: _stopped(state, nowEpochMs, localNow, idGenerator),
       shouldCancelAlarm: true,
     );
   }
 
   /// Starts the cycle over: an idle focus interval in round 1.
-  PomodoroMachineResult resetRounds(TimerState state) {
+  PomodoroMachineResult resetRounds(
+    TimerState state,
+    int nowEpochMs,
+    DateTime localNow, {
+    required String Function() idGenerator,
+  }) {
     final fullMs = settings.focusDuration.inMilliseconds;
     return PomodoroMachineResult(
       nextState: state.copyWith(
@@ -180,22 +209,38 @@ class PomodoroStateMachine {
         remainingMsWhenPaused: fullMs,
         clearTargetEnd: true,
         clearLastCompleted: true,
+        clearIntervalStart: true,
+        clearCycleStart: true,
       ),
+      sessionToPersist: _stopped(state, nowEpochMs, localNow, idGenerator),
       shouldCancelAlarm: true,
     );
   }
 
-  PomodoroMachineResult skip(TimerState state, int nowEpochMs) {
-    final next = _prepareNextInterval(state);
-    final shouldAutoStart = _shouldAutoStart(next.sessionType);
+  PomodoroMachineResult skip(
+    TimerState state,
+    int nowEpochMs,
+    DateTime localNow, {
+    required String Function() idGenerator,
+  }) {
+    // A skipped interval is recorded even if it never started, so the cycle
+    // shows it. Stamping the cycle first keeps later rows in the same one.
+    final cycleStartMs = state.cycleStartMs ?? nowEpochMs;
+    final record = _record(
+      state.copyWith(cycleStartMs: cycleStartMs),
+      nowEpochMs,
+      SessionOutcome.skipped,
+      localNow,
+      idGenerator,
+    );
+    final next = _prepareNextInterval(
+      state.copyWith(cycleStartMs: cycleStartMs),
+    );
 
-    if (shouldAutoStart) {
+    if (_shouldAutoStart(next.sessionType)) {
       return PomodoroMachineResult(
-        nextState: next.copyWith(
-          status: TimerStatus.running,
-          remainingMsWhenPaused: next.plannedDurationMs,
-          targetEndEpochMs: nowEpochMs + next.plannedDurationMs,
-        ),
+        nextState: _run(next, nowEpochMs, next.plannedDurationMs),
+        sessionToPersist: record,
         shouldScheduleAlarm: true,
       );
     }
@@ -206,6 +251,7 @@ class PomodoroStateMachine {
         remainingMsWhenPaused: next.plannedDurationMs,
         clearTargetEnd: true,
       ),
+      sessionToPersist: record,
       shouldCancelAlarm: true,
     );
   }
@@ -230,29 +276,26 @@ class PomodoroStateMachine {
     final completedLocal = localNow.subtract(
       Duration(milliseconds: nowEpochMs - completedAtMs),
     );
-    final plannedSec = (state.plannedDurationMs / 1000).round();
-    final record = FocusSessionRecord(
-      id: idGenerator(),
-      tagId: state.sessionType == SessionType.focus ? state.activeTagId : null,
-      sessionType: state.sessionType,
-      plannedDurationSec: plannedSec,
-      actualDurationSec: plannedSec,
-      completedAtMs: completedAtMs,
-      localDayKey: FocusSessionRecord.formatDayKey(completedLocal),
+    final record = _record(
+      state,
+      completedAtMs,
+      SessionOutcome.completed,
+      completedLocal,
+      idGenerator,
     );
 
     final next = _prepareNextInterval(
       state.copyWith(lastCompletedSession: record),
     );
-    final shouldAutoStart = _shouldAutoStart(next.sessionType);
 
-    if (shouldAutoStart) {
+    // Auto-start begins when the previous interval ended, not now, so the
+    // time while the phone was locked still counts. An interval that has
+    // already run out unseen is not started: no one was there, so the app
+    // waits instead of recording hours of unattended intervals.
+    if (_shouldAutoStart(next.sessionType) &&
+        completedAtMs + next.plannedDurationMs > nowEpochMs) {
       return PomodoroMachineResult(
-        nextState: next.copyWith(
-          status: TimerStatus.running,
-          remainingMsWhenPaused: next.plannedDurationMs,
-          targetEndEpochMs: nowEpochMs + next.plannedDurationMs,
-        ),
+        nextState: _run(next, completedAtMs, next.plannedDurationMs),
         sessionToPersist: record,
         shouldScheduleAlarm: true,
       );
@@ -269,7 +312,13 @@ class PomodoroStateMachine {
     );
   }
 
-  PomodoroMachineResult selectSessionType(TimerState state, SessionType type) {
+  PomodoroMachineResult selectSessionType(
+    TimerState state,
+    SessionType type,
+    int nowEpochMs,
+    DateTime localNow, {
+    required String Function() idGenerator,
+  }) {
     if (state.status == TimerStatus.running) {
       return PomodoroMachineResult(nextState: state);
     }
@@ -282,7 +331,9 @@ class PomodoroStateMachine {
         remainingMsWhenPaused: fullMs,
         clearTargetEnd: true,
         clearLastCompleted: true,
+        clearIntervalStart: true,
       ),
+      sessionToPersist: _stopped(state, nowEpochMs, localNow, idGenerator),
       shouldCancelAlarm: true,
     );
   }
@@ -292,6 +343,78 @@ class PomodoroStateMachine {
       nextState: state.copyWith(activeTagId: tagId, clearTag: tagId == null),
     );
   }
+
+  /// The interval that auto-start runs right after the running one, with
+  /// its end time; null when the next interval waits for the user. Lets the
+  /// app schedule a second alarm while it is hidden.
+  ({int endEpochMs, TimerState next})? chainedInterval(TimerState state) {
+    final end = state.targetEndEpochMs;
+    if (state.status != TimerStatus.running || end == null) return null;
+    final next = _prepareNextInterval(state);
+    if (!_shouldAutoStart(next.sessionType)) return null;
+    return (endEpochMs: end + next.plannedDurationMs, next: next);
+  }
+
+  /// Runs [state] for [durationMs] from [startMs]. The first run of an
+  /// interval or cycle stamps its start; a resume keeps it.
+  TimerState _run(TimerState state, int startMs, int durationMs) =>
+      state.copyWith(
+        status: TimerStatus.running,
+        remainingMsWhenPaused: durationMs,
+        targetEndEpochMs: startMs + durationMs,
+        intervalStartMs: state.intervalStartMs ?? startMs,
+        cycleStartMs: state.cycleStartMs ?? startMs,
+      );
+
+  /// Row for an interval that ended at [atMs]. Time run is the planned time
+  /// minus what was left; an interval that never started ran 0.
+  FocusSessionRecord _record(
+    TimerState state,
+    int atMs,
+    SessionOutcome outcome,
+    DateTime localNow,
+    String Function() idGenerator,
+  ) {
+    final started =
+        state.status == TimerStatus.running ||
+        state.status == TimerStatus.paused;
+    final ranMs = started
+        ? math.min(
+            state.plannedDurationMs,
+            math.max(0, state.plannedDurationMs - state.remainingMsAt(atMs)),
+          )
+        : 0;
+    return FocusSessionRecord(
+      id: idGenerator(),
+      tagId: state.sessionType == SessionType.focus ? state.activeTagId : null,
+      sessionType: state.sessionType,
+      plannedDurationSec: (state.plannedDurationMs / 1000).round(),
+      actualDurationSec: (ranMs / 1000).round(),
+      completedAtMs: atMs,
+      localDayKey: FocusSessionRecord.formatDayKey(localNow),
+      startedAtMs: state.intervalStartMs,
+      cycleStartMs: state.cycleStartMs,
+      roundNumber: state.currentRound,
+      totalRounds: state.totalRounds,
+      outcome: outcome,
+    );
+  }
+
+  /// Row for a started interval that is thrown away; null if not started.
+  FocusSessionRecord? _stopped(
+    TimerState state,
+    int nowEpochMs,
+    DateTime localNow,
+    String Function() idGenerator,
+  ) => state.intervalStartMs == null
+      ? null
+      : _record(
+          state,
+          nowEpochMs,
+          SessionOutcome.stopped,
+          localNow,
+          idGenerator,
+        );
 
   bool _shouldAutoStart(SessionType nextType) {
     if (nextType == SessionType.focus) {
@@ -316,6 +439,7 @@ class PomodoroStateMachine {
         plannedDurationMs: nextMs,
         remainingMsWhenPaused: nextMs,
         clearTargetEnd: true,
+        clearIntervalStart: true,
       );
     }
 
@@ -333,6 +457,9 @@ class PomodoroStateMachine {
       plannedDurationMs: nextMs,
       remainingMsWhenPaused: nextMs,
       clearTargetEnd: true,
+      clearIntervalStart: true,
+      // Round 1 opens a new cycle.
+      clearCycleStart: nextRound == 1,
     );
   }
 }

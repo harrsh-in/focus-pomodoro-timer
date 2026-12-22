@@ -165,7 +165,7 @@ class StatsScreen extends StatelessWidget {
         title: Text(
           'Delete ${formatDuration(Duration(seconds: entry.durationSec))} '
           '${entry.tagName == null ? '' : '${entry.tagName} '}session '
-          '(${formatClock(context, entry.start)})?',
+          '(${formatStart(context, entry)})?',
         ),
         content: const Text(
           'This removes it from your stats. It cannot be undone.',

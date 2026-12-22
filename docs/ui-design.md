@@ -155,9 +155,9 @@ Use a clean sans-serif typeface (such as **Inter** or system **Roboto**) with ta
    - `display.timer` is specified at the `260dp` reference size and scales proportionally with the ring.
    - Track: `6dp` stroke in `border.subtle` (`#27272A`).
    - Progress arc: `6dp` rounded-cap stroke in `accent.focus` (`#F4F4F5`) during Focus and `accent.break` (`#38BDF8`) during Break.
-   - Center stack: `display.timer` countdown (`25:00`) in `text.primary` and `caption.mono` round label (`ROUND 1 OF 4`) in `text.secondary`.
+   - Center stack: `display.timer` countdown (`25:00`) in `text.primary` and `caption.mono` round label in `text.secondary`: `ROUND 1 OF 4` in focus, `NEXT: ROUND 2 OF 4` in a short break, `CYCLE DONE · NEXT: ROUND 1` in a long break. The TalkBack label follows.
 4. **Controls (`32dp` below ring):**
-   - Left `Reset interval` while an interval is in progress, `Start over` (back to round 1, asks first) when the interval is at its full length (`48dp × 48dp` circle, `bg.surface`, `1dp` `border.subtle`). Tooltip and TalkBack text follow the label.
+   - Left `Reset interval` while an interval is in progress, `Start over` (back to round 1, asks first) when the interval is at its full length (`48dp × 48dp` circle, `bg.surface`, `1dp` `border.subtle`). Tooltip and TalkBack text follow the label. `Skip` on a focus that ran 1 minute or more shows a SnackBar: `Focus skipped · 18m not counted`. History shows the stored start time; old rows show an estimate marked `~`.
    - Center primary pill (`148dp × 56dp`, `999dp` radius): solid `accent.focus` with `accent.focusOnFill` label when idle/paused; switches to `bg.surfaceElevated` with `1dp` `border.interactive` and `text.primary` label (`Pause`) while running.
    - Right `Skip` (`48dp × 48dp` circle, `bg.surface`, `1dp` `border.subtle`).
 

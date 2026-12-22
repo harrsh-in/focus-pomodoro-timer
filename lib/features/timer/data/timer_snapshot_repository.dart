@@ -21,6 +21,8 @@ class TimerSnapshotRepository {
       plannedDurationMs: row['planned_duration_ms']! as int,
       remainingMsWhenPaused: row['remaining_ms_when_paused']! as int,
       targetEndEpochMs: row['target_end_epoch_ms'] as int?,
+      intervalStartMs: row['interval_start_ms'] as int?,
+      cycleStartMs: row['cycle_start_ms'] as int?,
     );
   }
 
@@ -42,6 +44,8 @@ class TimerSnapshotRepository {
         'planned_duration_ms': state.plannedDurationMs,
         'remaining_ms_when_paused': state.remainingMsWhenPaused,
         'target_end_epoch_ms': state.targetEndEpochMs,
+        'interval_start_ms': state.intervalStartMs,
+        'cycle_start_ms': state.cycleStartMs,
       }, conflictAlgorithm: ConflictAlgorithm.replace);
     });
   }

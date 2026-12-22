@@ -44,6 +44,26 @@ void main() {
     expect(loaded.targetEndEpochMs, 1765000000000);
   });
 
+  test(
+    'round-trips the interval and cycle start, and null for old rows',
+    () async {
+      await repo.save(running);
+      final old = (await repo.load())!;
+      expect(old.intervalStartMs, isNull);
+      expect(old.cycleStartMs, isNull);
+
+      await repo.save(
+        running.copyWith(
+          intervalStartMs: 1764999000000,
+          cycleStartMs: 1764990000000,
+        ),
+      );
+      final loaded = (await repo.load())!;
+      expect(loaded.intervalStartMs, 1764999000000);
+      expect(loaded.cycleStartMs, 1764990000000);
+    },
+  );
+
   test('overwrites the single snapshot row', () async {
     await repo.save(running);
     await repo.save(

@@ -8,6 +8,8 @@ class FakeNotificationService implements NotificationService {
   int permissionRequests = 0;
   int? scheduledAtMs;
   String? scheduledTitle;
+  int? chainedAtMs;
+  String? chainedTitle;
   String? progressTitle;
   int? progressEndsAtMs;
   int? progressRemainingMs;
@@ -26,9 +28,15 @@ class FakeNotificationService implements NotificationService {
     required String body,
     required String chimeId,
     required bool vibrate,
+    bool chained = false,
   }) async {
-    scheduledAtMs = atEpochMs;
-    scheduledTitle = title;
+    if (chained) {
+      chainedAtMs = atEpochMs;
+      chainedTitle = title;
+    } else {
+      scheduledAtMs = atEpochMs;
+      scheduledTitle = title;
+    }
   }
 
   @override
@@ -46,6 +54,13 @@ class FakeNotificationService implements NotificationService {
   Future<void> cancelCompletion() async {
     scheduledAtMs = null;
     scheduledTitle = null;
+    await cancelChained();
+  }
+
+  @override
+  Future<void> cancelChained() async {
+    chainedAtMs = null;
+    chainedTitle = null;
   }
 
   @override

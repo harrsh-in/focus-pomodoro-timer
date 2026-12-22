@@ -5,7 +5,7 @@ import 'seed_data.dart';
 
 abstract final class AppDatabase {
   static const _fileName = 'pomodoro.db';
-  static const _version = 1;
+  static const _version = 2;
 
   /// Opens the app database. Tests pass an FFI [factory] and an in-memory
   /// [path].
@@ -19,6 +19,7 @@ abstract final class AppDatabase {
         version: _version,
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
         onCreate: _onCreate,
+        onUpgrade: _onUpgrade,
       ),
     );
   }
@@ -74,5 +75,30 @@ abstract final class AppDatabase {
       batch.insert('tags', {...tag.toMap(), 'created_at_ms': nowMs});
     }
     await batch.commit(noResult: true);
+    // New installs take the same path as upgrades, so both end identical.
+    await _onUpgrade(db, 1, version);
+  }
+
+  /// Only ADD COLUMN, so existing rows stay as they are: no CHECK on
+  /// `outcome` (the Dart enum enforces it) and no backfill. Old rows read as
+  /// completed with NULL start, cycle and round.
+  static Future<void> _onUpgrade(
+    Database db,
+    int oldVersion,
+    int newVersion,
+  ) async {
+    if (oldVersion < 2) {
+      for (final column in const [
+        'focus_sessions ADD COLUMN started_at_ms INTEGER',
+        'focus_sessions ADD COLUMN cycle_start_ms INTEGER',
+        'focus_sessions ADD COLUMN round_number INTEGER',
+        'focus_sessions ADD COLUMN total_rounds INTEGER',
+        "focus_sessions ADD COLUMN outcome TEXT NOT NULL DEFAULT 'completed'",
+        'timer_snapshot ADD COLUMN interval_start_ms INTEGER',
+        'timer_snapshot ADD COLUMN cycle_start_ms INTEGER',
+      ]) {
+        await db.execute('ALTER TABLE $column');
+      }
+    }
   }
 }
