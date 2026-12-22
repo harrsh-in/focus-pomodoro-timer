@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'core/platform/analytics_service.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
+import 'core/widgets/confirm_dialog.dart';
 import 'features/stats/presentation/stats_controller.dart';
 import 'features/stats/presentation/stats_screen.dart';
 import 'features/settings/presentation/settings_controller.dart';
@@ -18,11 +20,13 @@ class PomodoroApp extends StatelessWidget {
     required this.timerController,
     required this.statsController,
     required this.settingsController,
+    required this.analytics,
   });
 
   final TimerController timerController;
   final StatsController statsController;
   final SettingsController settingsController;
+  final AnalyticsService analytics;
 
   @override
   Widget build(BuildContext context) {
@@ -43,6 +47,7 @@ class PomodoroApp extends StatelessWidget {
         timerController: timerController,
         statsController: statsController,
         settingsController: settingsController,
+        analytics: analytics,
       ),
     );
   }
@@ -54,11 +59,13 @@ class AppShell extends StatefulWidget {
     required this.timerController,
     required this.statsController,
     required this.settingsController,
+    required this.analytics,
   });
 
   final TimerController timerController;
   final StatsController statsController;
   final SettingsController settingsController;
+  final AnalyticsService analytics;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -81,6 +88,26 @@ class _AppShellState extends State<AppShell> with RestorationMixin {
       (_) => widget.statsController.refresh(),
     );
     _lifecycle = AppLifecycleListener(onResume: widget.statsController.refresh);
+    if (widget.settingsController.shareUsage.value == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _askShareUsage());
+    }
+  }
+
+  /// First launch: nothing is sent until the user agrees. Closing the dialog
+  /// counts as no. It is asked again only if the app is closed before an
+  /// answer.
+  Future<void> _askShareUsage() async {
+    final share = await confirmDialog(
+      context,
+      title: 'Share anonymous usage data?',
+      message:
+          'Help improve Pomodoro. It sends which features are used and crash '
+          'reports. No personal data, no tag names, no account. You can '
+          'change this anytime in Settings.',
+      cancelLabel: 'No thanks',
+      confirmLabel: 'Share',
+    );
+    await widget.settingsController.setShareUsage(share);
   }
 
   @override
@@ -101,6 +128,11 @@ class _AppShellState extends State<AppShell> with RestorationMixin {
   }
 
   void _selectTab(int index) {
+    if (index != _tabIndex.value) {
+      widget.analytics.log('screen_view', {
+        'screen_name': const ['timer', 'stats', 'settings'][index],
+      });
+    }
     // Stats are a snapshot; reload whenever the tab is opened.
     if (index == _statsTab) widget.statsController.refresh();
     setState(() => _tabIndex.value = index);

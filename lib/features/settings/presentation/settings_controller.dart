@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/platform/ambient_service.dart';
+import '../../../core/platform/analytics_service.dart';
 import '../../../core/platform/audio_service.dart';
 import '../../../core/platform/notification_service.dart';
 import '../../timer/domain/timer_models.dart';
@@ -15,8 +16,10 @@ class SettingsController extends ChangeNotifier {
     this._audio,
     this._ambient,
     this._notifications,
+    this._analytics,
   ) : _settings = _repository.load(),
-      themeMode = ValueNotifier(_repository.loadThemeMode()) {
+      themeMode = ValueNotifier(_repository.loadThemeMode()),
+      shareUsage = ValueNotifier(_repository.loadShareUsage()) {
     // The user may allow exact alarms in system Settings and come back.
     _lifecycle = AppLifecycleListener(onResume: refreshAlertsOnTime);
     refreshAlertsOnTime();
@@ -37,6 +40,7 @@ class SettingsController extends ChangeNotifier {
   final AudioService _audio;
   final AmbientService _ambient;
   final NotificationService _notifications;
+  final AnalyticsService _analytics;
   late final AppLifecycleListener _lifecycle;
   TimerSettings _settings;
 
@@ -54,12 +58,47 @@ class SettingsController extends ChangeNotifier {
 
   Future<void> allowAlertsOnTime() => _notifications.allowAlertsOnTime();
 
+  /// Anonymous usage data and crash reports. Null until the user is asked on
+  /// first launch. Separate from [settings] for the same reason as
+  /// [themeMode].
+  final ValueNotifier<bool?> shareUsage;
+
+  Future<void> setShareUsage(bool on) async {
+    shareUsage.value = on;
+    await _analytics.setEnabled(on);
+    await _repository.saveShareUsage(on);
+  }
+
   Future<void> setThemeMode(ThemeMode mode) {
     themeMode.value = mode;
+    _analytics.log('setting_changed', {'name': 'theme', 'value': mode.name});
     return _repository.saveThemeMode(mode);
   }
 
+  /// What usage data records for a setting: its name and the value as a
+  /// number or a fixed id.
+  static final _logged = <String, Object Function(TimerSettings)>{
+    'focus_minutes': (s) => s.focusDuration.inMinutes,
+    'short_break_minutes': (s) => s.shortBreakDuration.inMinutes,
+    'long_break_minutes': (s) => s.longBreakDuration.inMinutes,
+    'rounds': (s) => s.roundsBeforeLongBreak,
+    // The raw value: the shown goal follows focus time and rounds until set.
+    'daily_goal_minutes': (s) => s.dailyGoalMinutes ?? 0,
+    'auto_start_breaks': (s) => s.autoStartBreaks,
+    'auto_start_focus': (s) => s.autoStartFocus,
+    'keep_screen_awake': (s) => s.keepScreenAwake,
+    'haptics': (s) => s.hapticsEnabled,
+    'chime': (s) => s.chimeId,
+    'ambient_sound': (s) => s.ambientId,
+    'ambient_volume': (s) => s.ambientVolume,
+  };
+
   Future<void> update(TimerSettings next) {
+    _logged.forEach((name, read) {
+      if (read(_settings) != read(next)) {
+        _analytics.log('setting_changed', {'name': name, 'value': '${read(next)}'});
+      }
+    });
     _settings = next;
     notifyListeners();
     return _repository.save(next);

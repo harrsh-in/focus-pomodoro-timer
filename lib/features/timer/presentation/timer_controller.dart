@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/platform/ambient_service.dart';
+import '../../../core/platform/analytics_service.dart';
 import '../../../core/platform/audio_service.dart';
 import '../../../core/platform/notification_service.dart';
 import '../../../core/platform/timer_widget_service.dart';
@@ -27,6 +28,7 @@ class TimerController extends ChangeNotifier {
     required AmbientService ambient,
     required WakelockService wakelock,
     required TimerWidgetService widget,
+    required this._analytics,
     TimerSettings settings = const TimerSettings(),
     DateTime Function()? clock,
   }) : _machine = PomodoroStateMachine(settings),
@@ -44,6 +46,7 @@ class TimerController extends ChangeNotifier {
   final TimerSnapshotRepository _snapshotRepository;
   final TagRepository _tagRepository;
   final TimerEffects _effects;
+  final AnalyticsService _analytics;
   final DateTime Function() _clock;
   final _announcements = StreamController<String>.broadcast();
   final _sessionRecorded = StreamController<void>.broadcast();
@@ -188,6 +191,7 @@ class TimerController extends ChangeNotifier {
     if (_state.status != TimerStatus.running) {
       _effects.onStart(() => _state);
       _tapHaptic();
+      _logTimer(wasPaused ? 'timer_resume' : 'timer_start');
     }
     final result = _machine.startOrResume(_state, atMs ?? _nowMs);
     final label = result.nextState.sessionType.label;
@@ -199,6 +203,7 @@ class TimerController extends ChangeNotifier {
 
   Future<void> pause({int? atMs}) {
     _tapHaptic();
+    _logTimer('timer_pause');
     return _apply(
       _machine.pause(_state, atMs ?? _nowMs),
       announcement: '${_state.sessionType.label} timer paused',
@@ -207,6 +212,7 @@ class TimerController extends ChangeNotifier {
 
   Future<void> reset() {
     _tapHaptic();
+    _logTimer('timer_reset');
     final now = _clock();
     return _apply(
       _machine.reset(
@@ -221,6 +227,7 @@ class TimerController extends ChangeNotifier {
 
   Future<void> resetRounds() {
     _tapHaptic();
+    _analytics.log('rounds_reset');
     final now = _clock();
     return _apply(
       _machine.resetRounds(
@@ -247,6 +254,7 @@ class TimerController extends ChangeNotifier {
 
   Future<void> skip() {
     _tapHaptic();
+    _logTimer('timer_skip');
     final now = _clock();
     final result = _machine.skip(
       _state,
@@ -266,6 +274,7 @@ class TimerController extends ChangeNotifier {
     if (type == _state.sessionType && _state.status == TimerStatus.idle) {
       return Future.value();
     }
+    _analytics.log('session_type_select', {'type': type.name});
     final now = _clock();
     return _apply(
       _machine.selectSessionType(
@@ -323,6 +332,7 @@ class TimerController extends ChangeNotifier {
   }) async {
     final tag = await _tagRepository.create(name: name, colorHex: colorHex);
     _tags = [..._tags, tag];
+    _analytics.log('tag_created');
     _notify();
     return tag;
   }
@@ -436,6 +446,7 @@ class TimerController extends ChangeNotifier {
     );
     final completed = result.sessionToPersist;
     if (completed != null) {
+      _analytics.log('session_complete', {'type': completed.sessionType.name});
       // Completions older than the alarm backstop were signalled by the alarm
       // (or happened while the app was closed), so they get no chime. A
       // headless run starts at the end time, when the alarm rings itself.
@@ -465,6 +476,10 @@ class TimerController extends ChangeNotifier {
     }
     _effects.sync(_state, _machine, visible: _isVisible);
   }
+
+  /// Usage event for the current interval type. Never the tag.
+  void _logTimer(String name) =>
+      _analytics.log(name, {'type': _state.sessionType.name});
 
   /// Button feedback; Android drops it when system touch feedback is off.
   void _tapHaptic() {

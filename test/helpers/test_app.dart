@@ -23,6 +23,7 @@ Future<(Database, TimerController)> createTimerController(
       ambient: FakeAmbientService(),
       wakelock: FakeWakelockService(),
       widget: FakeTimerWidgetService(),
+      analytics: FakeAnalyticsService(),
       clock: clock,
     );
     await controller.init();

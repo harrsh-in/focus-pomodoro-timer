@@ -1,4 +1,5 @@
 import 'package:pomodoro/core/platform/ambient_service.dart';
+import 'package:pomodoro/core/platform/analytics_service.dart';
 import 'package:pomodoro/core/platform/audio_service.dart';
 import 'package:pomodoro/core/platform/notification_service.dart';
 import 'package:pomodoro/core/platform/timer_widget_service.dart';
@@ -160,6 +161,22 @@ class FakeTimerWidgetService implements TimerWidgetService {
 
   @override
   Future<void> done({required bool handled}) async {}
+}
+
+class FakeAnalyticsService implements AnalyticsService {
+  /// Every event as its name, then its parameters when it has any.
+  final events = <String>[];
+  bool? enabled;
+
+  @override
+  Future<void> init({required bool enabled}) async => this.enabled = enabled;
+
+  @override
+  Future<void> setEnabled(bool enabled) async => this.enabled = enabled;
+
+  @override
+  void log(String name, [Map<String, Object>? parameters]) =>
+      events.add(parameters == null ? name : '$name $parameters');
 }
 
 class FakeWakelockService implements WakelockService {

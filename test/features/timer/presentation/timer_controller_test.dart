@@ -23,6 +23,7 @@ void main() {
   late FakeAmbientService ambient;
   late FakeWakelockService wakelock;
   late FakeTimerWidgetService widget;
+  late FakeAnalyticsService analytics;
 
   TimerController buildController() => TimerController(
     snapshotRepository: TimerSnapshotRepository(db),
@@ -32,6 +33,7 @@ void main() {
     ambient: ambient,
     wakelock: wakelock,
     widget: widget,
+    analytics: analytics,
     clock: () => now,
   );
 
@@ -46,6 +48,7 @@ void main() {
     ambient = FakeAmbientService();
     wakelock = FakeWakelockService();
     widget = FakeTimerWidgetService();
+    analytics = FakeAnalyticsService();
     setLifecycle(AppLifecycleState.resumed);
     controller = buildController();
     announced = [];
@@ -69,6 +72,23 @@ void main() {
       expect((await savedSnapshot())!.status, TimerStatus.idle);
     },
   );
+
+  test('usage events carry the interval type and never the tag', () async {
+    await controller.init();
+    await controller.startOrResume();
+    await controller.pause();
+    await controller.startOrResume();
+    await controller.createTag(name: 'Secret Project', colorHex: 0xFF123456);
+    now = now.add(const Duration(minutes: 26));
+    await controller.handleAction('tick');
+    expect(analytics.events, [
+      'timer_start {type: focus}',
+      'timer_pause {type: focus}',
+      'timer_resume {type: focus}',
+      'tag_created',
+      'session_complete {type: focus}',
+    ]);
+  });
 
   test('start, pause and resume persist and announce transitions', () async {
     await controller.init();
@@ -520,6 +540,7 @@ void main() {
       ambient: ambient,
       wakelock: wakelock,
       widget: widget,
+      analytics: analytics,
       settings: const TimerSettings(autoStartBreaks: true),
       clock: () => now,
     );
@@ -551,6 +572,7 @@ void main() {
       ambient: ambient,
       wakelock: wakelock,
       widget: widget,
+      analytics: analytics,
       settings: const TimerSettings(autoStartBreaks: true),
       clock: () => now,
     );

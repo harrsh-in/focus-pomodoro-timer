@@ -29,6 +29,7 @@ void main() {
       FakeAudioService(),
       ambient,
       FakeNotificationService(),
+      FakeAnalyticsService(),
     );
   }
 

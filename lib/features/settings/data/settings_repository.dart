@@ -27,6 +27,7 @@ class SettingsRepository {
   static const _dailyGoalMinutes = 'settings.daily_goal_minutes';
   static const _ambientId = 'settings.ambient_id';
   static const _ambientVolume = 'settings.ambient_volume';
+  static const _shareUsage = 'settings.share_usage';
 
   TimerSettings load() => _saved = _read();
 
@@ -57,6 +58,12 @@ class SettingsRepository {
 
   Future<void> saveThemeMode(ThemeMode mode) =>
       _prefs.setString(_themeMode, mode.name);
+
+  /// Anonymous usage data and crash reports. Null until the user is asked on
+  /// first launch; nothing is sent until the answer is yes.
+  bool? loadShareUsage() => _prefs.getBool(_shareUsage);
+
+  Future<void> saveShareUsage(bool on) => _prefs.setBool(_shareUsage, on);
 
   Future<void> save(TimerSettings s) {
     final old = _saved;

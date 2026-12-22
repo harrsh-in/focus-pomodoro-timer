@@ -14,17 +14,23 @@ import 'helpers/fake_platform.dart';
 import 'helpers/test_app.dart';
 
 void main() {
+  late FakeAnalyticsService analytics;
+
+  /// [shared] is the saved answer to the first-launch question; null means
+  /// the user has not been asked yet.
   Future<(TimerController, StatsController)> pumpApp(
     WidgetTester tester, {
     DateTime Function()? clock,
+    bool? shared = false,
   }) async {
     final (db, controller) = await createTimerController(tester, clock: clock);
     addTearDown(() => tester.runAsync(db.close));
     addTearDown(controller.dispose);
 
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'settings.share_usage': ?shared});
     final prefs = (await tester.runAsync(SharedPreferences.getInstance))!;
     final stats = StatsController(StatsRepository(db), clock: clock);
+    analytics = FakeAnalyticsService();
     await tester.pumpWidget(
       PomodoroApp(
         timerController: controller,
@@ -34,7 +40,9 @@ void main() {
           FakeAudioService(),
           FakeAmbientService(),
           FakeNotificationService(),
+          analytics,
         ),
+        analytics: analytics,
       ),
     );
     return (controller, stats);
@@ -45,6 +53,34 @@ void main() {
     expect(find.text('Timer'), findsOneWidget);
     expect(find.text('Stats'), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
+  });
+
+  testWidgets('first launch asks before sharing; Share turns it on', (
+    tester,
+  ) async {
+    await pumpApp(tester, shared: null);
+    await tester.pumpAndSettle();
+    expect(find.text('Share anonymous usage data?'), findsOneWidget);
+
+    await tester.tap(find.text('Share'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(analytics.enabled, isTrue);
+  });
+
+  testWidgets('first launch: No thanks keeps sharing off', (tester) async {
+    await pumpApp(tester, shared: null);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('No thanks'));
+    await tester.pumpAndSettle();
+    expect(analytics.enabled, isFalse);
+  });
+
+  testWidgets('an answered question is not asked again', (tester) async {
+    await pumpApp(tester);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
   });
 
   testWidgets('follows the system light/dark setting', (tester) async {

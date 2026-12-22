@@ -12,6 +12,7 @@ void main() {
   late FakeAudioService audio;
   late FakeAmbientService ambient;
   late FakeNotificationService notifications;
+  late FakeAnalyticsService analytics;
 
   Future<SettingsController> pumpSettings(
     WidgetTester tester, {
@@ -23,11 +24,13 @@ void main() {
     audio = FakeAudioService();
     ambient = FakeAmbientService();
     notifications = FakeNotificationService()..alertsOnTime = alertsOnTime;
+    analytics = FakeAnalyticsService();
     final controller = SettingsController(
       SettingsRepository(prefs),
       audio,
       ambient,
       notifications,
+      analytics,
     );
     tester.view.physicalSize = const Size(1080, 4800);
     tester.view.devicePixelRatio = 3;
@@ -50,6 +53,32 @@ void main() {
     await pumpSettings(tester, alertsOnTime: false);
     await tester.tap(find.text('Alerts on Time'));
     expect(notifications.allowAlertsRequests, 1);
+  });
+
+  testWidgets('sharing usage data is off until chosen, and can be changed', (
+    tester,
+  ) async {
+    final controller = await pumpSettings(tester);
+    expect(controller.shareUsage.value, isNull);
+
+    await tester.tap(find.text('Share Anonymous Usage Data'));
+    await tester.pump();
+    expect(controller.shareUsage.value, isTrue);
+    expect(analytics.enabled, isTrue);
+
+    await tester.tap(find.text('Share Anonymous Usage Data'));
+    await tester.pump();
+    expect(controller.shareUsage.value, isFalse);
+    expect(analytics.enabled, isFalse);
+  });
+
+  testWidgets('a changed setting logs its name and value only', (tester) async {
+    await pumpSettings(tester);
+    await tester.tap(find.byTooltip('Increase Focus Duration'));
+    await tester.pump();
+    expect(analytics.events, [
+      'setting_changed {name: focus_minutes, value: 30}',
+    ]);
   });
 
   testWidgets('steppers change durations within range', (tester) async {

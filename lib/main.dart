@@ -8,6 +8,7 @@ import 'package:sqflite/sqflite.dart' show Database;
 import 'app.dart';
 import 'core/database/app_database.dart';
 import 'core/platform/ambient_service.dart';
+import 'core/platform/analytics_service.dart';
 import 'core/platform/audio_service.dart';
 import 'core/platform/notification_service.dart';
 import 'core/platform/timer_widget_service.dart';
@@ -21,7 +22,8 @@ import 'features/timer/data/timer_snapshot_repository.dart';
 import 'features/timer/presentation/timer_controller.dart';
 
 /// Builds the settings and the timer, for the app and for a headless run.
-Future<(Database, SettingsController, TimerController)> _setUp(
+Future<(Database, SettingsController, TimerController, AnalyticsService)>
+_setUp(
   TimerWidgetService widget, {
   bool headless = false,
 }) async {
@@ -32,13 +34,19 @@ Future<(Database, SettingsController, TimerController)> _setUp(
   final notifications = NotificationService(prefs);
   await notifications.init();
 
+  final settingsRepository = SettingsRepository(prefs);
+  final analytics = AnalyticsService();
+  await analytics.init(enabled: settingsRepository.loadShareUsage() ?? false,
+  );
+
   final audio = AudioService();
   final ambient = AmbientService();
   final settingsController = SettingsController(
-    SettingsRepository(prefs),
+    settingsRepository,
     audio,
     ambient,
     notifications,
+    analytics,
   );
 
   final timerController = TimerController(
@@ -49,13 +57,14 @@ Future<(Database, SettingsController, TimerController)> _setUp(
     ambient: ambient,
     wakelock: WakelockService(),
     widget: widget,
+    analytics: analytics,
     settings: settingsController.settings,
   );
   await timerController.init(headless: headless);
   settingsController.addListener(
     () => timerController.updateSettings(settingsController.settings),
   );
-  return (db, settingsController, timerController);
+  return (db, settingsController, timerController, analytics);
 }
 
 /// Entry point of the engine the native side starts, with no screen, when a
@@ -65,7 +74,7 @@ Future<(Database, SettingsController, TimerController)> _setUp(
 Future<void> timerAction(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   final widget = TimerWidgetService();
-  final (_, _, timerController) = await _setUp(widget, headless: true);
+  final (_, _, timerController, _) = await _setUp(widget, headless: true);
   final handled = await timerController.handleAction(
     args.first,
     atMs: int.parse(args.last),
@@ -80,7 +89,9 @@ Future<void> main() async {
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 
   final widget = TimerWidgetService();
-  final (db, settingsController, timerController) = await _setUp(widget);
+  final (db, settingsController, timerController, analytics) = await _setUp(
+    widget,
+  );
   widget.onAction(
     (action, atMs) => timerController.handleAction(action, atMs: atMs),
   );
@@ -98,6 +109,7 @@ Future<void> main() async {
       timerController: timerController,
       statsController: statsController,
       settingsController: settingsController,
+      analytics: analytics,
     ),
   );
 }

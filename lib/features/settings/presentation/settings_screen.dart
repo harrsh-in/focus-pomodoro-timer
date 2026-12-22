@@ -20,7 +20,11 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final type = AppTypography.of(context);
     return ListenableBuilder(
-      listenable: Listenable.merge([controller, controller.alertsOnTime]),
+      listenable: Listenable.merge([
+        controller,
+        controller.alertsOnTime,
+        controller.shareUsage,
+      ]),
       builder: (context, _) {
         final s = controller.settings;
         final update = controller.update;
@@ -166,6 +170,18 @@ class SettingsScreen extends StatelessWidget {
                 selected: mode,
                 onSelected: controller.setThemeMode,
               ),
+            ),
+            const SizedBox(height: 24),
+            const SectionHeader('PRIVACY'),
+            SettingsGroup(
+              children: [
+                SwitchRow(
+                  title: 'Share Anonymous Usage Data',
+                  subtitle: 'Feature use and crash reports. No personal data',
+                  value: controller.shareUsage.value ?? false,
+                  onChanged: controller.setShareUsage,
+                ),
+              ],
             ),
           ],
         );
