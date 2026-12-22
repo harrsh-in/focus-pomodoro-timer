@@ -2,6 +2,8 @@ import 'package:sqflite/sqflite.dart';
 
 import '../../timer/domain/timer_models.dart';
 
+typedef DayFocus = ({int sec, int n});
+
 class DayTotal {
   final DateTime day;
   final int focusSec;
@@ -67,6 +69,9 @@ class StatsSummary {
   /// Most recent first.
   final List<HistoryEntry> history;
 
+  /// Focus seconds and session count for every day with focus, by day key.
+  final Map<String, DayFocus> dayTotals;
+
   const StatsSummary({
     required this.todayFocusSec,
     required this.todaySessions,
@@ -74,6 +79,7 @@ class StatsSummary {
     required this.lastSevenDays,
     required this.tagBreakdown,
     required this.history,
+    required this.dayTotals,
   });
 }
 
@@ -102,10 +108,16 @@ class StatsRepository {
       'SELECT local_day_key, SUM(actual_duration_sec) AS sec, COUNT(*) AS n '
       'FROM focus_sessions WHERE $_focus GROUP BY local_day_key',
     );
-    final secByDay = {
-      for (final r in dayRows) r['local_day_key']! as String: r['sec']! as int,
+    final dayTotals = {
+      for (final r in dayRows)
+        r['local_day_key']! as String: (
+          sec: r['sec']! as int,
+          n: r['n']! as int,
+        ),
     };
-    final todayRow = dayRows.where((r) => r['local_day_key'] == todayKey);
+    final secByDay = {
+      for (final MapEntry(:key, :value) in dayTotals.entries) key: value.sec,
+    };
 
     final tagRows = await _db.rawQuery(
       'SELECT f.tag_id, t.name, t.color_hex, '
@@ -117,16 +129,14 @@ class StatsRepository {
     );
 
     final historyRows = await _db.rawQuery(
-      'SELECT f.id, f.actual_duration_sec, f.completed_at_ms, '
-      'f.local_day_key, f.started_at_ms, t.name, t.color_hex '
-      'FROM focus_sessions f LEFT JOIN tags t ON t.id = f.tag_id '
-      'WHERE f.$_focus ORDER BY f.completed_at_ms DESC LIMIT ?',
+      '$_entrySelect WHERE f.$_focus '
+      'ORDER BY f.completed_at_ms DESC LIMIT ?',
       [historyLimit],
     );
 
     return StatsSummary(
       todayFocusSec: secByDay[todayKey] ?? 0,
-      todaySessions: todayRow.isEmpty ? 0 : todayRow.first['n']! as int,
+      todaySessions: dayTotals[todayKey]?.n ?? 0,
       streakDays: _streak(today, secByDay.keys.toSet()),
       lastSevenDays: [
         for (final day in weekDays)
@@ -144,20 +154,35 @@ class StatsRepository {
             focusSec: r['sec']! as int,
           ),
       ],
-      history: [
-        for (final r in historyRows)
-          HistoryEntry(
-            id: r['id']! as String,
-            tagName: r['name'] as String?,
-            tagColorHex: r['color_hex'] as int?,
-            durationSec: r['actual_duration_sec']! as int,
-            completedAtMs: r['completed_at_ms']! as int,
-            localDayKey: r['local_day_key']! as String,
-            startedAtMs: r['started_at_ms'] as int?,
-          ),
-      ],
+      history: historyRows.map(_entry).toList(),
+      dayTotals: dayTotals,
     );
   }
+
+  /// One day's completed focus sessions, newest first.
+  Future<List<HistoryEntry>> dayDetail(String dayKey) async {
+    final rows = await _db.rawQuery(
+      '$_entrySelect WHERE f.$_focus AND f.local_day_key = ? '
+      'ORDER BY f.completed_at_ms DESC',
+      [dayKey],
+    );
+    return rows.map(_entry).toList();
+  }
+
+  static const _entrySelect =
+      'SELECT f.id, f.actual_duration_sec, f.completed_at_ms, '
+      'f.local_day_key, f.started_at_ms, t.name, t.color_hex '
+      'FROM focus_sessions f LEFT JOIN tags t ON t.id = f.tag_id';
+
+  static HistoryEntry _entry(Map<String, Object?> r) => HistoryEntry(
+    id: r['id']! as String,
+    tagName: r['name'] as String?,
+    tagColorHex: r['color_hex'] as int?,
+    durationSec: r['actual_duration_sec']! as int,
+    completedAtMs: r['completed_at_ms']! as int,
+    localDayKey: r['local_day_key']! as String,
+    startedAtMs: r['started_at_ms'] as int?,
+  );
 
   Future<void> deleteSession(String id) =>
       _db.delete('focus_sessions', where: 'id = ?', whereArgs: [id]);

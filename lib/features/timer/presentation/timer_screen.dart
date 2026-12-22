@@ -9,15 +9,23 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/time_formatter.dart';
 import '../../../core/widgets/segmented_bar.dart';
+import '../../stats/presentation/stats_controller.dart';
 import '../domain/timer_models.dart';
 import 'timer_controller.dart';
 import 'widgets/circular_timer_ring.dart';
 import 'widgets/tag_selector_sheet.dart';
 
 class TimerScreen extends StatefulWidget {
-  const TimerScreen({super.key, required this.controller});
+  const TimerScreen({
+    super.key,
+    required this.controller,
+    required this.statsController,
+  });
 
   final TimerController controller;
+
+  /// Source of today's focus total for the goal caption.
+  final StatsController statsController;
 
   @override
   State<TimerScreen> createState() => _TimerScreenState();
@@ -91,6 +99,11 @@ class _TimerScreenState extends State<TimerScreen> {
                           onTap: () =>
                               showTagSelectorSheet(context, controller),
                         ),
+                        const SizedBox(height: 8),
+                        _GoalCaption(
+                          stats: widget.statsController,
+                          goal: controller.settings.dailyGoal,
+                        ),
                         const SizedBox(height: 32),
                         // Ring and controls share the remaining height,
                         // centered, so spare space is balanced above and below.
@@ -124,14 +137,49 @@ class _TimerScreenState extends State<TimerScreen> {
   /// limit. Height may push it no lower than [CircularTimerRing.minSize]; on
   /// screens shorter than that the page scrolls instead of overflowing.
   static double _ringSize(BoxConstraints constraints) {
-    // Vertical padding, mode bar, tag pill, controls and the gaps between.
-    const fixedHeight = 32 + 48 + 16 + 48 + 32 + 32 + 56;
+    // Vertical padding, mode bar, tag pill, goal caption, controls and the
+    // gaps between.
+    const fixedHeight = 32 + 48 + 16 + 48 + 8 + 16 + 32 + 32 + 56;
     final byWidth = constraints.maxWidth - 2 * AppTheme.screenPadding;
     final byHeight = math.max(
       constraints.maxHeight - fixedHeight,
       CircularTimerRing.minSize,
     );
     return math.min(math.min(byWidth, byHeight), CircularTimerRing.maxSize);
+  }
+}
+
+/// "Today 1h 15m of 1h 40m", with words as well as numbers when met.
+class _GoalCaption extends StatelessWidget {
+  const _GoalCaption({required this.stats, required this.goal});
+
+  final StatsController stats;
+  final Duration goal;
+
+  @override
+  Widget build(BuildContext context) {
+    final type = AppTypography.of(context);
+    return ListenableBuilder(
+      listenable: stats,
+      builder: (context, _) {
+        final summary = stats.summary;
+        if (summary == null) return const SizedBox(height: 16);
+        final done = Duration(seconds: summary.todayFocusSec);
+        final met = done >= goal;
+        return Semantics(
+          label:
+              'Today: ${spokenDuration(done)} of ${spokenDuration(goal)}'
+              '${met ? ', goal met' : ''}',
+          excludeSemantics: true,
+          child: Text(
+            'Today ${formatDuration(done)} of ${formatDuration(goal)}'
+            '${met ? ' · Goal met' : ''}',
+            style: type.captionMono,
+            textAlign: TextAlign.center,
+          ),
+        );
+      },
+    );
   }
 }
 

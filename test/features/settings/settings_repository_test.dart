@@ -15,6 +15,22 @@ void main() {
     expect(s.keepScreenAwake, isTrue);
     expect(s.chimeId, 'soft_bell');
     expect(repo.loadThemeMode(), ThemeMode.system);
+    // Until set, the goal is one cycle of focus.
+    expect(s.dailyGoalMinutes, isNull);
+    expect(s.dailyGoal, const Duration(minutes: 100));
+  });
+
+  test('keeps a daily goal the user set', () async {
+    final prefs = await SharedPreferences.getInstance();
+    final repo = SettingsRepository(prefs);
+    await repo.save(const TimerSettings(dailyGoalMinutes: 135));
+    final s = repo.load();
+    expect(s.dailyGoal, const Duration(minutes: 135));
+    // A later focus change does not move a set goal.
+    expect(
+      s.copyWith(focusDuration: const Duration(minutes: 50)).dailyGoal,
+      const Duration(minutes: 135),
+    );
   });
 
   test('round-trips the theme mode', () async {

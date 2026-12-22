@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pomodoro/core/theme/app_theme.dart';
+import 'package:pomodoro/features/stats/data/stats_repository.dart';
+import 'package:pomodoro/features/stats/presentation/stats_controller.dart';
 import 'package:pomodoro/features/timer/domain/timer_models.dart';
 import 'package:pomodoro/features/timer/presentation/timer_controller.dart';
 import 'package:pomodoro/features/timer/presentation/timer_screen.dart';
@@ -17,10 +19,14 @@ void main() {
     final (db, controller) = await createTimerController(tester, clock: clock);
     addTearDown(() => tester.runAsync(db.close));
     addTearDown(controller.dispose);
+    final stats = StatsController(StatsRepository(db), clock: clock);
+    await tester.runAsync(stats.refresh);
     await tester.pumpWidget(
       MaterialApp(
         theme: theme ?? AppTheme.dark,
-        home: Scaffold(body: TimerScreen(controller: controller)),
+        home: Scaffold(
+          body: TimerScreen(controller: controller, statsController: stats),
+        ),
       ),
     );
     return controller;
@@ -32,6 +38,38 @@ void main() {
     expect(find.text('ROUND 1 OF 4'), findsOneWidget);
     expect(find.text('Start'), findsOneWidget);
     expect(find.text('Deep Work'), findsOneWidget);
+    expect(find.text('Today 0m of 1h 40m'), findsOneWidget);
+  });
+
+  testWidgets('the goal caption says when the goal is met', (tester) async {
+    final now = DateTime(2026, 12, 13, 18);
+    final (db, controller) = await createTimerController(
+      tester,
+      clock: () => now,
+    );
+    addTearDown(() => tester.runAsync(db.close));
+    addTearDown(controller.dispose);
+    await tester.runAsync(
+      () => db.insert('focus_sessions', {
+        'id': 's1',
+        'session_type': 'focus',
+        'planned_duration_sec': 6000,
+        'actual_duration_sec': 6000,
+        'completed_at_ms': now.millisecondsSinceEpoch,
+        'local_day_key': '2026-12-13',
+      }),
+    );
+    final stats = StatsController(StatsRepository(db), clock: () => now);
+    await tester.runAsync(stats.refresh);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        home: Scaffold(
+          body: TimerScreen(controller: controller, statsController: stats),
+        ),
+      ),
+    );
+    expect(find.text('Today 1h 40m of 1h 40m · Goal met'), findsOneWidget);
   });
 
   testWidgets('start toggles the primary button to pause', (tester) async {

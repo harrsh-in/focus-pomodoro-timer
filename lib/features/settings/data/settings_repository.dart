@@ -20,6 +20,7 @@ class SettingsRepository {
   static const _hapticsEnabled = 'settings.haptics_enabled';
   static const _chimeId = 'settings.chime_id';
   static const _themeMode = 'settings.theme_mode';
+  static const _dailyGoalMinutes = 'settings.daily_goal_minutes';
 
   TimerSettings load() {
     const d = TimerSettings();
@@ -35,6 +36,7 @@ class SettingsRepository {
       keepScreenAwake: _prefs.getBool(_keepScreenAwake) ?? d.keepScreenAwake,
       hapticsEnabled: _prefs.getBool(_hapticsEnabled) ?? d.hapticsEnabled,
       chimeId: _prefs.getString(_chimeId) ?? d.chimeId,
+      dailyGoalMinutes: _prefs.getInt(_dailyGoalMinutes),
     );
   }
 
@@ -57,6 +59,8 @@ class SettingsRepository {
       _prefs.setBool(_keepScreenAwake, s.keepScreenAwake),
       _prefs.setBool(_hapticsEnabled, s.hapticsEnabled),
       _prefs.setString(_chimeId, s.chimeId),
+      if (s.dailyGoalMinutes != null)
+        _prefs.setInt(_dailyGoalMinutes, s.dailyGoalMinutes!),
     ]);
   }
 }

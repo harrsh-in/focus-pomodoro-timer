@@ -76,11 +76,11 @@ class _AppShellState extends State<AppShell> with RestorationMixin {
   void initState() {
     super.initState();
     // Stats are a snapshot: reload when a session is recorded or the app
-    // returns (the day may have changed) while the tab is on screen.
+    // returns (the day may have changed). The Timer tab shows today's total.
     _recorded = widget.timerController.sessionRecorded.listen(
-      (_) => _refreshIfStatsOpen(),
+      (_) => widget.statsController.refresh(),
     );
-    _lifecycle = AppLifecycleListener(onResume: _refreshIfStatsOpen);
+    _lifecycle = AppLifecycleListener(onResume: widget.statsController.refresh);
   }
 
   @override
@@ -100,20 +100,10 @@ class _AppShellState extends State<AppShell> with RestorationMixin {
     super.dispose();
   }
 
-  void _refreshIfStatsOpen() {
-    if (_tabIndex.value == _statsTab) widget.statsController.refresh();
-  }
-
   void _selectTab(int index) {
     // Stats are a snapshot; reload whenever the tab is opened.
     if (index == _statsTab) widget.statsController.refresh();
     setState(() => _tabIndex.value = index);
-  }
-
-  /// One full cycle of focus rounds.
-  Duration get _dailyTarget {
-    final settings = widget.timerController.settings;
-    return settings.focusDuration * settings.roundsBeforeLongBreak;
   }
 
   @override
@@ -127,10 +117,13 @@ class _AppShellState extends State<AppShell> with RestorationMixin {
           child: IndexedStack(
             index: _tabIndex.value,
             children: [
-              TimerScreen(controller: widget.timerController),
+              TimerScreen(
+                controller: widget.timerController,
+                statsController: widget.statsController,
+              ),
               StatsScreen(
                 controller: widget.statsController,
-                dailyTarget: _dailyTarget,
+                dailyTarget: widget.timerController.settings.dailyGoal,
                 onStartFocusing: () => _selectTab(_timerTab),
               ),
               SettingsScreen(controller: widget.settingsController),

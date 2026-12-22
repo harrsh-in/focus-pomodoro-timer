@@ -5,9 +5,11 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/time_formatter.dart';
 import '../../../core/widgets/section_header.dart';
+import '../../timer/domain/timer_models.dart';
 import '../../timer/presentation/widgets/tag_selector_sheet.dart';
 import '../data/stats_repository.dart';
 import 'stats_controller.dart';
+import 'widgets/focus_heatmap.dart';
 import 'widgets/session_history_tile.dart';
 import 'widgets/weekly_focus_chart.dart';
 
@@ -86,6 +88,26 @@ class StatsScreen extends StatelessWidget {
       const SizedBox(height: 16),
       _Card(
         child: Column(
+          children: [
+            FocusHeatmap(
+              days: summary.dayTotals,
+              today: DateTime(
+                controller.loadedAt.year,
+                controller.loadedAt.month,
+                controller.loadedAt.day,
+              ),
+              goal: dailyTarget,
+              selected: controller.selectedDay,
+              onSelect: controller.selectDay,
+            ),
+            const Divider(height: 24),
+            _dayPanel(context, summary),
+          ],
+        ),
+      ),
+      const SizedBox(height: 16),
+      _Card(
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
@@ -123,6 +145,73 @@ class StatsScreen extends StatelessWidget {
       ],
     ];
   }
+
+  /// Previous and next buttons step one day, so the small heatmap cells never
+  /// need a precise tap.
+  Widget _dayPanel(BuildContext context, StatsSummary summary) {
+    final type = AppTypography.of(context);
+    final colors = AppColors.of(context);
+    final day = controller.selectedDay;
+    final total = summary.dayTotals[FocusSessionRecord.formatDayKey(day)];
+    final today = DateTime(
+      controller.loadedAt.year,
+      controller.loadedAt.month,
+      controller.loadedAt.day,
+    );
+    final first = summary.dayTotals.isEmpty
+        ? today
+        : DateTime.parse(summary.dayTotals.keys.reduce(_earlier));
+    DateTime step(int days) => DateTime(day.year, day.month, day.day + days);
+    final title = formatDayHeader(day, controller.loadedAt);
+    final text = total == null
+        ? '$title · No focus'
+        : '$title · ${formatDuration(Duration(seconds: total.sec))} · '
+              '${total.n} ${total.n == 1 ? 'session' : 'sessions'}';
+    return Column(
+      children: [
+        Row(
+          children: [
+            IconButton(
+              onPressed: day.isAfter(first)
+                  ? () => controller.selectDay(step(-1))
+                  : null,
+              tooltip: 'Previous day',
+              icon: const Icon(Icons.chevron_left),
+              color: colors.textPrimary,
+              disabledColor: colors.borderInteractive,
+            ),
+            Expanded(
+              child: Semantics(
+                header: true,
+                liveRegion: true,
+                child: Text(
+                  text,
+                  textAlign: TextAlign.center,
+                  style: type.bodyPrimary,
+                ),
+              ),
+            ),
+            IconButton(
+              onPressed: day.isBefore(today)
+                  ? () => controller.selectDay(step(1))
+                  : null,
+              tooltip: 'Next day',
+              icon: const Icon(Icons.chevron_right),
+              color: colors.textPrimary,
+              disabledColor: colors.borderInteractive,
+            ),
+          ],
+        ),
+        for (final entry in controller.dayEntries)
+          SessionHistoryTile(
+            entry: entry,
+            onDelete: () => _confirmDelete(context, entry),
+          ),
+      ],
+    );
+  }
+
+  static String _earlier(String a, String b) => a.compareTo(b) <= 0 ? a : b;
 
   List<Widget> _history(BuildContext context, List<HistoryEntry> entries) {
     final type = AppTypography.of(context);

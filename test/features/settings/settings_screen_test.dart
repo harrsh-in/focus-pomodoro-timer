@@ -51,6 +51,18 @@ void main() {
     expect(decrease.onPressed, isNull);
   });
 
+  testWidgets('daily goal starts at one cycle and steps by 15 minutes', (
+    tester,
+  ) async {
+    final controller = await pumpSettings(tester);
+    expect(find.text('1h 40m'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Increase Daily Goal'));
+    await tester.pump();
+    expect(controller.settings.dailyGoalMinutes, 115);
+    expect(find.text('1h 55m'), findsOneWidget);
+  });
+
   testWidgets('switches toggle settings', (tester) async {
     final controller = await pumpSettings(tester);
     await tester.tap(find.text('Auto-start Breaks'));

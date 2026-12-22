@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pomodoro/core/theme/app_theme.dart';
 import 'package:pomodoro/features/stats/data/stats_repository.dart';
+import 'package:pomodoro/features/timer/domain/timer_models.dart';
 import 'package:pomodoro/features/stats/presentation/stats_controller.dart';
 import 'package:pomodoro/features/stats/presentation/stats_screen.dart';
 
@@ -17,12 +18,15 @@ void main() {
     WidgetTester tester, {
     bool withSession = true,
     int? startedAtMs,
+    DateTime? sessionDay,
+    DateTime? today,
     ThemeData? theme,
   }) async {
     final (db, controller) = (await tester.runAsync(() async {
       final db = await openTestDatabase();
       if (withSession) {
-        final end = DateTime(2026, 12, 13, 9, 25);
+        final day = sessionDay ?? now;
+        final end = DateTime(day.year, day.month, day.day, 9, 25);
         await db.insert('focus_sessions', {
           'id': 's1',
           'tag_id': 'coding',
@@ -31,10 +35,13 @@ void main() {
           'actual_duration_sec': 1500,
           'completed_at_ms': end.millisecondsSinceEpoch,
           'started_at_ms': startedAtMs,
-          'local_day_key': '2026-12-13',
+          'local_day_key': FocusSessionRecord.formatDayKey(day),
         });
       }
-      final controller = StatsController(StatsRepository(db), clock: () => now);
+      final controller = StatsController(
+        StatsRepository(db),
+        clock: () => today ?? now,
+      );
       await controller.refresh();
       return (db, controller);
     }))!;
@@ -73,7 +80,7 @@ void main() {
     expect(find.text('Today'), findsWidgets);
     expect(find.text('Coding'), findsWidgets);
     // An old row has no stored start, so it is estimated and marked.
-    expect(find.text('~9:00 AM – 9:25 AM'), findsOneWidget);
+    expect(find.text('~9:00 AM – 9:25 AM'), findsWidgets);
   });
 
   testWidgets('shows the stored start time after a pause', (tester) async {
@@ -82,7 +89,42 @@ void main() {
       tester,
       startedAtMs: DateTime(2026, 12, 13, 8, 45).millisecondsSinceEpoch,
     );
-    expect(find.text('8:45 AM – 9:25 AM'), findsOneWidget);
+    expect(find.text('8:45 AM – 9:25 AM'), findsWidgets);
+  });
+
+  testWidgets('day panel steps one day at a time across a month', (
+    tester,
+  ) async {
+    await pumpStats(
+      tester,
+      sessionDay: DateTime(2026, 11, 30),
+      today: DateTime(2026, 12, 2, 18),
+    );
+    Future<void> step(String tooltip) async {
+      await tester.tap(find.byTooltip(tooltip));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+    }
+
+    expect(find.text('Today · No focus'), findsOneWidget);
+    await step('Previous day');
+    expect(find.text('Yesterday · No focus'), findsOneWidget);
+    await step('Previous day');
+    expect(find.text('Mon, Nov 30 · 25m · 1 session'), findsOneWidget);
+    // The day's sessions are listed, and nothing exists before the first.
+    expect(find.text('~9:00 AM – 9:25 AM'), findsWidgets);
+    expect(
+      tester
+          .widget<IconButton>(
+            find.widgetWithIcon(IconButton, Icons.chevron_left),
+          )
+          .onPressed,
+      isNull,
+    );
+    await step('Next day');
+    expect(find.text('Yesterday · No focus'), findsOneWidget);
   });
 
   testWidgets('empty state offers a way to start focusing', (tester) async {
@@ -106,7 +148,8 @@ void main() {
 
   testWidgets('deletes a session after confirmation', (tester) async {
     final controller = await pumpStats(tester);
-    await tester.tap(find.byTooltip('Delete'));
+    // The day panel and History both list today's session.
+    await tester.tap(find.byTooltip('Delete').first);
     await tester.pumpAndSettle();
     expect(find.text('Delete 25m Coding session (~9:00 AM)?'), findsOneWidget);
     await tester.tap(find.widgetWithText(TextButton, 'Delete'));

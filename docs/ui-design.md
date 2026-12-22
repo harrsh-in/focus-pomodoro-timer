@@ -148,7 +148,7 @@ Use a clean sans-serif typeface (such as **Inter** or system **Roboto**) with ta
 
 ### Screen 1: Timer (Home)
 1. **Top Mode Segmented Control (`48dp` height, `bg.surface`, `12dp` radius):** Three tabs (`Focus`, `Short Break`, `Long Break`). Active tab uses `bg.surfaceElevated`, `1dp` `border.interactive`, and `text.primary`; the active indicator slides between tabs (`250ms`, ease-out) with no ripple. While the timer runs the bar is disabled and unselected labels use `border.interactive`. This shared `SegmentedBar<T>` (optional icon per tab) is also used for the theme choice.
-2. **Active Tag Selector (`48dp` touch target, `16dp` below mode bar):** Pill (`bg.surface`, `1dp` `border.subtle`, `999dp` radius) displaying an `8dp` tag dot, tag label, and chevron. Opens a bottom sheet with `No tag`, preset tags (`Deep Work`, `Coding`, `Study`, `Reading`) and `+ New Tag`.
+2. **Active Tag Selector (`48dp` touch target, `16dp` below mode bar):** Pill (`bg.surface`, `1dp` `border.subtle`, `999dp` radius) displaying an `8dp` tag dot, tag label, and chevron. Below it (`8dp` gap) a `caption.mono` goal line, `Today 1h 15m of 1h 40m`, with `· Goal met` added once reached (words, not colour). The ring-size height budget includes this row. Opens a bottom sheet with `No tag`, preset tags (`Deep Work`, `Coding`, `Study`, `Reading`) and `+ New Tag`.
 3. **Hero Circular Progress Ring (adaptive, `200–320dp` square; reference size `260dp`):**
    - Size: the largest square that fits the content width and the height left by the other controls, capped at `320dp`. Width is a hard limit; below `200dp` of available height the screen scrolls instead of shrinking further.
    - Layout: mode bar and tag pill stay at the top; ring and controls are vertically centered in the remaining space.
@@ -163,13 +163,22 @@ Use a clean sans-serif typeface (such as **Inter** or system **Roboto**) with ta
 
 ### Screen 2: Stats & History
 1. **Top KPI Strip:** Three equal cards (`Focus today` duration, `Sessions today` completed, `Streak` days) with tabular figures. Section titles (`LAST 7 DAYS`, `BY TAG`, `HISTORY`) are TalkBack headings. Stats reload when a session is recorded and when the app resumes while Stats is open.
-2. **7-Day Focus Bar Chart Card (`180dp` height):** Vertical bars (`16dp` width, `4dp` top radius) for the last 7 days ending today (rolling, not `Mon–Sun`); today uses `accent.focus` and a `600` weight label (not colour alone), prior days use `border.interactive` (`#63636B`, `3.34:1` UI contrast), zero-minute days render a `4dp` dot, plus a dashed daily target line.
-3. **Tag Breakdown Strip:** Segmented horizontal bar (`8dp` height, `4dp` radius) and percentage legend per tag.
-4. **Session History Log:** Grouped by day (`Today`, `Yesterday`, date), showing tag dot + name + time window on the left and duration + `48dp × 48dp` delete button on the right. The delete dialog names the session (`Delete 25m Coding session (9:00 AM)?`, buttons `Delete` and `Keep`). With no sessions, one card shows `No focus sessions yet` and a `Start focusing` button that opens the Timer tab.
+2. **Focus Heatmap Card (below the KPIs; `FOCUS DAYS`):** `12 weeks | Year` `SegmentedBar`, then a grid of week columns (Monday first) with `Mon`, `Wed`, `Fri` row labels and month names (skipped within `3` columns of the previous one).
+   - `12 weeks` fills the card (about `19–24dp` cells, `3dp` gaps). `Year` is `53` columns of `12dp` cells in a horizontal scroll that opens at today; the page never scrolls sideways.
+   - Level against the daily goal, neutral tokens only: `0` no fill and `1dp` `border.subtle` outline; `1` (under `50%`) `border.interactive`; `2` (`50–99%`) `text.secondary`; `3` (goal met) `text.primary` plus a `3dp` `bg.surface` centre dot. The dot, the legend (`0 · <50m · 50m+ · 1h 40m goal`) and the day text mean colour is never the only cue.
+   - Neighbouring steps differ by at least `2:1` (tested in `app_colors_test.dart`). Dark: `border.interactive` `3.09:1`, `text.secondary` `7.0:1`, `text.primary` `17.4:1` on `bg.surface`. Light: `3.33:1`, `7.0:1`, `16.1:1`.
+   - Today has a `1dp` `text.secondary` outline and the selected day a `2dp` `text.primary` outline, both drawn just outside the cell.
+   - Cells are below `48dp`: a tap snaps to the nearest cell (never a future day), and the day panel's `Previous day` / `Next day` buttons (`48dp`) step one day so precise tapping is never needed. TalkBack reads each cell (`Tue, Dec 2: 3 hours 20 minutes, 8 sessions, goal met`) but cells have no tap action; the Year view has one node per week.
+   - Summary line: `46 active days · Best: Tue, Dec 2 (3h 20m) · Longest streak 12d`; with no data, `Your focus days will fill in here.`
+   - Day panel under the grid: `‹  Tue, Dec 2 · 3h 20m · 8 sessions  ›` (today by default), then that day's sessions as history rows.
+3. **7-Day Focus Bar Chart Card (`180dp` height):** Vertical bars (`16dp` width, `4dp` top radius) for the last 7 days ending today (rolling, not `Mon–Sun`); today uses `accent.focus` and a `600` weight label (not colour alone), prior days use `border.interactive` (`#63636B`, `3.34:1` UI contrast), zero-minute days render a `4dp` dot, plus a dashed daily target line.
+4. **Tag Breakdown Strip:** Segmented horizontal bar (`8dp` height, `4dp` radius) and percentage legend per tag.
+5. **Session History Log:** Grouped by day (`Today`, `Yesterday`, date), showing tag dot + name + time window on the left and duration + `48dp × 48dp` delete button on the right. The delete dialog names the session (`Delete 25m Coding session (9:00 AM)?`, buttons `Delete` and `Keep`). With no sessions, one card shows `No focus sessions yet` and a `Start focusing` button that opens the Timer tab.
 
 ### Screen 3: Settings
 Grouped list cards (`bg.surface`, `1dp` `border.subtle`, `12dp` radius, `>= 56dp` row height):
 - **Intervals:** `Focus Duration` (`5–90m`, default `25m`), `Short Break` (`1–30m`, default `5m`), `Long Break` (`5–60m`, default `15m`), `Rounds per Cycle` (`2–8`, default `4`). A note below says `Changes apply from the next interval.`
+- **Daily Goal:** `Daily Goal` stepper (`15m–8h`, steps of `15m`). Until changed it equals focus length × rounds. It drives the heatmap levels, the 7-day chart target line and the Timer goal line.
 - **Automation & Display:** `Auto-start Breaks`, `Auto-start Focus`, `Keep Screen Awake` (while timer runs).
 - **Feedback:** `Completion Chime` (`Soft Bell`, `Woodblock`, `Digital Pulse`, `None`; a tap selects and previews) and `Haptic Feedback`.
 - **Appearance:** `SegmentedBar` with `Dark`, `Light`, `System` (icon and label, `48dp`; TalkBack reads `Dark theme`, `Light theme`, `System theme`).

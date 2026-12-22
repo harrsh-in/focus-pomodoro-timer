@@ -41,10 +41,14 @@ Future<void> main() async {
     () => timerController.updateSettings(settingsController.settings),
   );
 
+  // The Timer tab shows today's total, so Stats load before the first frame.
+  final statsController = StatsController(StatsRepository(db));
+  await statsController.refresh();
+
   runApp(
     PomodoroApp(
       timerController: timerController,
-      statsController: StatsController(StatsRepository(db)),
+      statsController: statsController,
       settingsController: settingsController,
     ),
   );

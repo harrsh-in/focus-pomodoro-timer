@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../timer/domain/timer_models.dart';
 import '../data/stats_repository.dart';
 
 class StatsController extends ChangeNotifier {
@@ -11,6 +12,9 @@ class StatsController extends ChangeNotifier {
 
   StatsSummary? _summary;
   DateTime _loadedAt = DateTime.fromMillisecondsSinceEpoch(0);
+  // Null follows today, so the panel moves on at midnight.
+  DateTime? _pickedDay;
+  List<HistoryEntry> _dayEntries = const [];
 
   /// Null until the first load finishes.
   StatsSummary? get summary => _summary;
@@ -18,11 +22,32 @@ class StatsController extends ChangeNotifier {
   /// Local time of the last load; "Today" headers are relative to it.
   DateTime get loadedAt => _loadedAt;
 
+  /// The day shown in the heatmap's day panel.
+  DateTime get selectedDay => _pickedDay ?? _dayOf(_loadedAt);
+
+  /// Completed focus sessions of [selectedDay], newest first.
+  List<HistoryEntry> get dayEntries => _dayEntries;
+
+  static DateTime _dayOf(DateTime t) => DateTime(t.year, t.month, t.day);
+
   Future<void> refresh() async {
     final now = _clock();
     final summary = await _repository.load(now);
+    final day = _pickedDay ?? _dayOf(now);
+    _dayEntries = await _repository.dayDetail(
+      FocusSessionRecord.formatDayKey(day),
+    );
     _summary = summary;
     _loadedAt = now;
+    notifyListeners();
+  }
+
+  Future<void> selectDay(DateTime day) async {
+    final picked = _dayOf(day);
+    _pickedDay = picked == _dayOf(_clock()) ? null : picked;
+    _dayEntries = await _repository.dayDetail(
+      FocusSessionRecord.formatDayKey(picked),
+    );
     notifyListeners();
   }
 

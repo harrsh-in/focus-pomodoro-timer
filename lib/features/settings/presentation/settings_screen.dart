@@ -78,6 +78,22 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 24),
+            const SectionHeader('DAILY GOAL'),
+            _Group(
+              children: [
+                _StepperRow(
+                  title: 'Daily Goal',
+                  value: s.dailyGoal.inMinutes.clamp(
+                    SettingsController.dailyGoalMinutes.min,
+                    SettingsController.dailyGoalMinutes.max,
+                  ),
+                  range: SettingsController.dailyGoalMinutes,
+                  unit: _Unit.minutes,
+                  onChanged: (v) => update(s.copyWith(dailyGoalMinutes: v)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 24),
             const SectionHeader('AUTOMATION & DISPLAY'),
             _Group(
               children: [

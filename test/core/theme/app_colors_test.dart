@@ -60,6 +60,20 @@ void main() {
     });
   });
 
+  // Heatmap steps sit next to each other, so each needs its own contrast
+  // against the step below it (docs/ui-design.md, heatmap).
+  test('neighbouring heatmap steps differ by at least 2:1', () {
+    for (final c in [AppColors.dark, AppColors.light]) {
+      final steps = [c.borderInteractive, c.textSecondary, c.textPrimary];
+      for (var i = 0; i < steps.length - 1; i++) {
+        expect(contrast(steps[i], steps[i + 1]), greaterThanOrEqualTo(2.0));
+      }
+      // The empty step is an outline, not a fill: it only needs to be
+      // told apart from the first fill.
+      expect(contrast(steps.first, c.bgSurface), greaterThanOrEqualTo(3.0));
+    }
+  });
+
   test('the neutral tag stays visible in both themes', () {
     for (final c in [AppColors.dark, AppColors.light]) {
       final dot = c.tag(AppColors.neutralTagHex);

@@ -49,12 +49,19 @@ const _months = [
 /// Short weekday name such as `Mon`.
 String weekdayShort(DateTime day) => _weekdays[day.weekday - 1];
 
+/// Short month name such as `Dec`.
+String monthShort(DateTime day) => _months[day.month - 1];
+
+/// `Tue, Dec 2`.
+String formatDayShort(DateTime day) =>
+    '${weekdayShort(day)}, ${monthShort(day)} ${day.day}';
+
 /// `Today`, `Yesterday`, `Mon, Dec 8`, or `Mon, Dec 8, 2025` for other years.
 String formatDayHeader(DateTime day, DateTime today) {
   final d = DateTime(day.year, day.month, day.day);
   final t = DateTime(today.year, today.month, today.day);
   if (d == t) return 'Today';
   if (d == DateTime(t.year, t.month, t.day - 1)) return 'Yesterday';
-  final base = '${weekdayShort(d)}, ${_months[d.month - 1]} ${d.day}';
+  final base = formatDayShort(d);
   return d.year == t.year ? base : '$base, ${d.year}';
 }

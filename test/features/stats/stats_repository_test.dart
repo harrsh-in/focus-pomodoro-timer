@@ -76,6 +76,26 @@ void main() {
     expect(s.history, hasLength(1));
   });
 
+  test('day totals and detail cover one day of completed focus', () async {
+    await addSession(now);
+    await addSession(now, minutes: 50, tagId: null);
+    await addSession(now, minutes: 5, type: 'shortBreak', tagId: null);
+    await addSession(now, outcome: 'skipped');
+    await addSession(daysAgo(1));
+    final s = await repo.load(now);
+    expect(s.dayTotals, {
+      '2026-12-13': (sec: 75 * 60, n: 2),
+      '2026-12-12': (sec: 25 * 60, n: 1),
+    });
+
+    final detail = await repo.dayDetail('2026-12-13');
+    expect(detail.map((e) => (e.durationSec, e.tagName)), [
+      (50 * 60, null),
+      (25 * 60, 'Coding'),
+    ]);
+    expect(await repo.dayDetail('2026-12-01'), isEmpty);
+  });
+
   test('streak survives a today without focus but not a gap', () async {
     await addSession(daysAgo(1));
     await addSession(daysAgo(2));
