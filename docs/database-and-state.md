@@ -58,7 +58,8 @@ CREATE TABLE timer_snapshot (
 - `AppDatabase._version = 2`. `onCreate` builds the v1 tables, then runs `_onUpgrade(db, 1, 2)`, so new installs and upgrades end identical.
 - The upgrade only runs `ALTER TABLE ... ADD COLUMN`. No backfill and no `CHECK` on `outcome` (the Dart enum enforces it).
 - `completed_at_ms` means "ended at" for skipped and stopped rows.
-- **Every total, streak and list uses `session_type = 'focus' AND outcome = 'completed'`** (`StatsRepository._focus`). Skipped and stopped rows are stored but never counted.
+- History is the one query that does not filter on `outcome`: it lists every interval of the last 30 days, grouped by `cycle_start_ms`. It must never feed a total.
+- **Every total, streak, heatmap day and day panel uses `session_type = 'focus' AND outcome = 'completed'`** (`StatsRepository._focus`). Skipped and stopped rows are stored but never counted.
 - Android Auto Backup is off (`android:allowBackup="false"`).
 
 ### Default Seed Tags (`onCreate` Transaction)

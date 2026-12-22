@@ -5,15 +5,18 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/time_formatter.dart';
 import '../../../core/widgets/section_header.dart';
+import '../../../core/widgets/segmented_bar.dart';
 import '../../timer/domain/timer_models.dart';
 import '../../timer/presentation/widgets/tag_selector_sheet.dart';
 import '../data/stats_repository.dart';
+import '../domain/cycles.dart';
 import 'stats_controller.dart';
+import 'widgets/cycle_card.dart';
 import 'widgets/focus_heatmap.dart';
 import 'widgets/session_history_tile.dart';
 import 'widgets/weekly_focus_chart.dart';
 
-class StatsScreen extends StatelessWidget {
+class StatsScreen extends StatefulWidget {
   const StatsScreen({
     super.key,
     required this.controller,
@@ -26,6 +29,24 @@ class StatsScreen extends StatelessWidget {
 
   /// Empty-state action: switches to the Timer tab.
   final VoidCallback onStartFocusing;
+
+  @override
+  State<StatsScreen> createState() => _StatsScreenState();
+}
+
+enum _StatsTab { overview, history }
+
+class _StatsScreenState extends State<StatsScreen> {
+  static const _tabItems = [
+    SegmentedBarItem(value: _StatsTab.overview, label: 'Overview'),
+    SegmentedBarItem(value: _StatsTab.history, label: 'History'),
+  ];
+
+  var _tab = _StatsTab.overview;
+
+  StatsController get controller => widget.controller;
+  Duration get dailyTarget => widget.dailyTarget;
+  VoidCallback get onStartFocusing => widget.onStartFocusing;
 
   @override
   Widget build(BuildContext context) {
@@ -42,14 +63,23 @@ class StatsScreen extends StatelessWidget {
               child: Text('Stats', style: type.headingScreen),
             ),
             const SizedBox(height: 16),
-            if (summary != null) ..._content(context, summary),
+            SegmentedBar<_StatsTab>(
+              items: _tabItems,
+              selected: _tab,
+              onSelected: (tab) => setState(() => _tab = tab),
+            ),
+            const SizedBox(height: 16),
+            if (summary != null)
+              ..._tab == _StatsTab.overview
+                  ? _overview(context, summary)
+                  : _history(context),
           ],
         );
       },
     );
   }
 
-  List<Widget> _content(BuildContext context, StatsSummary summary) {
+  List<Widget> _overview(BuildContext context, StatsSummary summary) {
     final type = AppTypography.of(context);
     return [
       IntrinsicHeight(
@@ -136,12 +166,21 @@ class StatsScreen extends StatelessWidget {
         const SizedBox(height: 16),
         _Card(child: _TagBreakdown(totals: summary.tagBreakdown)),
       ],
-      const SizedBox(height: 24),
-      if (summary.history.isEmpty)
-        _EmptyState(onStartFocusing: onStartFocusing)
-      else ...[
-        const SectionHeader('HISTORY'),
-        ..._history(context, summary.history),
+      if (controller.insights.isNotEmpty) ...[
+        const SizedBox(height: 16),
+        _Card(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SectionHeader('INSIGHTS', bottomPadding: 12),
+              for (final line in controller.insights)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(line, style: type.bodyPrimary),
+                ),
+            ],
+          ),
+        ),
       ],
     ];
   }
@@ -213,51 +252,79 @@ class StatsScreen extends StatelessWidget {
 
   static String _earlier(String a, String b) => a.compareTo(b) <= 0 ? a : b;
 
-  List<Widget> _history(BuildContext context, List<HistoryEntry> entries) {
+  /// Cycles by day, newest first. Old rows without a cycle are plain rows.
+  List<Widget> _history(BuildContext context) {
     final type = AppTypography.of(context);
-    final widgets = <Widget>[];
-    String? currentDay;
-    for (final entry in entries) {
-      if (entry.localDayKey != currentDay) {
-        currentDay = entry.localDayKey;
-        widgets.add(
-          Padding(
-            padding: const EdgeInsets.only(top: 12, bottom: 4),
-            child: Semantics(
-              header: true,
-              child: Text(
-                formatDayHeader(
-                  DateTime.parse(entry.localDayKey),
-                  controller.loadedAt,
-                ),
-                style: type.bodySecondary,
-              ),
+    final days = controller.historyDays;
+    if (days.isEmpty) return [_EmptyState(onStartFocusing: onStartFocusing)];
+    return [
+      for (final day in days) ...[
+        Padding(
+          padding: const EdgeInsets.only(top: 8, bottom: 8),
+          child: Semantics(
+            header: true,
+            child: Text(
+              formatDayHeader(day.day, controller.loadedAt),
+              style: type.bodySecondary,
             ),
           ),
-        );
-      }
-      widgets.add(
-        SessionHistoryTile(
-          entry: entry,
-          onDelete: () => _confirmDelete(context, entry),
         ),
-      );
-    }
-    return widgets;
+        for (final item in day.items)
+          switch (item) {
+            CycleItem(:final cycle) => Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: CycleCard(
+                cycle: cycle,
+                onDelete: (e) => _confirmDelete(context, e),
+              ),
+            ),
+            SessionItem(:final entry) => SessionHistoryTile(
+              entry: entry,
+              onDelete: () => _confirmDelete(context, entry),
+            ),
+          },
+      ],
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        child: Text(
+          'Showing the last ${StatsRepository.historyDays} days. '
+          'Tap a day on the heatmap for older days.',
+          style: type.bodySecondary,
+        ),
+      ),
+    ];
   }
+
+  /// Names the interval: "25m Coding session", "skipped short break", ...
+  String _deleteTitle(BuildContext context, HistoryEntry e) {
+    final run = formatDuration(Duration(seconds: e.durationSec));
+    final tag = e.tagName == null ? '' : '${e.tagName} ';
+    final what = switch ((e.sessionType, e.outcome)) {
+      (SessionType.focus, SessionOutcome.completed) => '$run ${tag}session',
+      (_, SessionOutcome.completed) => '$run ${_kind(e.sessionType)}',
+      _ => '${e.outcome.name} ${_kind(e.sessionType)}',
+    };
+    return 'Delete $what (${formatStart(context, e)})?';
+  }
+
+  static String _kind(SessionType type) => switch (type) {
+    SessionType.focus => 'focus',
+    SessionType.shortBreak => 'short break',
+    SessionType.longBreak => 'long break',
+  };
 
   Future<void> _confirmDelete(BuildContext context, HistoryEntry entry) async {
     final colors = AppColors.of(context);
+    final counted =
+        entry.sessionType == SessionType.focus &&
+        entry.outcome == SessionOutcome.completed;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(
-          'Delete ${formatDuration(Duration(seconds: entry.durationSec))} '
-          '${entry.tagName == null ? '' : '${entry.tagName} '}session '
-          '(${formatStart(context, entry)})?',
-        ),
-        content: const Text(
-          'This removes it from your stats. It cannot be undone.',
+        title: Text(_deleteTitle(context, entry)),
+        content: Text(
+          'This removes it from your ${counted ? 'stats' : 'history'}. '
+          'It cannot be undone.',
         ),
         actions: [
           TextButton(

@@ -48,7 +48,7 @@ void main() {
     expect(s.lastSevenDays, hasLength(7));
     expect(s.lastSevenDays.last.day, DateTime(2026, 12, 13));
     expect(s.tagBreakdown, isEmpty);
-    expect(s.history, isEmpty);
+    expect(s.intervals, isEmpty);
   });
 
   test('today totals count focus sessions only', () async {
@@ -58,7 +58,8 @@ void main() {
     final s = await repo.load(now);
     expect(s.todayFocusSec, 75 * 60);
     expect(s.todaySessions, 2);
-    expect(s.history, hasLength(2));
+    // History keeps the break too; only the totals above skip it.
+    expect(s.intervals, hasLength(3));
   });
 
   test('skipped and stopped rows count nowhere', () async {
@@ -73,7 +74,8 @@ void main() {
     expect(s.streakDays, 1);
     expect(s.lastSevenDays[5].focusSec, 0);
     expect(s.tagBreakdown.single.focusSec, 25 * 60);
-    expect(s.history, hasLength(1));
+    // Skipped and stopped rows stay listed in History.
+    expect(s.intervals, hasLength(4));
   });
 
   test('day totals and detail cover one day of completed focus', () async {
@@ -125,15 +127,15 @@ void main() {
     );
   });
 
-  test('history is newest first and sessions can be deleted', () async {
+  test('intervals are newest first and can be deleted', () async {
     await addSession(daysAgo(1));
     await addSession(now);
     var s = await repo.load(now);
-    expect(s.history.first.localDayKey, '2026-12-13');
-    expect(s.history.first.tagName, 'Coding');
+    expect(s.intervals.first.localDayKey, '2026-12-13');
+    expect(s.intervals.first.tagName, 'Coding');
 
-    await repo.deleteSession(s.history.first.id);
+    await repo.deleteSession(s.intervals.first.id);
     s = await repo.load(now);
-    expect(s.history.single.localDayKey, '2026-12-12');
+    expect(s.intervals.single.localDayKey, '2026-12-12');
   });
 }

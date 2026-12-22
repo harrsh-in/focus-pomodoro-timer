@@ -162,7 +162,8 @@ Use a clean sans-serif typeface (such as **Inter** or system **Roboto**) with ta
    - Right `Skip` (`48dp × 48dp` circle, `bg.surface`, `1dp` `border.subtle`).
 
 ### Screen 2: Stats & History
-1. **Top KPI Strip:** Three equal cards (`Focus today` duration, `Sessions today` completed, `Streak` days) with tabular figures. Section titles (`LAST 7 DAYS`, `BY TAG`, `HISTORY`) are TalkBack headings. Stats reload when a session is recorded and when the app resumes while Stats is open.
+Under the `Stats` title, an `Overview | History` `SegmentedBar`. Overview holds items 1 to 5; History holds item 6.
+1. **Top KPI Strip:** Three equal cards (`Focus today` duration, `Sessions today` completed, `Streak` days) with tabular figures. Section titles (`FOCUS DAYS`, `LAST 7 DAYS`, `BY TAG`, `INSIGHTS`) are TalkBack headings. Stats reload when a session is recorded, when the app resumes and when the tab opens.
 2. **Focus Heatmap Card (below the KPIs; `FOCUS DAYS`):** `12 weeks | Year` `SegmentedBar`, then a grid of week columns (Monday first) with `Mon`, `Wed`, `Fri` row labels and month names (skipped within `3` columns of the previous one).
    - `12 weeks` fills the card (about `19–24dp` cells, `3dp` gaps). `Year` is `53` columns of `12dp` cells in a horizontal scroll that opens at today; the page never scrolls sideways.
    - Level against the daily goal, neutral tokens only: `0` no fill and `1dp` `border.subtle` outline; `1` (under `50%`) `border.interactive`; `2` (`50–99%`) `text.secondary`; `3` (goal met) `text.primary` plus a `3dp` `bg.surface` centre dot. The dot, the legend (`0 · <50m · 50m+ · 1h 40m goal`) and the day text mean colour is never the only cue.
@@ -173,7 +174,13 @@ Use a clean sans-serif typeface (such as **Inter** or system **Roboto**) with ta
    - Day panel under the grid: `‹  Tue, Dec 2 · 3h 20m · 8 sessions  ›` (today by default), then that day's sessions as history rows.
 3. **7-Day Focus Bar Chart Card (`180dp` height):** Vertical bars (`16dp` width, `4dp` top radius) for the last 7 days ending today (rolling, not `Mon–Sun`); today uses `accent.focus` and a `600` weight label (not colour alone), prior days use `border.interactive` (`#63636B`, `3.34:1` UI contrast), zero-minute days render a `4dp` dot, plus a dashed daily target line.
 4. **Tag Breakdown Strip:** Segmented horizontal bar (`8dp` height, `4dp` radius) and percentage legend per tag.
-5. **Session History Log:** Grouped by day (`Today`, `Yesterday`, date), showing tag dot + name + time window on the left and duration + `48dp × 48dp` delete button on the right. The delete dialog names the session (`Delete 25m Coding session (9:00 AM)?`, buttons `Delete` and `Keep`). With no sessions, one card shows `No focus sessions yet` and a `Start focusing` button that opens the Timer tab.
+5. **Insights Card (`INSIGHTS`, last on Overview):** up to `3` plain sentences, each hidden until it has enough data (3 complete cycles, 10 intervals, or 14 days, as noted per line). Order: week against week, average cycle length, finish rate, busiest hours, best weekday, skipped breaks, wait before focus, paused time, usual round count. Hidden entirely when none qualify.
+6. **History Tab (last 30 days, newest day first):** Day headers (`Today`, `Yesterday`, date). Each cycle is a card (`bg.surface`, `1dp` `border.subtle`, `12dp` radius, an `ExpansionTile`):
+   - Header `Cycle · 4 of 4 rounds` with the total time on the right (`2h 41m`, start to end). A cycle is listed under the day it started.
+   - Lines: `9:02 AM–11:43 AM · Focus 1h 40m · Breaks 32m · Paused 9m · Waiting 20m` (Paused and Waiting only from a minute), `Planned 2h 10m (+31m)`, and `Settings changed during this cycle` when rounds or lengths changed.
+   - Expanded: one row per interval (tag dot for focus, `Round 2 · Focus · Coding`, start–end, then the duration or `Skipped at 3m` / `Stopped at 12m` as text) with a `48dp` delete button.
+   - Rows saved before cycles existed are not guessed into cycles: completed focus shows as a plain row under its day (start marked `~`).
+   - Footer: `Showing the last 30 days. Tap a day on the heatmap for older days.` The delete dialog names the interval (`Delete 25m Coding session (9:00 AM)?`, `Delete skipped short break (9:30 AM)?`; buttons `Delete` and `Keep`). With no rows, one card shows `No focus sessions yet` and a `Start focusing` button that opens the Timer tab.
 
 ### Screen 3: Settings
 Grouped list cards (`bg.surface`, `1dp` `border.subtle`, `12dp` radius, `>= 56dp` row height):

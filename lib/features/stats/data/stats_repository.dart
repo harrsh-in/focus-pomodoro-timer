@@ -25,13 +25,24 @@ class TagTotal {
   });
 }
 
+/// One stored interval of any type and outcome.
 class HistoryEntry {
   final String id;
+  final SessionType sessionType;
+  final SessionOutcome outcome;
   final String? tagName;
   final int? tagColorHex;
+
+  /// Time actually run.
   final int durationSec;
+  final int plannedSec;
+
+  /// When the interval ended.
   final int completedAtMs;
   final String localDayKey;
+  final int? cycleStartMs;
+  final int? roundNumber;
+  final int? totalRounds;
 
   /// First Start of the interval; null for rows saved before it was stored.
   final int? startedAtMs;
@@ -46,12 +57,18 @@ class HistoryEntry {
 
   const HistoryEntry({
     required this.id,
+    required this.sessionType,
+    required this.outcome,
     required this.tagName,
     required this.tagColorHex,
     required this.durationSec,
+    required this.plannedSec,
     required this.completedAtMs,
     required this.localDayKey,
     required this.startedAtMs,
+    required this.cycleStartMs,
+    required this.roundNumber,
+    required this.totalRounds,
   });
 }
 
@@ -66,8 +83,9 @@ class StatsSummary {
   /// Focus time per tag over [lastSevenDays], largest first.
   final List<TagTotal> tagBreakdown;
 
-  /// Most recent first.
-  final List<HistoryEntry> history;
+  /// Every interval of the last [StatsRepository.historyDays] days, of any
+  /// type and outcome, most recent first.
+  final List<HistoryEntry> intervals;
 
   /// Focus seconds and session count for every day with focus, by day key.
   final Map<String, DayFocus> dayTotals;
@@ -78,7 +96,7 @@ class StatsSummary {
     required this.streakDays,
     required this.lastSevenDays,
     required this.tagBreakdown,
-    required this.history,
+    required this.intervals,
     required this.dayTotals,
   });
 }
@@ -90,7 +108,7 @@ class StatsRepository {
 
   const StatsRepository(this._db);
 
-  static const historyLimit = 100;
+  static const historyDays = 30;
 
   /// Every total, streak and list in the app must use this filter: the table
   /// also holds skipped and stopped intervals and breaks.
@@ -128,10 +146,17 @@ class StatsRepository {
       [FocusSessionRecord.formatDayKey(weekDays.first)],
     );
 
+    // The one query without the _focus filter: History lists skipped and
+    // stopped intervals and breaks too. Nothing here may feed a total.
+    final since = DateTime(
+      today.year,
+      today.month,
+      today.day - historyDays + 1,
+    );
     final historyRows = await _db.rawQuery(
-      '$_entrySelect WHERE f.$_focus '
-      'ORDER BY f.completed_at_ms DESC LIMIT ?',
-      [historyLimit],
+      '$_entrySelect WHERE f.completed_at_ms >= ? '
+      'ORDER BY f.completed_at_ms DESC',
+      [since.millisecondsSinceEpoch],
     );
 
     return StatsSummary(
@@ -154,7 +179,7 @@ class StatsRepository {
             focusSec: r['sec']! as int,
           ),
       ],
-      history: historyRows.map(_entry).toList(),
+      intervals: historyRows.map(_entry).toList(),
       dayTotals: dayTotals,
     );
   }
@@ -170,18 +195,26 @@ class StatsRepository {
   }
 
   static const _entrySelect =
-      'SELECT f.id, f.actual_duration_sec, f.completed_at_ms, '
-      'f.local_day_key, f.started_at_ms, t.name, t.color_hex '
+      'SELECT f.id, f.session_type, f.outcome, f.planned_duration_sec, '
+      'f.actual_duration_sec, f.completed_at_ms, f.local_day_key, '
+      'f.started_at_ms, f.cycle_start_ms, f.round_number, f.total_rounds, '
+      't.name, t.color_hex '
       'FROM focus_sessions f LEFT JOIN tags t ON t.id = f.tag_id';
 
   static HistoryEntry _entry(Map<String, Object?> r) => HistoryEntry(
     id: r['id']! as String,
+    sessionType: SessionType.values.byName(r['session_type']! as String),
+    outcome: SessionOutcome.values.byName(r['outcome']! as String),
     tagName: r['name'] as String?,
     tagColorHex: r['color_hex'] as int?,
     durationSec: r['actual_duration_sec']! as int,
+    plannedSec: r['planned_duration_sec']! as int,
     completedAtMs: r['completed_at_ms']! as int,
     localDayKey: r['local_day_key']! as String,
     startedAtMs: r['started_at_ms'] as int?,
+    cycleStartMs: r['cycle_start_ms'] as int?,
+    roundNumber: r['round_number'] as int?,
+    totalRounds: r['total_rounds'] as int?,
   );
 
   Future<void> deleteSession(String id) =>

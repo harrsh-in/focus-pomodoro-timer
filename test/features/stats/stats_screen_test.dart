@@ -20,6 +20,7 @@ void main() {
     int? startedAtMs,
     DateTime? sessionDay,
     DateTime? today,
+    List<Map<String, Object?>> extraRows = const [],
     ThemeData? theme,
   }) async {
     final (db, controller) = (await tester.runAsync(() async {
@@ -37,6 +38,9 @@ void main() {
           'started_at_ms': startedAtMs,
           'local_day_key': FocusSessionRecord.formatDayKey(day),
         });
+      }
+      for (final row in extraRows) {
+        await db.insert('focus_sessions', row);
       }
       final controller = StatsController(
         StatsRepository(db),
@@ -77,7 +81,7 @@ void main() {
       matching: find.byType(ColoredBox),
     );
     expect(tester.getSize(segment.first).height, 8);
-    expect(find.text('Today'), findsWidgets);
+    expect(find.text('Today · 25m · 1 session'), findsOneWidget);
     expect(find.text('Coding'), findsWidgets);
     // An old row has no stored start, so it is estimated and marked.
     expect(find.text('~9:00 AM – 9:25 AM'), findsWidgets);
@@ -127,8 +131,103 @@ void main() {
     expect(find.text('Yesterday · No focus'), findsOneWidget);
   });
 
+  testWidgets('History groups intervals into a cycle card', (tester) async {
+    int at(int hour, int minute) =>
+        DateTime(2026, 12, 13, hour, minute).millisecondsSinceEpoch;
+    Map<String, Object?> row(
+      String id,
+      String type,
+      String outcome,
+      int round,
+      int start,
+      int end,
+      int actualMin,
+      int plannedMin,
+    ) => {
+      'id': id,
+      'tag_id': type == 'focus' ? 'coding' : null,
+      'session_type': type,
+      'planned_duration_sec': plannedMin * 60,
+      'actual_duration_sec': actualMin * 60,
+      'completed_at_ms': end,
+      'local_day_key': '2026-12-13',
+      'started_at_ms': start,
+      'cycle_start_ms': at(9, 0),
+      'round_number': round,
+      'total_rounds': 4,
+      'outcome': outcome,
+    };
+    // 25m focus paused 5m, 2m wait, 5m break, 3m wait, focus skipped at 3m.
+    await pumpStats(
+      tester,
+      extraRows: [
+        row('a', 'focus', 'completed', 1, at(9, 0), at(9, 30), 25, 25),
+        row('b', 'shortBreak', 'completed', 1, at(9, 32), at(9, 37), 5, 5),
+        row('c', 'focus', 'skipped', 2, at(9, 40), at(9, 43), 3, 25),
+      ],
+    );
+    await tester.tap(find.text('History'));
+    await tester.pump();
+
+    expect(find.text('Cycle · 1 of 4 rounds'), findsOneWidget);
+    expect(find.text('43m'), findsOneWidget);
+    expect(
+      find.text(
+        '9:00 AM–9:43 AM · Focus 28m · Breaks 5m · Paused 5m · Waiting 5m',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Planned 55m (-12m)'), findsOneWidget);
+    // The row from before cycles existed stays a plain session.
+    expect(find.text('~9:00 AM – 9:25 AM'), findsOneWidget);
+    expect(
+      find.textContaining('Tap a day on the heatmap for older days.'),
+      findsOneWidget,
+    );
+
+    expect(find.text('Skipped at 3m'), findsNothing);
+    await tester.tap(find.text('Cycle · 1 of 4 rounds'));
+    await tester.pumpAndSettle();
+    expect(find.text('Round 1 · Focus · Coding'), findsOneWidget);
+    expect(find.text('Round 1 · Short break'), findsOneWidget);
+    expect(find.text('Skipped at 3m'), findsOneWidget);
+    expect(find.text('9:40 AM – 9:43 AM'), findsOneWidget);
+  });
+
+  testWidgets('a collapsed cycle card is one labelled, expandable control', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final end = DateTime(2026, 12, 13, 9, 30).millisecondsSinceEpoch;
+    await pumpStats(
+      tester,
+      extraRows: [
+        {
+          'id': 'a',
+          'session_type': 'focus',
+          'planned_duration_sec': 1500,
+          'actual_duration_sec': 1500,
+          'completed_at_ms': end,
+          'local_day_key': '2026-12-13',
+          'started_at_ms': end - 1500000,
+          'cycle_start_ms': end - 1500000,
+          'round_number': 1,
+          'total_rounds': 4,
+        },
+      ],
+    );
+    await tester.tap(find.text('History'));
+    await tester.pump();
+    final node = tester.getSemantics(find.text('Cycle · 1 of 4 rounds'));
+    expect(node.label, contains('Cycle · 1 of 4 rounds'));
+    expect(node.label, contains('Planned 25m'));
+    handle.dispose();
+  });
+
   testWidgets('empty state offers a way to start focusing', (tester) async {
     await pumpStats(tester, withSession: false);
+    await tester.tap(find.text('History'));
+    await tester.pump();
     expect(find.text('No focus sessions yet'), findsOneWidget);
     await tester.tap(find.text('Start focusing'));
     expect(startFocusingTaps, 1);
@@ -137,7 +236,7 @@ void main() {
   testWidgets('section titles are headings', (tester) async {
     final handle = tester.ensureSemantics();
     await pumpStats(tester);
-    for (final title in ['LAST 7 DAYS', 'BY TAG', 'HISTORY']) {
+    for (final title in ['FOCUS DAYS', 'LAST 7 DAYS', 'BY TAG']) {
       expect(
         tester.getSemantics(find.text(title)),
         matchesSemantics(label: title, isHeader: true),
@@ -157,7 +256,7 @@ void main() {
       () => Future<void>.delayed(const Duration(milliseconds: 50)),
     );
     await tester.pumpAndSettle();
-    expect(controller.summary!.history, isEmpty);
+    expect(controller.summary!.intervals, isEmpty);
   });
 
   testWidgets('KPI labels stay on one line at 320dp and 1.35x', (tester) async {
