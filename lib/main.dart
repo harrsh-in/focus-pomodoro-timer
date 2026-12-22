@@ -18,8 +18,10 @@ import 'features/timer/presentation/timer_controller.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  final db = await AppDatabase.open();
-  final prefs = await SharedPreferences.getInstance();
+  final (db, prefs) = await (
+    AppDatabase.open(),
+    SharedPreferences.getInstance(),
+  ).wait;
   final notifications = NotificationService(prefs);
   await notifications.init();
 

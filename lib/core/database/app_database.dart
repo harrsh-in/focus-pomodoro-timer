@@ -5,7 +5,11 @@ import 'seed_data.dart';
 
 abstract final class AppDatabase {
   static const _fileName = 'pomodoro.db';
-  static const _version = 2;
+
+  /// Owner decision: a new version drops every saved row and starts fresh.
+  /// There is no migration code, so a schema change means bumping this and
+  /// editing [_create].
+  static const _version = 3;
 
   /// Opens the app database. Tests pass an FFI [factory] and an in-memory
   /// [path].
@@ -18,14 +22,23 @@ abstract final class AppDatabase {
       options: OpenDatabaseOptions(
         version: _version,
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-        onCreate: _onCreate,
-        onUpgrade: _onUpgrade,
+        onCreate: (db, _) => _create(db),
+        onUpgrade: (db, _, _) async {
+          for (final table in const [
+            'focus_sessions',
+            'timer_snapshot',
+            'tags',
+          ]) {
+            await db.execute('DROP TABLE IF EXISTS $table');
+          }
+          await _create(db);
+        },
       ),
     );
   }
 
-  // sqflite runs onCreate inside a transaction.
-  static Future<void> _onCreate(Database db, int version) async {
+  // sqflite runs onCreate and onUpgrade inside a transaction.
+  static Future<void> _create(Database db) async {
     final batch = db.batch()
       ..execute('''
         CREATE TABLE tags (
@@ -46,6 +59,12 @@ abstract final class AppDatabase {
           actual_duration_sec INTEGER NOT NULL,
           completed_at_ms INTEGER NOT NULL,
           local_day_key TEXT NOT NULL,
+          started_at_ms INTEGER,
+          cycle_start_ms INTEGER NOT NULL,
+          round_number INTEGER NOT NULL,
+          total_rounds INTEGER NOT NULL,
+          outcome TEXT NOT NULL
+            CHECK (outcome IN ('completed', 'skipped', 'stopped')),
           FOREIGN KEY (tag_id) REFERENCES tags (id) ON DELETE SET NULL
         )''')
       ..execute(
@@ -54,6 +73,10 @@ abstract final class AppDatabase {
       ..execute(
         'CREATE INDEX idx_sessions_completed_at '
         'ON focus_sessions (completed_at_ms)',
+      )
+      ..execute(
+        'CREATE INDEX idx_sessions_cycle_start '
+        'ON focus_sessions (cycle_start_ms)',
       )
       ..execute('''
         CREATE TABLE timer_snapshot (
@@ -67,7 +90,9 @@ abstract final class AppDatabase {
           total_rounds INTEGER NOT NULL DEFAULT 4,
           planned_duration_ms INTEGER NOT NULL,
           remaining_ms_when_paused INTEGER NOT NULL,
-          target_end_epoch_ms INTEGER
+          target_end_epoch_ms INTEGER,
+          interval_start_ms INTEGER,
+          cycle_start_ms INTEGER
         )''');
 
     final nowMs = DateTime.now().millisecondsSinceEpoch;
@@ -75,30 +100,5 @@ abstract final class AppDatabase {
       batch.insert('tags', {...tag.toMap(), 'created_at_ms': nowMs});
     }
     await batch.commit(noResult: true);
-    // New installs take the same path as upgrades, so both end identical.
-    await _onUpgrade(db, 1, version);
-  }
-
-  /// Only ADD COLUMN, so existing rows stay as they are: no CHECK on
-  /// `outcome` (the Dart enum enforces it) and no backfill. Old rows read as
-  /// completed with NULL start, cycle and round.
-  static Future<void> _onUpgrade(
-    Database db,
-    int oldVersion,
-    int newVersion,
-  ) async {
-    if (oldVersion < 2) {
-      for (final column in const [
-        'focus_sessions ADD COLUMN started_at_ms INTEGER',
-        'focus_sessions ADD COLUMN cycle_start_ms INTEGER',
-        'focus_sessions ADD COLUMN round_number INTEGER',
-        'focus_sessions ADD COLUMN total_rounds INTEGER',
-        "focus_sessions ADD COLUMN outcome TEXT NOT NULL DEFAULT 'completed'",
-        'timer_snapshot ADD COLUMN interval_start_ms INTEGER',
-        'timer_snapshot ADD COLUMN cycle_start_ms INTEGER',
-      ]) {
-        await db.execute('ALTER TABLE $column');
-      }
-    }
   }
 }
