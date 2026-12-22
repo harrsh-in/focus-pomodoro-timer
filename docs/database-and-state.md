@@ -214,7 +214,7 @@ class TimerSettings {
   - Reset, Start over, or a mode change while paused, on an interval that had started: `stopped`. Nothing is written if it never started.
 - **Start stamps:** `_run` is the single place that starts an interval. It sets `intervalStartMs` and `cycleStartMs` only when empty, so a resume keeps them. `_prepareNextInterval` clears `intervalStartMs`, and `cycleStartMs` when the next round is 1. Start over also clears `cycleStartMs`. A skipped interval stamps the cycle first, so later rows share its key.
 - **Auto-start catch-up:** The next interval starts when the previous one *ended*, not when the app noticed, so time while the phone is locked counts. If that next interval has already run out unseen, it is not started: the state becomes `completed` and waits for the user. This stops hours of unattended intervals from being recorded.
-- **Second alarm:** While the app is hidden and auto-start applies to the next interval, a second notification (id 2) is scheduled for the end of that interval (`chainedInterval`). Cancelled with the first.
+- **Second alarm:** While the app is hidden and auto-start applies to the next interval, a second notification (id 3; id 2 is the native progress notification) is scheduled for the end of that interval (`chainedInterval`). Cancelled with the first.
 - **Cold Start & Resume:** Load `timer_snapshot` and run `onTickOrAlarm(nowEpochMs, localNow, idGenerator: ...)` immediately so intervals completed while backgrounded or terminated are recorded and advanced accurately.
 
 ### State Machine Implementation

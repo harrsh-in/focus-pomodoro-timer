@@ -12,8 +12,12 @@ class NotificationService {
   NotificationService(this._prefs, {FlutterLocalNotificationsPlugin? plugin})
     : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
 
-  static const _completionId = 1;
-  static const _chainedId = 2;
+  // Notification ids. The native progress notification owns 2
+  // (ProgressNotification.kt); a cancel or post with the same id would
+  // replace it, so the alarms must stay off it.
+  static const completionId = 1;
+  static const progressId = 2;
+  static const chainedId = 3;
   // The native side owns the "ongoing_timer" notification channel, outside
   // [_channelPrefix] so _useOnlyChannel never deletes it.
   static const _progressChannel = MethodChannel(
@@ -93,7 +97,7 @@ class NotificationService {
       return false;
     }
     await _plugin.show(
-      id: _completionId,
+      id: completionId,
       title: title,
       body: body,
       notificationDetails: await _details(chimeId: chimeId, vibrate: vibrate),
@@ -114,7 +118,7 @@ class NotificationService {
     final details = await _details(chimeId: chimeId, vibrate: vibrate);
     final canBeExact = await _android?.canScheduleExactNotifications() ?? false;
     await _plugin.zonedSchedule(
-      id: chained ? _chainedId : _completionId,
+      id: chained ? chainedId : completionId,
       // An absolute instant: UTC avoids loading the timezone database.
       scheduledDate: tz.TZDateTime.fromMillisecondsSinceEpoch(
         tz.UTC,
@@ -154,12 +158,12 @@ class NotificationService {
 
   /// Cancels pending alarms and removes them from the shade if already shown.
   Future<void> cancelCompletion() async {
-    await _plugin.cancel(id: _completionId);
+    await _plugin.cancel(id: completionId);
     await cancelChained();
   }
 
   /// Cancels only the second alarm, for the auto-started interval.
-  Future<void> cancelChained() => _plugin.cancel(id: _chainedId);
+  Future<void> cancelChained() => _plugin.cancel(id: chainedId);
 
   /// Shows or replaces the ongoing in-progress notification, drawn natively
   /// (ProgressNotification.kt) so the countdown is large and ticks without

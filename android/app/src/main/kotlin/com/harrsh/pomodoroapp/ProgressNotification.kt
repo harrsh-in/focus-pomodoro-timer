@@ -22,8 +22,9 @@ import java.util.Date
  */
 object ProgressNotification {
     private const val CHANNEL = "com.harrsh.pomodoroapp/progress_notification"
-    // Ids 1 and 2 are owned by flutter_local_notifications (completion) and
-    // this class (progress). Not prefixed "timer_": NotificationService
+    // Id 2 is this class (progress). Ids 1 and 3 belong to
+    // flutter_local_notifications (completion alarms); keep in step with
+    // NotificationService. Not prefixed "timer_": NotificationService
     // deletes those channels.
     private const val CHANNEL_ID = "ongoing_timer"
     // Created at IMPORTANCE_LOW by an earlier build. Android never raises an

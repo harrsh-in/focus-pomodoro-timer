@@ -17,6 +17,17 @@ void main() {
     expect(channel.enableVibration, isTrue);
   });
 
+  test('alarm ids never share the native progress notification id', () {
+    expect(
+      {
+        NotificationService.completionId,
+        NotificationService.progressId,
+        NotificationService.chainedId,
+      },
+      hasLength(3),
+    );
+  });
+
   test('"none" and unknown chimes are silent', () {
     for (final id in ['none', 'missing']) {
       final channel = NotificationService.channelFor(
