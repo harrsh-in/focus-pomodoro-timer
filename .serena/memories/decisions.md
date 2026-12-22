@@ -3,7 +3,9 @@
 - Colour scheme (black and white) is final. Do not change colours.
 - Roadmap lives in docs/ui-ux-feature-plan.md (proposal; owner decisions are at its top).
 - Ambient focus sound must keep playing with the screen off (foreground service).
-- Skipped and stopped focus minutes do not count toward Today, heatmap or streak. They are stored and shown only in cycle details.
+- Focus time that ran counts toward Today, heatmap, streak, chart and tags, whether the interval finished, was stopped or was skipped (owner: the user worked it). Intervals that never ran count nowhere. The user can delete any row from the lists.
+- Data policy (owner): the app is new, few users. A new database version drops every saved row and starts fresh. No migrations, no support for old rows.
+- The tag cannot change while the timer runs (pill disabled). Paused with time run: one question ("Your 3m session will be saved with Coding. A new session is ready with Study.", Cancel or Switch). Switch saves the time so far with the old tag (as completed, counted) and leaves a new full-length focus ready with the new tag, same round. No "whole session" option. Deleting the active tag switches to the first remaining tag.
 - Android Auto Backup is off (allowBackup=false). Privacy policy text stays as is.
 - Auto-start catches up while the phone is locked (next interval starts when the previous ends).
 - Daily goal is a minutes stepper (15m to 8h, default focus length x rounds until changed).
