@@ -12,3 +12,5 @@
 - Ambient sounds are Rain, Stream, Forest (birds) and Wind, from owner-supplied recordings (owner confirmed CC0 or own). None are generated. Total 2 MB or less. Wind replaced Brown Noise.
 - Ambient sound is a native Kotlin foreground service (no new package). Approved: WAKE_LOCK permission; sound starts only while the app is visible, so a focus auto-started while the phone is locked is silent. Files: mono Opus in Ogg, res/raw/ambient_<id>.ogg.
 - Another app takes audio (e.g. YouTube Music): the sound stops. Returning to the app restarts it only if no other audio is playing (owner choice).
+- Each Reset interval or Start over opens a new cycle in History. A mode change keeps the cycle (owner).
+- History cycle card is lean (owner): rounds done, focus time on the right, one line with time range and breaks. No Paused, Waiting, Planned or settings note.
