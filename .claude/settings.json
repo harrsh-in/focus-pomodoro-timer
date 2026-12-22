@@ -9,6 +9,7 @@
     "security-guidance@anthropic-plugin-directory": false,
     "claude-code-setup@anthropic-plugin-directory": false,
     "slack@claude-plugins-official": false,
+    "figma@claude-plugins-official": false,
     "andrej-karpathy-skills@karpathy-skills": true,
     "caveman@caveman": true
   },
@@ -49,6 +50,19 @@
     "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "3"
   },
   "autoMemoryEnabled": false,
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Grep|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/block-grep.sh"
+          }
+        ]
+      }
+    ]
+  },
   "includeGitInstructions": false,
   "awaySummaryEnabled": false,
   "permissionExplainerEnabled": false,
