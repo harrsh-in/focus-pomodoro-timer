@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pomodoro/features/stats/data/stats_repository.dart';
+import 'package:pomodoro/features/timer/data/tag_repository.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../helpers/test_database.dart';
@@ -96,6 +97,20 @@ void main() {
       (25 * 60, 'Coding'),
     ]);
     expect(await repo.dayDetail('2026-12-01'), isEmpty);
+  });
+
+  test('a renamed or deleted tag shows its new state in stats', () async {
+    await addSession(now);
+    final tags = TagRepository(db);
+    await tags.update('coding', name: 'Code', colorHex: 0xFFF87171);
+    expect((await repo.dayDetail('2026-12-13')).single.tagName, 'Code');
+
+    await tags.delete('coding');
+    final s = await repo.load(now);
+    expect(s.intervals.single.tagName, isNull);
+    // The time stays: it moves to "No tag".
+    expect(s.tagBreakdown.single.name, 'No tag');
+    expect(s.todayFocusSec, 25 * 60);
   });
 
   test('streak survives a today without focus but not a gap', () async {

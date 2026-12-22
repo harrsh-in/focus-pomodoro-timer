@@ -56,6 +56,40 @@ class TagRepository {
     });
   }
 
+  /// Renames and recolours a tag. Names stay unique case-insensitively, but
+  /// a tag may change only the case of its own name.
+  Future<WorkTag> update(
+    String id, {
+    required String name,
+    required int colorHex,
+  }) {
+    final trimmed = name.trim();
+    return _db.transaction((txn) async {
+      final taken = await txn.query(
+        'tags',
+        columns: ['id'],
+        where: 'name = ? COLLATE NOCASE AND id != ?',
+        whereArgs: [trimmed, id],
+        limit: 1,
+      );
+      if (taken.isNotEmpty) throw DuplicateTagNameException(trimmed);
+      await txn.update(
+        'tags',
+        {'name': trimmed, 'color_hex': colorHex},
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+      return _fromRow(
+        (await txn.query('tags', where: 'id = ?', whereArgs: [id])).single,
+      );
+    });
+  }
+
+  /// Sessions logged with the tag stay and lose their tag (ON DELETE SET
+  /// NULL).
+  Future<void> delete(String id) =>
+      _db.delete('tags', where: 'id = ?', whereArgs: [id]);
+
   static WorkTag _fromRow(Map<String, Object?> row) => WorkTag(
     id: row['id']! as String,
     name: row['name']! as String,

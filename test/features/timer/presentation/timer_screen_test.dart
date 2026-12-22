@@ -191,6 +191,32 @@ void main() {
     expect(controller.activeTag?.name, 'Coding');
   });
 
+  testWidgets('Manage Tags renames and deletes tags', (tester) async {
+    final controller = await pumpScreen(tester);
+    await tester.tap(find.text('Deep Work'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Manage Tags'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Edit Deep Work'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Writing');
+    await tester.tap(find.text('Save'));
+    await settle(tester);
+    await tester.pumpAndSettle();
+    expect(controller.activeTag?.name, 'Writing');
+    expect(find.text('Writing'), findsWidgets);
+
+    // Deleting the active tag moves the pill to the next tag.
+    await tester.tap(find.byTooltip('Delete Writing'));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete tag "Writing"?'), findsOneWidget);
+    await tester.tap(find.text('Delete'));
+    await settle(tester);
+    await tester.pumpAndSettle();
+    expect(controller.activeTag?.name, 'Coding');
+  });
+
   testWidgets('tag sheet clears the tag with No tag', (tester) async {
     final controller = await pumpScreen(tester);
     await tester.tap(find.text('Deep Work'));

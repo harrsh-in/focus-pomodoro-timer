@@ -245,6 +245,34 @@ class TimerController extends ChangeNotifier {
     return tag;
   }
 
+  /// Renames and recolours a tag. Throws [DuplicateTagNameException] when
+  /// another tag has the name.
+  Future<WorkTag> updateTag(
+    String id, {
+    required String name,
+    required int colorHex,
+  }) async {
+    final tag = await _tagRepository.update(id, name: name, colorHex: colorHex);
+    _tags = [for (final t in _tags) t.id == id ? tag : t];
+    notifyListeners();
+    return tag;
+  }
+
+  /// Deletes a tag. If it was the active one, the first remaining tag
+  /// becomes active, or none when it was the last.
+  Future<void> deleteTag(String id) async {
+    await _tagRepository.delete(id);
+    _tags = [
+      for (final t in _tags)
+        if (t.id != id) t,
+    ];
+    if (_state.activeTagId == id) {
+      await selectTag(_tags.isEmpty ? null : _tags.first.id);
+    } else {
+      notifyListeners();
+    }
+  }
+
   /// Applies new settings. Idle and completed states show a full interval,
   /// so they pick up new durations now; a running or paused interval keeps
   /// its length and the next interval uses the new settings.

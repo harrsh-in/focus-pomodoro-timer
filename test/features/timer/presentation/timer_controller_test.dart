@@ -147,6 +147,43 @@ void main() {
     expect((await savedSnapshot())!.activeTagId, tag.id);
   });
 
+  test('renaming a tag updates the list and the active tag', () async {
+    await controller.init();
+    final tag = await controller.updateTag(
+      'deep-work',
+      name: 'Focus work',
+      colorHex: 0xFF38BDF8,
+    );
+    expect(tag.name, 'Focus work');
+    expect(controller.activeTag?.name, 'Focus work');
+    await expectLater(
+      controller.updateTag('coding', name: 'focus WORK', colorHex: 1),
+      throwsA(isA<DuplicateTagNameException>()),
+    );
+  });
+
+  test('deleting the active tag selects the first remaining tag', () async {
+    await controller.init();
+    await controller.selectTag('study');
+    await controller.deleteTag('reading');
+    expect(controller.activeTag?.id, 'study');
+
+    await controller.deleteTag('study');
+    expect(controller.activeTag?.id, 'deep-work');
+    expect((await savedSnapshot())!.activeTagId, 'deep-work');
+    expect(controller.tags.map((t) => t.id), ['deep-work', 'coding']);
+  });
+
+  test('deleting the last tag leaves no active tag', () async {
+    await controller.init();
+    for (final id in ['deep-work', 'coding', 'study', 'reading']) {
+      await controller.deleteTag(id);
+    }
+    expect(controller.tags, isEmpty);
+    expect(controller.activeTag, isNull);
+    expect((await savedSnapshot())!.activeTagId, isNull);
+  });
+
   test('skip announces the next interval', () async {
     await controller.init();
     await controller.skip();

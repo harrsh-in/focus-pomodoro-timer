@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/widgets/section_header.dart';
 import '../../data/tag_repository.dart';
 import '../../domain/timer_models.dart';
 import '../timer_controller.dart';
@@ -82,12 +83,21 @@ class TagDot extends StatelessWidget {
 Future<void> showTagSelectorSheet(
   BuildContext context,
   TimerController controller,
-) {
-  return showModalBottomSheet<void>(
+) async {
+  // The sheet pops with true to ask for the manage sheet, which opens from
+  // here because the first sheet's own context is gone by then.
+  final manage = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
     builder: (context) => _TagSelectorSheet(controller: controller),
   );
+  if ((manage ?? false) && context.mounted) {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => _ManageTagsSheet(controller: controller),
+    );
+  }
 }
 
 class _TagSelectorSheet extends StatelessWidget {
@@ -149,12 +159,22 @@ class _TagSelectorSheet extends StatelessWidget {
                 onTap: () async {
                   final created = await showDialog<WorkTag>(
                     context: context,
-                    builder: (_) => _NewTagDialog(controller: controller),
+                    builder: (_) => _TagDialog(controller: controller),
                   );
                   if (created != null && context.mounted) {
                     Navigator.of(context).pop();
                   }
                 },
+              ),
+              _SheetRow(
+                leading: Icon(
+                  Icons.edit_outlined,
+                  size: 20,
+                  color: colors.textSecondary,
+                ),
+                label: 'Manage Tags',
+                selected: false,
+                onTap: () => Navigator.of(context).pop(true),
               ),
             ],
           ),
@@ -207,16 +227,117 @@ class _SheetRow extends StatelessWidget {
   }
 }
 
-class _NewTagDialog extends StatefulWidget {
-  const _NewTagDialog({required this.controller});
+/// Rename and recolour sheet: one row per tag with edit and delete.
+class _ManageTagsSheet extends StatelessWidget {
+  const _ManageTagsSheet({required this.controller});
 
   final TimerController controller;
 
   @override
-  State<_NewTagDialog> createState() => _NewTagDialogState();
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final type = AppTypography.of(context);
+    return SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.7,
+        ),
+        child: ListenableBuilder(
+          listenable: controller,
+          builder: (context, _) => ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.only(bottom: 8),
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(
+                  AppTheme.screenPadding,
+                  0,
+                  AppTheme.screenPadding,
+                  0,
+                ),
+                child: SectionHeader('MANAGE TAGS'),
+              ),
+              for (final tag in controller.tags)
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 56),
+                  child: Padding(
+                    padding: const EdgeInsets.only(
+                      left: AppTheme.screenPadding,
+                      right: 8,
+                    ),
+                    child: Row(
+                      children: [
+                        TagDot(color: colors.tag(tag.colorHex)),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Text(tag.name, style: type.bodyPrimary),
+                        ),
+                        IconButton(
+                          onPressed: () => showDialog<WorkTag>(
+                            context: context,
+                            builder: (_) =>
+                                _TagDialog(controller: controller, tag: tag),
+                          ),
+                          tooltip: 'Edit ${tag.name}',
+                          icon: const Icon(Icons.edit_outlined, size: 20),
+                          color: colors.textSecondary,
+                        ),
+                        IconButton(
+                          onPressed: () => _confirmDelete(context, tag),
+                          tooltip: 'Delete ${tag.name}',
+                          icon: const Icon(Icons.delete_outline, size: 20),
+                          color: colors.textSecondary,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _confirmDelete(BuildContext context, WorkTag tag) async {
+    final colors = AppColors.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Delete tag "${tag.name}"?'),
+        content: const Text(
+          'Sessions logged with it stay in your history as "No tag".',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            style: TextButton.styleFrom(foregroundColor: colors.textSecondary),
+            child: const Text('Keep'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: TextButton.styleFrom(foregroundColor: colors.statusDanger),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed ?? false) await controller.deleteTag(tag.id);
+  }
 }
 
-class _NewTagDialogState extends State<_NewTagDialog> {
+/// Creates a tag, or edits [tag] when given.
+class _TagDialog extends StatefulWidget {
+  const _TagDialog({required this.controller, this.tag});
+
+  final TimerController controller;
+  final WorkTag? tag;
+
+  @override
+  State<_TagDialog> createState() => _TagDialogState();
+}
+
+class _TagDialogState extends State<_TagDialog> {
   static const _maxLength = 24;
   static const _palette = [
     0xFFF4F4F5,
@@ -235,8 +356,8 @@ class _NewTagDialogState extends State<_NewTagDialog> {
     'Red',
   ];
 
-  final _nameController = TextEditingController();
-  int _colorHex = _palette[1];
+  late final _nameController = TextEditingController(text: widget.tag?.name);
+  late int _colorHex = widget.tag?.colorHex ?? _palette[1];
   String? _error;
   bool _saving = false;
 
@@ -254,10 +375,14 @@ class _NewTagDialogState extends State<_NewTagDialog> {
     }
     setState(() => _saving = true);
     try {
-      final tag = await widget.controller.createTag(
-        name: name,
-        colorHex: _colorHex,
-      );
+      final existing = widget.tag;
+      final tag = existing == null
+          ? await widget.controller.createTag(name: name, colorHex: _colorHex)
+          : await widget.controller.updateTag(
+              existing.id,
+              name: name,
+              colorHex: _colorHex,
+            );
       if (mounted) Navigator.of(context).pop(tag);
     } on DuplicateTagNameException {
       if (mounted) {
@@ -274,7 +399,7 @@ class _NewTagDialogState extends State<_NewTagDialog> {
     final colors = AppColors.of(context);
     final type = AppTypography.of(context);
     return AlertDialog(
-      title: const Text('New Tag'),
+      title: Text(widget.tag == null ? 'New Tag' : 'Edit Tag'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -320,7 +445,7 @@ class _NewTagDialogState extends State<_NewTagDialog> {
         TextButton(
           onPressed: _saving ? null : _save,
           style: TextButton.styleFrom(foregroundColor: colors.textPrimary),
-          child: const Text('Create'),
+          child: Text(widget.tag == null ? 'Create' : 'Save'),
         ),
       ],
     );
