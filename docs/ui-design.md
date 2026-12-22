@@ -176,8 +176,8 @@ Under the `Stats` title, an `Overview | History` `SegmentedBar`. Overview holds 
 4. **Tag Breakdown Strip:** Segmented horizontal bar (`8dp` height, `4dp` radius) and percentage legend per tag.
 5. **Insights Card (`INSIGHTS`, last on Overview):** up to `3` plain sentences, each hidden until it has enough data (3 complete cycles, 10 intervals, or 14 days, as noted per line). Order: week against week, average cycle length, finish rate, busiest hours, best weekday, skipped breaks, wait before focus, paused time, usual round count. Hidden entirely when none qualify.
 6. **History Tab (last 30 days, newest day first):** Day headers (`Today`, `Yesterday`, date). Each cycle is a card (`bg.surface`, `1dp` `border.subtle`, `12dp` radius, an `ExpansionTile`):
-   - Header `Cycle · 4 of 4 rounds` with the total time on the right (`2h 41m`, start to end). A cycle is listed under the day it started.
-   - Lines: `9:02 AM–11:43 AM · Focus 1h 40m · Breaks 32m · Paused 9m · Waiting 20m` (Paused and Waiting only from a minute), `Planned 2h 10m (+31m)`, and `Settings changed during this cycle` when rounds or lengths changed.
+   - Header `Cycle · 4 of 4 rounds` with the focus time on the right (`1h 40m focus`). A cycle is listed under the day it started. Each Reset interval or Start over opens a new cycle.
+   - One line: `9:02 AM–11:43 AM · Breaks 32m`.
    - Expanded: one row per interval (tag dot for focus, `Round 2 · Focus · Coding`, start–end, then the duration or `Skipped at 3m` / `Stopped at 12m` as text) with a `48dp` delete button.
    - Footer: `Showing the last 30 days. Tap a day on the heatmap for older days.` The delete dialog names the interval (`Delete 25m Coding session (9:00 AM)?`, `Delete skipped short break (9:30 AM)?`; buttons `Delete` and `Keep`). With no rows, one card shows `No focus sessions yet` and a `Start focusing` button that opens the Timer tab.
 

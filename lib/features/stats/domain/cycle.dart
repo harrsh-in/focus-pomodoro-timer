@@ -44,16 +44,6 @@ class Cycle {
             .isEmpty;
   }
 
-  /// Rounds or lengths changed part-way through.
-  bool get settingsChanged {
-    final lengths = <SessionType, Set<int>>{};
-    for (final e in intervals) {
-      (lengths[e.sessionType] ??= {}).add(e.plannedSec);
-    }
-    return intervals.map((e) => e.totalRounds).toSet().length > 1 ||
-        lengths.values.any((l) => l.length > 1);
-  }
-
   int get plannedSec => intervals.fold(0, (sum, e) => sum + e.plannedSec);
 
   int _runSec(bool focus) => intervals
@@ -64,23 +54,6 @@ class Cycle {
   int get focusSec => _runSec(true);
 
   int get breakSec => _runSec(false);
-
-  /// Start to end of each started interval, minus the time it ran.
-  int get pausedSec => intervals
-      .where((e) => e.startedAtMs != null)
-      .fold(0, (sum, e) => sum + pausedSecOf(e));
-
-  /// Gaps between one interval ending and the next starting.
-  int get waitingSec {
-    var total = 0;
-    for (var i = 1; i < intervals.length; i++) {
-      total += math.max(
-        0,
-        (_startOf(intervals[i]) - intervals[i - 1].completedAtMs) ~/ 1000,
-      );
-    }
-    return total;
-  }
 }
 
 /// Seconds a started interval spent paused: its start to end, minus the time

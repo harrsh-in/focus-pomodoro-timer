@@ -71,9 +71,6 @@ void main() {
       expect(c.breakSec, 30 * 60);
       expect(c.wallSec, 130 * 60);
       expect(c.plannedSec, 130 * 60);
-      expect(c.pausedSec, 0);
-      expect(c.waitingSec, 0);
-      expect(c.settingsChanged, isFalse);
     });
 
     test('a cycle with rounds missing is partial', () {
@@ -118,27 +115,12 @@ void main() {
       expect(c.focusSec, (25 + 3 + 25 + 25) * 60);
     });
 
-    test('pauses and gaps are worked out from the stored times', () {
+    test('the span runs from the first start to the last end', () {
       final c = cycleOf([
-        // Ran 25m between 0 and 30: paused 5m.
         entry(SessionType.focus, 1, 0, 30, cycle: 0, run: 25, planned: 25),
-        // 2 minutes pass before the break starts.
         entry(SessionType.shortBreak, 1, 32, 37, cycle: 0),
       ]);
-      expect(c.pausedSec, 5 * 60);
-      expect(c.waitingSec, 2 * 60);
       expect(c.wallSec, 37 * 60);
-    });
-
-    test('changed rounds or lengths mark the cycle', () {
-      final rows = fullCycle();
-      expect(cycleOf(rows).settingsChanged, isFalse);
-      final lengths = [...rows]
-        ..[2] = entry(SessionType.focus, 2, 30, 80, cycle: 0);
-      expect(cycleOf(lengths).settingsChanged, isTrue);
-      final rounds = [...rows]
-        ..[7] = entry(SessionType.longBreak, 4, 115, 130, cycle: 0, total: 6);
-      expect(cycleOf(rounds).settingsChanged, isTrue);
     });
   });
 

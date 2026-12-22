@@ -170,14 +170,8 @@ void main() {
     await tester.pump();
 
     expect(find.text('Cycle · 1 of 4 rounds'), findsOneWidget);
-    expect(find.text('43m'), findsOneWidget);
-    expect(
-      find.text(
-        '9:00 AM–9:43 AM · Focus 28m · Breaks 5m · Paused 5m · Waiting 5m',
-      ),
-      findsOneWidget,
-    );
-    expect(find.text('Planned 55m (-12m)'), findsOneWidget);
+    expect(find.text('28m focus'), findsOneWidget);
+    expect(find.text('9:00 AM–9:43 AM · Breaks 5m'), findsOneWidget);
     expect(
       find.textContaining('Tap a day on the heatmap for older days.'),
       findsOneWidget,
@@ -219,7 +213,7 @@ void main() {
     await tester.pump();
     final node = tester.getSemantics(find.text('Cycle · 1 of 4 rounds'));
     expect(node.label, contains('Cycle · 1 of 4 rounds'));
-    expect(node.label, contains('Planned 25m'));
+    expect(node.label, contains('25m focus'));
     handle.dispose();
   });
 

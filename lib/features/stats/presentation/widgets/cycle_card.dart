@@ -26,21 +26,10 @@ class CycleCard extends StatelessWidget {
     String time(int ms) =>
         formatClock(context, DateTime.fromMillisecondsSinceEpoch(ms));
     final c = cycle;
-    final wall = dur(c.wallSec);
     final header =
         'Cycle · ${c.completedRounds.length} of ${c.totalRounds} rounds';
-    // Short stretches add noise, so Paused and Waiting appear from a minute.
-    final totals = [
-      '${time(c.startMs)}–${time(c.endMs)}',
-      'Focus ${dur(c.focusSec)}',
-      'Breaks ${dur(c.breakSec)}',
-      if (c.pausedSec >= 60) 'Paused ${dur(c.pausedSec)}',
-      if (c.waitingSec >= 60) 'Waiting ${dur(c.waitingSec)}',
-    ].join(' · ');
-    final extra = c.wallSec - c.plannedSec;
-    final planned =
-        'Planned ${dur(c.plannedSec)}'
-        '${extra.abs() >= 60 ? ' (${extra > 0 ? '+' : '-'}${dur(extra.abs())})' : ''}';
+    final totals =
+        '${time(c.startMs)}–${time(c.endMs)} · Breaks ${dur(c.breakSec)}';
 
     return SurfaceCard(
       padding: EdgeInsets.zero,
@@ -61,25 +50,14 @@ class CycleCard extends StatelessWidget {
               Expanded(child: Text(header, style: type.bodyPrimary)),
               const SizedBox(width: 8),
               Text(
-                wall,
+                '${dur(c.focusSec)} focus',
                 style: type.bodyPrimary.copyWith(
                   fontFeatures: AppTypography.tabularFigures,
                 ),
               ),
             ],
           ),
-          subtitle: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(totals, style: type.bodySecondary),
-              Text(planned, style: type.bodySecondary),
-              if (c.settingsChanged)
-                Text(
-                  'Settings changed during this cycle',
-                  style: type.bodySecondary,
-                ),
-            ],
-          ),
+          subtitle: Text(totals, style: type.bodySecondary),
           children: [
             for (final e in c.intervals)
               _IntervalRow(entry: e, onDelete: () => onDelete(e)),
