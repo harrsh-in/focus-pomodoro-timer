@@ -45,13 +45,16 @@ class AmbientSoundService : Service() {
 
     private val noisyReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            // Headphones unplugged: do not jump to the speaker.
-            shutdown()
+            // Headphones unplugged: do not jump to the speaker, and do not
+            // come back on it when Dart syncs again.
+            shutdown(suppress = true)
         }
     }
 
     private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
         when (change) {
+            // Another app took audio for good (YouTube Music). Stop; Dart asks
+            // again when the user returns to this app.
             AudioManager.AUDIOFOCUS_LOSS -> shutdown()
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
                 player?.pause()
@@ -84,7 +87,11 @@ class AmbientSoundService : Service() {
         }
         title = intent.getStringExtra(EXTRA_TITLE) ?: ""
         endsAtEpochMs = intent.getLongExtra(EXTRA_ENDS_AT, 0L)
-        val notification = ProgressNotification.build(this, title, endsAtEpochMs, null)
+        // startForegroundService promises a startForeground call, so the
+        // notification must exist even if the end time has just passed; the
+        // end task then removes it at once.
+        val shownEndsAt = maxOf(endsAtEpochMs, System.currentTimeMillis() + 1000)
+        val notification = ProgressNotification.build(this, title, shownEndsAt, null)
         if (notification == null) {
             stopSelf()
             return START_NOT_STICKY
@@ -134,6 +141,7 @@ class AmbientSoundService : Service() {
         }
         try {
             val newPlayer = MediaPlayer()
+            player = newPlayer
             newPlayer.setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -146,10 +154,19 @@ class AmbientSoundService : Service() {
                 newPlayer.setDataSource(it.fileDescriptor, it.startOffset, it.length)
             }
             newPlayer.isLooping = true
-            newPlayer.prepare()
-            player = newPlayer
-            applyVolume()
-            newPlayer.start()
+            // Prepared off the main thread; a newer player may have replaced
+            // this one by then.
+            newPlayer.setOnPreparedListener {
+                if (player === it) {
+                    applyVolume()
+                    it.start()
+                }
+            }
+            newPlayer.setOnErrorListener { failed, _, _ ->
+                if (player === failed) shutdown()
+                true
+            }
+            newPlayer.prepareAsync()
             if (!receiverRegistered) {
                 registerReceiver(noisyReceiver, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
                 receiverRegistered = true
@@ -211,7 +228,10 @@ class AmbientSoundService : Service() {
      * main thread, so a Dart cancel of the notification right after is
      * handled after this.
      */
-    fun shutdown(removeNotification: Boolean = false) {
+    fun shutdown(removeNotification: Boolean = false, suppress: Boolean = false) {
+        // Headphones unplugged: stay stopped for this interval instead of
+        // restarting on the next sync.
+        if (suppress) suppressedEndsAt = endsAtEpochMs
         if (instance === this) instance = null
         handler.removeCallbacks(endTask)
         stopPlayer()
@@ -253,6 +273,11 @@ class AmbientSoundService : Service() {
 
         private var instance: AmbientSoundService? = null
 
+        // End time of an interval whose sound was stopped by a headphone
+        // unplug; syncs for it are ignored, so it never jumps to the speaker.
+        // Reset when Dart stops the sound (pause, end, reset).
+        private var suppressedEndsAt = 0L
+
         val isRunning: Boolean get() = instance != null
 
         /**
@@ -262,9 +287,11 @@ class AmbientSoundService : Service() {
         fun sync(context: Context, sound: String?, volume: Int, endsAtEpochMs: Long?, title: String) {
             val running = instance
             if (sound == null || endsAtEpochMs == null || endsAtEpochMs <= System.currentTimeMillis()) {
+                suppressedEndsAt = 0L
                 running?.shutdown()
                 return
             }
+            if (endsAtEpochMs == suppressedEndsAt) return
             if (running != null) {
                 running.title = title
                 running.applySettings(sound, volume, endsAtEpochMs)

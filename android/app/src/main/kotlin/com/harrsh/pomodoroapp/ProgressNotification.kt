@@ -39,7 +39,7 @@ object ProgressNotification {
                 "show" -> {
                     show(
                         appContext,
-                        title = call.argument<String>("title")!!,
+                        title = call.argument<String>("title") ?: "",
                         endsAtEpochMs = call.argument<Number>("endsAtEpochMs")?.toLong(),
                         pausedRemainingMs = call.argument<Number>("remainingMs")?.toLong(),
                     )

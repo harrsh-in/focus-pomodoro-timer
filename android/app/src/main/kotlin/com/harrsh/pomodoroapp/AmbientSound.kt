@@ -57,6 +57,7 @@ object AmbientSound {
         if (resId == 0) return
         try {
             val player = MediaPlayer()
+            preview = player
             player.setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -68,9 +69,12 @@ object AmbientSound {
             }
             val level = volume / 100f
             player.setVolume(level, level)
-            player.prepare()
-            player.start()
-            preview = player
+            player.setOnPreparedListener { if (preview === it) it.start() }
+            player.setOnErrorListener { failed, _, _ ->
+                if (preview === failed) release()
+                true
+            }
+            player.prepareAsync()
             handler.postDelayed(stopPreview, PREVIEW_MS)
         } catch (e: Exception) {
             release()
