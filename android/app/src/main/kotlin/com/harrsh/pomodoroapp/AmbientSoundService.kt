@@ -59,9 +59,11 @@ class AmbientSoundService : Service() {
     private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
         when (change) {
             // Another app took audio for good (YouTube Music). Stop; Dart asks
-            // again when the user returns to this app.
+            // again when the user returns to this app, and the sound restarts
+            // only if nothing else is playing then.
             AudioManager.AUDIOFOCUS_LOSS -> {
                 Log.i(TAG, "Stopped: another app took audio")
+                focusLostEndsAt = endsAtEpochMs
                 shutdown()
             }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
@@ -291,6 +293,10 @@ class AmbientSoundService : Service() {
         // Reset when Dart stops the sound (pause, end, reset).
         private var suppressedEndsAt = 0L
 
+        // Interval whose sound stopped because another app took audio; it
+        // restarts only when nothing else plays.
+        private var focusLostEndsAt = 0L
+
         val isRunning: Boolean get() = instance != null
 
         /**
@@ -301,10 +307,16 @@ class AmbientSoundService : Service() {
             val running = instance
             if (sound == null || endsAtEpochMs == null || endsAtEpochMs <= System.currentTimeMillis()) {
                 suppressedEndsAt = 0L
+                focusLostEndsAt = 0L
                 running?.shutdown()
                 return
             }
             if (endsAtEpochMs == suppressedEndsAt) return
+            if (running == null && endsAtEpochMs == focusLostEndsAt &&
+                (context.getSystemService(Context.AUDIO_SERVICE) as AudioManager).isMusicActive
+            ) {
+                return
+            }
             if (running != null) {
                 running.title = title
                 running.applySettings(sound, volume, endsAtEpochMs)
