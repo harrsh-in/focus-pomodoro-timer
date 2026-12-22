@@ -39,6 +39,6 @@ Accessible
 Works with TalkBack. It announces when sessions start and finish, without reading out every second. It also respects your phone's reduce-motion setting.
 
 Private by design
-No account, no ads, no tracking. Your sessions and settings stay on your phone.
+No account, no ads. Your sessions, tags and settings stay on your phone. If you agree when the app first asks, it shares anonymous usage data and crash reports to help fix bugs and improve features, with no personal data. You can change your answer anytime in Settings.
 
 Focus for a while, rest, and do it again.

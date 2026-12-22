@@ -1,3 +1,4 @@
 New: a home screen widget with a live countdown and a Pause, Resume and Start button. It works even after you close the app.
 New: Pause and Resume buttons on the timer notification.
 Changed: auto-start now stops after each full cycle, so the timer never runs on for hours by itself. Sessions that finished while you were away are still saved.
+New: the app asks once if you want to share anonymous usage data and crash reports. No personal data. Change it anytime in Settings.

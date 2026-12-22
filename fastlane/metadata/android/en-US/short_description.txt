@@ -1,1 +1,1 @@
-A calm Pomodoro timer that keeps you focused. No ads, no accounts, all offline.
+A calm Pomodoro timer that keeps you focused. No ads, no accounts, works offline.

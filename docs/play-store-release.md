@@ -33,6 +33,32 @@ but that takes days.
 Without `android/key.properties`, release builds fall back to the debug key and
 print a warning. Play rejects debug-signed bundles.
 
+## 1b. One-time per machine: Firebase config
+
+Analytics and crash reports use Firebase. The build needs
+`android/app/google-services.json`, which is gitignored.
+
+1. In the [Firebase console](https://console.firebase.google.com), create a
+   project and add an Android app with package `com.harrsh.pomodoroapp`.
+2. Download `google-services.json` and put it in `android/app/`.
+3. Keep **Google Analytics** on for the project. In the console open
+   Analytics > **View more in Google Analytics** > Admin > **Data collection
+   and modification** > **Data collection**, and keep Google signals off. In
+   **Data retention**, set how long event data is kept.
+4. To see event values in reports, register custom dimensions (Firebase
+   console > Analytics > Custom definitions, event scope): `name`, `value`,
+   `type`.
+5. Events and crashes are not sent from debug builds, or before the user says
+   yes on first launch. To test, use `flutter run --release`, tap **Share**
+   and open Analytics > DebugView after
+   `adb shell setprop debug.firebase.analytics.app com.harrsh.pomodoroapp`.
+
+Events: `screen_view`, `timer_start`, `timer_pause`, `timer_resume`,
+`timer_reset`, `timer_skip`, `rounds_reset`, `session_type_select`,
+`session_complete`, `tag_created`, `setting_changed`. Never add tag names,
+free text or any user id to an event. Update `docs/privacy-policy.md` if the
+data sent changes.
+
 ## 2. Every release: build the bundle
 
 1. Bump `version` in `pubspec.yaml`. The number after `+` is the Android
@@ -102,7 +128,8 @@ complete before you can publish:
 | Ads | No, the app does not contain ads. |
 | Content rating | Run the questionnaire: category **Utility/Productivity**, answer No to all content questions. Expected: Everyone / PEGI 3. |
 | Target audience | 18 and over (or 13+). Do not include under-13 unless you want the Families policy requirements. |
-| Data safety | No data collected, no data shared. No account creation. |
+| Data safety | Data is collected (Firebase Analytics and Crashlytics). Declare: **App activity > App interactions**, **App info and performance > Crash logs** and **Diagnostics**, **Device or other IDs** (Firebase installation IDs). Purpose: **Analytics**. Not shared (Google acts as a processor for the app). All optional: the app asks on first launch and sends nothing until the user says yes; it can be changed in Settings. Encrypted in transit: yes. No account, so no deletion request path. Compare with Google's current Firebase disclosure guidance before you submit. |
+| Advertising ID | Select **No**. The manifest removes `AD_ID` and the ad-services permissions. |
 | Exact alarm permission | No declaration: the app uses `SCHEDULE_EXACT_ALARM`, not `USE_EXACT_ALARM` (Play restricts that to alarm-clock and calendar apps). On Android 14+ it is not pre-granted; the app asks for **Alarms & reminders** after notification permission on the first **Start**, and falls back to inexact alarms if denied. |
 | Foreground service | Declare type **Media playback** (`FOREGROUND_SERVICE_MEDIA_PLAYBACK`). Use: plays the user's chosen ambient sound while a focus interval runs, also with the screen off; it stops at the interval's end. It starts only while the app is open, from a visible Start. Add a short screen recording of Settings > Background Sound and a focus run with the screen off if Play asks for a video. |
 | Government apps / Financial features / Health | Not applicable / None. |
@@ -153,6 +180,7 @@ into Play Console, so the two stay in sync:
 ## 6. After launch
 
 - Watch **Android vitals** (crashes, ANRs) and the **Pre-launch report**.
+  Also watch Firebase Crashlytics (crashes) and Analytics (feature use).
 - For each update: bump `version` (section 2), build, upload to Internal
   testing, smoke test, then promote the same release to Production.
 - Regenerate chimes with `python3 tool/generate_chimes.py`. It writes both
