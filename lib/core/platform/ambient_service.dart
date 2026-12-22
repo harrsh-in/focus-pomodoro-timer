@@ -4,16 +4,10 @@ import 'package:flutter/services.dart';
 /// (AmbientSoundService.kt) so it continues with the screen off or the app
 /// swiped away, and ends by itself when the interval does.
 ///
-/// The sounds are CC0 recordings from freesound.org, trimmed, looped at the
-/// seam and encoded as mono OGG in android/app/src/main/res/raw/`ambient_` plus the id:
-///   rain         deadrobotmusic, "Looping Rain On Skylight Foley Texture"
-///                https://freesound.org/people/deadrobotmusic/sounds/663947/
-///   stream       VKProduktion, "Creek 06 (loop)"
-///                https://freesound.org/people/VKProduktion/sounds/231536/
-///   forest       VKProduktion, "Forest_Birds (loop) 02"
-///                https://freesound.org/people/VKProduktion/sounds/231537/
-///   brown_noise  georgedyer, "01 Brown Noise"
-///                https://freesound.org/s/171552/
+/// The sounds are recordings supplied by the owner (CC0 or owned), cut to a
+/// loop, crossfaded at the seam, levelled to about -23 LUFS and encoded as
+/// mono Opus in Ogg in android/app/src/main/res/raw/`ambient_` plus the id:
+/// rain, stream, forest (birds) and wind.
 class AmbientService {
   static const _channel = MethodChannel('com.harrsh.pomodoroapp/ambient');
 
@@ -24,7 +18,7 @@ class AmbientService {
     'rain': 'Rain',
     'stream': 'Stream',
     'forest': 'Forest',
-    'brown_noise': 'Brown Noise',
+    'wind': 'Wind',
     noneId: 'None',
   };
 
