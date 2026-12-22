@@ -55,10 +55,12 @@ class WeeklyFocusChart extends StatelessWidget {
                     textAlign: TextAlign.center,
                     maxLines: 1,
                     overflow: TextOverflow.clip,
+                    // Weight as well as colour marks today.
                     style: type.captionMono.copyWith(
                       color: i == days.length - 1
                           ? colors.textPrimary
                           : colors.textSecondary,
+                      fontWeight: i == days.length - 1 ? FontWeight.w600 : null,
                     ),
                   ),
                 ),

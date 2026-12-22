@@ -9,7 +9,8 @@ typedef SettingRange = ({int min, int max, int step});
 
 class SettingsController extends ChangeNotifier {
   SettingsController(this._repository, this._audio)
-    : _settings = _repository.load();
+    : _settings = _repository.load(),
+      themeMode = ValueNotifier(_repository.loadThemeMode());
 
   static const SettingRange focusMinutes = (min: 5, max: 90, step: 5);
   static const SettingRange shortBreakMinutes = (min: 1, max: 30, step: 1);
@@ -21,6 +22,14 @@ class SettingsController extends ChangeNotifier {
   TimerSettings _settings;
 
   TimerSettings get settings => _settings;
+
+  /// Separate from [settings] so a theme change never reaches the timer.
+  final ValueNotifier<ThemeMode> themeMode;
+
+  Future<void> setThemeMode(ThemeMode mode) {
+    themeMode.value = mode;
+    return _repository.saveThemeMode(mode);
+  }
 
   Future<void> update(TimerSettings next) {
     _settings = next;

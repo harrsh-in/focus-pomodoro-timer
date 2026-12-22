@@ -88,6 +88,8 @@ void main() {
   });
 
   test('cold start records an interval that finished while closed', () async {
+    var recorded = 0;
+    controller.sessionRecorded.listen((_) => recorded++);
     final end = now.subtract(const Duration(hours: 1));
     await TimerSnapshotRepository(db).save(
       TimerState(
@@ -114,6 +116,9 @@ void main() {
     expect(sessions.single['tag_id'], 'coding');
     expect(sessions.single['completed_at_ms'], end.millisecondsSinceEpoch);
     expect((await savedSnapshot())!.status, TimerStatus.completed);
+
+    await Future<void>.delayed(Duration.zero);
+    expect(recorded, 1);
   });
 
   test('reopening after completion does not record it twice', () async {

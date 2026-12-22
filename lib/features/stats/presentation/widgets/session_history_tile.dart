@@ -7,6 +7,13 @@ import '../../../../core/utils/time_formatter.dart';
 import '../../../timer/presentation/widgets/tag_selector_sheet.dart';
 import '../../data/stats_repository.dart';
 
+/// Time of day in the phone's 12 or 24 hour format.
+String formatClock(BuildContext context, DateTime time) =>
+    MaterialLocalizations.of(context).formatTimeOfDay(
+      TimeOfDay.fromDateTime(time),
+      alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+    );
+
 class SessionHistoryTile extends StatelessWidget {
   const SessionHistoryTile({
     super.key,
@@ -22,13 +29,6 @@ class SessionHistoryTile extends StatelessWidget {
     final colors = AppColors.of(context);
     final type = AppTypography.of(context);
     final end = DateTime.fromMillisecondsSinceEpoch(entry.completedAtMs);
-    final start = end.subtract(Duration(seconds: entry.durationSec));
-    final localizations = MaterialLocalizations.of(context);
-    final use24h = MediaQuery.alwaysUse24HourFormatOf(context);
-    String time(DateTime t) => localizations.formatTimeOfDay(
-      TimeOfDay.fromDateTime(t),
-      alwaysUse24HourFormat: use24h,
-    );
     final tagColor = entry.tagColorHex;
 
     return ConstrainedBox(
@@ -55,7 +55,7 @@ class SessionHistoryTile extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
                 Text(
-                  '${time(start)} – ${time(end)}',
+                  '${formatClock(context, entry.start)} – ${formatClock(context, end)}',
                   style: type.bodySecondary.copyWith(
                     fontFeatures: AppTypography.tabularFigures,
                   ),

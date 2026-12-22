@@ -119,6 +119,19 @@ class _TagSelectorSheet extends StatelessWidget {
                 ),
                 child: Text('TAG', style: type.headingSection),
               ),
+              _SheetRow(
+                leading: Icon(
+                  Icons.label_off_outlined,
+                  size: 20,
+                  color: colors.textSecondary,
+                ),
+                label: 'No tag',
+                selected: controller.state.activeTagId == null,
+                onTap: () {
+                  controller.selectTag(null);
+                  Navigator.of(context).pop();
+                },
+              ),
               for (final tag in controller.tags)
                 _SheetRow(
                   leading: TagDot(color: colors.tag(tag.colorHex)),

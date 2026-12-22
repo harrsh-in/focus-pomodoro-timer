@@ -31,6 +31,11 @@ class HistoryEntry {
   final int completedAtMs;
   final String localDayKey;
 
+  /// End minus length. Pauses are not stored yet, so this is an estimate.
+  DateTime get start => DateTime.fromMillisecondsSinceEpoch(
+    completedAtMs - durationSec * Duration.millisecondsPerSecond,
+  );
+
   const HistoryEntry({
     required this.id,
     required this.tagName,

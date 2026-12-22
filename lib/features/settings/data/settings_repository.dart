@@ -1,3 +1,4 @@
+import 'package:material_ui/material_ui.dart' show ThemeMode;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../timer/domain/timer_models.dart';
@@ -18,6 +19,7 @@ class SettingsRepository {
   static const _keepScreenAwake = 'settings.keep_screen_awake';
   static const _hapticsEnabled = 'settings.haptics_enabled';
   static const _chimeId = 'settings.chime_id';
+  static const _themeMode = 'settings.theme_mode';
 
   TimerSettings load() {
     const d = TimerSettings();
@@ -35,6 +37,14 @@ class SettingsRepository {
       chimeId: _prefs.getString(_chimeId) ?? d.chimeId,
     );
   }
+
+  /// Kept apart from [TimerSettings]: the theme never affects the timer.
+  ThemeMode loadThemeMode() =>
+      ThemeMode.values.asNameMap()[_prefs.getString(_themeMode)] ??
+      ThemeMode.system;
+
+  Future<void> saveThemeMode(ThemeMode mode) =>
+      _prefs.setString(_themeMode, mode.name);
 
   Future<void> save(TimerSettings s) async {
     await Future.wait([

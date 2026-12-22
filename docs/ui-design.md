@@ -97,7 +97,7 @@ All foreground/background pairs follow WCAG 2.1 contrast standards (`>= 4.5:1` f
 2. Avoid pure `#FFFFFF` on `#09090B` to prevent OLED halation/bloom. Use `#FAFAFA` (`19.1:1`).
 
 ### Light Theme
-The app follows the system setting (`ThemeMode.system`). Widgets read tokens through `AppColors.of(context)`, never a fixed palette. Same roles, light values:
+The theme is the user's choice in Settings > Appearance: `Dark`, `Light` or `System` (default, follows the phone). Widgets read tokens through `AppColors.of(context)`, never a fixed palette. Same roles, light values:
 
 | Token | Hex | Paired Surface | Contrast Ratio |
 | :--- | :--- | :--- | :--- |
@@ -147,8 +147,8 @@ Use a clean sans-serif typeface (such as **Inter** or system **Roboto**) with ta
 ## 6. Screen-by-Screen Specifications
 
 ### Screen 1: Timer (Home)
-1. **Top Mode Segmented Control (`48dp` height, `bg.surface`, `12dp` radius):** Three tabs (`Focus`, `Short Break`, `Long Break`). Active tab uses `bg.surfaceElevated`, `1dp` `border.interactive`, and `text.primary`; the active indicator slides between tabs (`250ms`, ease-out) with no ripple.
-2. **Active Tag Selector (`48dp` touch target, `16dp` below mode bar):** Pill (`bg.surface`, `1dp` `border.subtle`, `999dp` radius) displaying an `8dp` tag dot, tag label, and chevron. Opens a bottom sheet with preset tags (`Deep Work`, `Coding`, `Study`, `Reading`) and `+ New Tag`.
+1. **Top Mode Segmented Control (`48dp` height, `bg.surface`, `12dp` radius):** Three tabs (`Focus`, `Short Break`, `Long Break`). Active tab uses `bg.surfaceElevated`, `1dp` `border.interactive`, and `text.primary`; the active indicator slides between tabs (`250ms`, ease-out) with no ripple. While the timer runs the bar is disabled and unselected labels use `border.interactive`. This shared `SegmentedBar<T>` (optional icon per tab) is also used for the theme choice.
+2. **Active Tag Selector (`48dp` touch target, `16dp` below mode bar):** Pill (`bg.surface`, `1dp` `border.subtle`, `999dp` radius) displaying an `8dp` tag dot, tag label, and chevron. Opens a bottom sheet with `No tag`, preset tags (`Deep Work`, `Coding`, `Study`, `Reading`) and `+ New Tag`.
 3. **Hero Circular Progress Ring (adaptive, `200–320dp` square; reference size `260dp`):**
    - Size: the largest square that fits the content width and the height left by the other controls, capped at `320dp`. Width is a hard limit; below `200dp` of available height the screen scrolls instead of shrinking further.
    - Layout: mode bar and tag pill stay at the top; ring and controls are vertically centered in the remaining space.
@@ -157,24 +157,25 @@ Use a clean sans-serif typeface (such as **Inter** or system **Roboto**) with ta
    - Progress arc: `6dp` rounded-cap stroke in `accent.focus` (`#F4F4F5`) during Focus and `accent.break` (`#38BDF8`) during Break.
    - Center stack: `display.timer` countdown (`25:00`) in `text.primary` and `caption.mono` round label (`ROUND 1 OF 4`) in `text.secondary`.
 4. **Controls (`32dp` below ring):**
-   - Left `Reset` (`48dp × 48dp` circle, `bg.surface`, `1dp` `border.subtle`).
+   - Left `Reset interval` while an interval is in progress, `Start over` (back to round 1, asks first) when the interval is at its full length (`48dp × 48dp` circle, `bg.surface`, `1dp` `border.subtle`). Tooltip and TalkBack text follow the label.
    - Center primary pill (`148dp × 56dp`, `999dp` radius): solid `accent.focus` with `accent.focusOnFill` label when idle/paused; switches to `bg.surfaceElevated` with `1dp` `border.interactive` and `text.primary` label (`Pause`) while running.
    - Right `Skip` (`48dp × 48dp` circle, `bg.surface`, `1dp` `border.subtle`).
 
 ### Screen 2: Stats & History
-1. **Top KPI Strip:** Three equal cards (`Today` focused duration, `Sessions` completed, `Streak` days) with tabular figures.
-2. **7-Day Focus Bar Chart Card (`180dp` height):** Vertical bars (`16dp` width, `4dp` top radius) for `Mon–Sun`; today uses `accent.focus`, prior days use `border.interactive` (`#63636B`, `3.34:1` UI contrast), zero-minute days render a `4dp` dot, plus a dashed daily target line.
+1. **Top KPI Strip:** Three equal cards (`Focus today` duration, `Sessions today` completed, `Streak` days) with tabular figures. Section titles (`LAST 7 DAYS`, `BY TAG`, `HISTORY`) are TalkBack headings. Stats reload when a session is recorded and when the app resumes while Stats is open.
+2. **7-Day Focus Bar Chart Card (`180dp` height):** Vertical bars (`16dp` width, `4dp` top radius) for the last 7 days ending today (rolling, not `Mon–Sun`); today uses `accent.focus` and a `600` weight label (not colour alone), prior days use `border.interactive` (`#63636B`, `3.34:1` UI contrast), zero-minute days render a `4dp` dot, plus a dashed daily target line.
 3. **Tag Breakdown Strip:** Segmented horizontal bar (`8dp` height, `4dp` radius) and percentage legend per tag.
-4. **Session History Log:** Grouped by day (`Today`, `Yesterday`, date), showing tag dot + name + time window on the left and duration + `48dp × 48dp` delete button on the right.
+4. **Session History Log:** Grouped by day (`Today`, `Yesterday`, date), showing tag dot + name + time window on the left and duration + `48dp × 48dp` delete button on the right. The delete dialog names the session (`Delete 25m Coding session (9:00 AM)?`, buttons `Delete` and `Keep`). With no sessions, one card shows `No focus sessions yet` and a `Start focusing` button that opens the Timer tab.
 
 ### Screen 3: Settings
 Grouped list cards (`bg.surface`, `1dp` `border.subtle`, `12dp` radius, `>= 56dp` row height):
-- **Intervals:** `Focus Duration` (`5–90m`, default `25m`), `Short Break` (`1–30m`, default `5m`), `Long Break` (`5–60m`, default `15m`), `Rounds per Cycle` (`2–8`, default `4`).
+- **Intervals:** `Focus Duration` (`5–90m`, default `25m`), `Short Break` (`1–30m`, default `5m`), `Long Break` (`5–60m`, default `15m`), `Rounds per Cycle` (`2–8`, default `4`). A note below says `Changes apply from the next interval.`
 - **Automation & Display:** `Auto-start Breaks`, `Auto-start Focus`, `Keep Screen Awake` (while timer runs).
-- **Feedback:** `Completion Chime` (`Soft Bell`, `Woodblock`, `Digital Pulse`, `None` with tap preview) and `Haptic Feedback`.
+- **Feedback:** `Completion Chime` (`Soft Bell`, `Woodblock`, `Digital Pulse`, `None`; a tap selects and previews) and `Haptic Feedback`.
+- **Appearance:** `SegmentedBar` with `Dark`, `Light`, `System` (icon and label, `48dp`; TalkBack reads `Dark theme`, `Light theme`, `System theme`).
 
 ---
 
 ## 7. Motion & Accessibility Requirements
 - **Reduced Motion:** Respect `MediaQuery.disableAnimationsOf(context)` and snap progress/color changes immediately when animations are disabled.
-- **Screen Readers (TalkBack):** Never announce per-second ticks. Announce only state changes (e.g., `"Focus timer started"`, `"Focus session complete"`), and provide explicit labels on icon-only controls (`Reset`, `Skip`, `Delete`).
+- **Screen Readers (TalkBack):** Never announce per-second ticks. Announce only state changes (e.g., `"Focus timer started"`, `"Focus session complete"`), and provide explicit labels on icon-only controls (`Reset interval` or `Start over`, `Skip`, `Delete`).

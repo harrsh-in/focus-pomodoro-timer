@@ -8,10 +8,10 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/time_formatter.dart';
+import '../../../core/widgets/segmented_bar.dart';
 import '../domain/timer_models.dart';
 import 'timer_controller.dart';
 import 'widgets/circular_timer_ring.dart';
-import 'widgets/mode_segmented_bar.dart';
 import 'widgets/tag_selector_sheet.dart';
 
 class TimerScreen extends StatefulWidget {
@@ -24,6 +24,12 @@ class TimerScreen extends StatefulWidget {
 }
 
 class _TimerScreenState extends State<TimerScreen> {
+  static const _modeItems = [
+    SegmentedBarItem(value: SessionType.focus, label: 'Focus'),
+    SegmentedBarItem(value: SessionType.shortBreak, label: 'Short Break'),
+    SegmentedBarItem(value: SessionType.longBreak, label: 'Long Break'),
+  ];
+
   StreamSubscription<String>? _announcements;
 
   @override
@@ -72,7 +78,8 @@ class _TimerScreenState extends State<TimerScreen> {
                     ),
                     child: Column(
                       children: [
-                        ModeSegmentedBar(
+                        SegmentedBar<SessionType>(
+                          items: _modeItems,
                           selected: state.sessionType,
                           onSelected: isRunning
                               ? null
@@ -211,7 +218,7 @@ class _Controls extends StatelessWidget {
       children: [
         _CircleButton(
           icon: Icons.replay,
-          label: 'Reset',
+          label: controller.isAtIntervalStart ? 'Start over' : 'Reset interval',
           onPressed: !controller.canReset
               ? null
               : controller.isAtIntervalStart

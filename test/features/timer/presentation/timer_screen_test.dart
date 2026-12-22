@@ -50,7 +50,7 @@ void main() {
   testWidgets('reset is disabled at the start of round 1', (tester) async {
     final controller = await pumpScreen(tester);
     expect(controller.canReset, isFalse);
-    await tester.tap(find.bySemanticsLabel('Reset'));
+    await tester.tap(find.bySemanticsLabel('Start over'));
     await tester.pumpAndSettle();
     expect(find.text('Start over?'), findsNothing);
   });
@@ -61,29 +61,27 @@ void main() {
     await controller.skip();
     await controller.startOrResume();
     await settle(tester);
-    await tester.tap(find.bySemanticsLabel('Reset'));
+    await tester.tap(find.bySemanticsLabel('Reset interval'));
     await settle(tester);
     expect(find.text('Start over?'), findsNothing);
     expect(controller.state.status, TimerStatus.idle);
     expect(find.text('ROUND 2 OF 4'), findsOneWidget);
   });
 
-  testWidgets('reset at 0 asks, then starts over from round 1', (
-    tester,
-  ) async {
+  testWidgets('reset at 0 asks, then starts over from round 1', (tester) async {
     final controller = await pumpScreen(tester);
     await controller.skip();
     await controller.skip();
     await settle(tester);
     expect(find.text('ROUND 2 OF 4'), findsOneWidget);
 
-    await tester.tap(find.bySemanticsLabel('Reset'));
+    await tester.tap(find.bySemanticsLabel('Start over'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(find.text('ROUND 2 OF 4'), findsOneWidget);
 
-    await tester.tap(find.bySemanticsLabel('Reset'));
+    await tester.tap(find.bySemanticsLabel('Start over'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Start over'));
     await settle(tester);
@@ -95,7 +93,7 @@ void main() {
 
   testWidgets('long-pressing a control shows its name', (tester) async {
     await pumpScreen(tester);
-    for (final label in ['Reset', 'Skip', 'Start']) {
+    for (final label in ['Start over', 'Skip', 'Start']) {
       await tester.longPress(find.bySemanticsLabel(label));
       await tester.pumpAndSettle();
       expect(find.text(label), findsNWidgets(label == 'Start' ? 2 : 1));
@@ -117,6 +115,17 @@ void main() {
     await tester.tap(find.text('Coding'));
     await tester.pumpAndSettle();
     expect(controller.activeTag?.name, 'Coding');
+  });
+
+  testWidgets('tag sheet clears the tag with No tag', (tester) async {
+    final controller = await pumpScreen(tester);
+    await tester.tap(find.text('Deep Work'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('No tag'));
+    await settle(tester);
+    await tester.pumpAndSettle();
+    expect(controller.activeTag, isNull);
+    expect(find.text('No tag'), findsOneWidget);
   });
 
   // Small, common and large phones; font scales up to Android's 2.0 max.
@@ -177,7 +186,7 @@ void main() {
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
       await expectLater(tester, meetsGuideline(textContrastGuideline));
-      expect(find.bySemanticsLabel('Reset'), findsOneWidget);
+      expect(find.bySemanticsLabel('Start over'), findsOneWidget);
       expect(find.bySemanticsLabel('Skip'), findsOneWidget);
       handle.dispose();
     });

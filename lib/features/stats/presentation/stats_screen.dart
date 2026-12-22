@@ -4,6 +4,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/time_formatter.dart';
+import '../../../core/widgets/section_header.dart';
 import '../../timer/presentation/widgets/tag_selector_sheet.dart';
 import '../data/stats_repository.dart';
 import 'stats_controller.dart';
@@ -15,10 +16,14 @@ class StatsScreen extends StatelessWidget {
     super.key,
     required this.controller,
     required this.dailyTarget,
+    required this.onStartFocusing,
   });
 
   final StatsController controller;
   final Duration dailyTarget;
+
+  /// Empty-state action: switches to the Timer tab.
+  final VoidCallback onStartFocusing;
 
   @override
   Widget build(BuildContext context) {
@@ -51,7 +56,7 @@ class StatsScreen extends StatelessWidget {
           children: [
             Expanded(
               child: _KpiCard(
-                label: 'Today',
+                label: 'Focus today',
                 value: formatDuration(Duration(seconds: summary.todayFocusSec)),
                 spokenValue: spokenDuration(
                   Duration(seconds: summary.todayFocusSec),
@@ -61,7 +66,7 @@ class StatsScreen extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
               child: _KpiCard(
-                label: 'Sessions',
+                label: 'Sessions today',
                 value: '${summary.todaySessions}',
               ),
             ),
@@ -85,8 +90,8 @@ class StatsScreen extends StatelessWidget {
           children: [
             Row(
               children: [
-                Expanded(
-                  child: Text('LAST 7 DAYS', style: type.headingSection),
+                const Expanded(
+                  child: SectionHeader('LAST 7 DAYS', bottomPadding: 0),
                 ),
                 Text(
                   'Target ${formatDuration(dailyTarget)}',
@@ -110,18 +115,12 @@ class StatsScreen extends StatelessWidget {
         _Card(child: _TagBreakdown(totals: summary.tagBreakdown)),
       ],
       const SizedBox(height: 24),
-      Text('HISTORY', style: type.headingSection),
-      const SizedBox(height: 8),
       if (summary.history.isEmpty)
-        Padding(
-          padding: EdgeInsets.symmetric(vertical: 24),
-          child: Text(
-            'Completed focus sessions will appear here.',
-            style: type.bodySecondary,
-          ),
-        )
-      else
+        _EmptyState(onStartFocusing: onStartFocusing)
+      else ...[
+        const SectionHeader('HISTORY'),
         ..._history(context, summary.history),
+      ],
     ];
   }
 
@@ -163,7 +162,11 @@ class StatsScreen extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete session?'),
+        title: Text(
+          'Delete ${formatDuration(Duration(seconds: entry.durationSec))} '
+          '${entry.tagName == null ? '' : '${entry.tagName} '}session '
+          '(${formatClock(context, entry.start)})?',
+        ),
         content: const Text(
           'This removes it from your stats. It cannot be undone.',
         ),
@@ -171,7 +174,7 @@ class StatsScreen extends StatelessWidget {
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
             style: TextButton.styleFrom(foregroundColor: colors.textSecondary),
-            child: const Text('Cancel'),
+            child: const Text('Keep'),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
@@ -182,6 +185,37 @@ class StatsScreen extends StatelessWidget {
       ),
     );
     if (confirmed ?? false) await controller.deleteSession(entry.id);
+  }
+}
+
+class _EmptyState extends StatelessWidget {
+  const _EmptyState({required this.onStartFocusing});
+
+  final VoidCallback onStartFocusing;
+
+  @override
+  Widget build(BuildContext context) {
+    final type = AppTypography.of(context);
+    return _Card(
+      child: SizedBox(
+        width: double.infinity,
+        child: Column(
+          children: [
+            Text('No focus sessions yet', style: type.bodyPrimary),
+            const SizedBox(height: 4),
+            Text(
+              'Finished sessions will show up here.',
+              style: type.bodySecondary,
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: onStartFocusing,
+              child: const Text('Start focusing'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -265,8 +299,7 @@ class _TagBreakdown extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('BY TAG', style: type.headingSection),
-        const SizedBox(height: 12),
+        const SectionHeader('BY TAG', bottomPadding: 12),
         ExcludeSemantics(
           child: ClipRRect(
             borderRadius: BorderRadius.circular(4),

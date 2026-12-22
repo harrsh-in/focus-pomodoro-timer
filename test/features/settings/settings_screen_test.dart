@@ -72,6 +72,31 @@ void main() {
     expect(audio.played, ['woodblock']);
   });
 
+  testWidgets('theme control saves the choice and reports selection', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final controller = await pumpSettings(tester);
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('System theme')),
+      matchesSemantics(
+        label: 'System theme',
+        isButton: true,
+        isSelected: true,
+        isEnabled: true,
+        hasEnabledState: true,
+        hasSelectedState: true,
+        hasTapAction: true,
+      ),
+    );
+
+    await tester.tap(find.text('Dark'));
+    await tester.pump();
+    expect(controller.themeMode.value, ThemeMode.dark);
+    expect(find.text('Changes apply from the next interval.'), findsOneWidget);
+    handle.dispose();
+  });
+
   testWidgets('steppers are adjustable for screen readers', (tester) async {
     final handle = tester.ensureSemantics();
     final controller = await pumpSettings(tester);

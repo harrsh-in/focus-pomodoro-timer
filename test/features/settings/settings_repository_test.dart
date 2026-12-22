@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' show ThemeMode;
 import 'package:pomodoro/features/settings/data/settings_repository.dart';
 import 'package:pomodoro/features/timer/domain/timer_models.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -13,6 +14,13 @@ void main() {
     expect(s.roundsBeforeLongBreak, 4);
     expect(s.keepScreenAwake, isTrue);
     expect(s.chimeId, 'soft_bell');
+    expect(repo.loadThemeMode(), ThemeMode.system);
+  });
+
+  test('round-trips the theme mode', () async {
+    final repo = SettingsRepository(await SharedPreferences.getInstance());
+    await repo.saveThemeMode(ThemeMode.dark);
+    expect(repo.loadThemeMode(), ThemeMode.dark);
   });
 
   test('round-trips every field', () async {

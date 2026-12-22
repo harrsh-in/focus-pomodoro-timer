@@ -39,6 +39,7 @@ class TimerController extends ChangeNotifier {
   final WakelockService _wakelock;
   final DateTime Function() _clock;
   final _announcements = StreamController<String>.broadcast();
+  final _sessionRecorded = StreamController<void>.broadcast();
 
   PomodoroStateMachine _machine;
   late TimerState _state;
@@ -59,6 +60,9 @@ class TimerController extends ChangeNotifier {
 
   /// State-change messages for screen readers. Never emitted per tick.
   Stream<String> get announcements => _announcements.stream;
+
+  /// Fires once a finished interval is saved, so readers can reload.
+  Stream<void> get sessionRecorded => _sessionRecorded.stream;
 
   WorkTag? get activeTag {
     for (final tag in _tags) {
@@ -233,10 +237,14 @@ class TimerController extends ChangeNotifier {
     _syncRuntime();
     notifyListeners();
     if (announcement != null) _announcements.add(announcement);
-    return _snapshotRepository.save(
+    final saved = _snapshotRepository.save(
       _state,
       completedSession: result.sessionToPersist,
     );
+    if (result.sessionToPersist == null) return saved;
+    return saved.then((_) {
+      if (!_sessionRecorded.isClosed) _sessionRecorded.add(null);
+    });
   }
 
   Future<void> _tick() {
@@ -375,6 +383,7 @@ class TimerController extends ChangeNotifier {
     _ticker?.cancel();
     _lifecycleListener?.dispose();
     _announcements.close();
+    _sessionRecorded.close();
     super.dispose();
   }
 }

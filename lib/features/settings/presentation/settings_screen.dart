@@ -5,6 +5,8 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/time_formatter.dart';
+import '../../../core/widgets/section_header.dart';
+import '../../../core/widgets/segmented_bar.dart';
 import 'settings_controller.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -29,7 +31,7 @@ class SettingsScreen extends StatelessWidget {
               child: Text('Settings', style: type.headingScreen),
             ),
             const SizedBox(height: 24),
-            const _SectionHeader('INTERVALS'),
+            const SectionHeader('INTERVALS'),
             _Group(
               children: [
                 _StepperRow(
@@ -68,8 +70,15 @@ class SettingsScreen extends StatelessWidget {
                 ),
               ],
             ),
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                'Changes apply from the next interval.',
+                style: type.bodySecondary,
+              ),
+            ),
             const SizedBox(height: 24),
-            const _SectionHeader('AUTOMATION & DISPLAY'),
+            const SectionHeader('AUTOMATION & DISPLAY'),
             _Group(
               children: [
                 _SwitchRow(
@@ -91,7 +100,7 @@ class SettingsScreen extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 24),
-            const _SectionHeader('FEEDBACK'),
+            const SectionHeader('FEEDBACK'),
             _Group(
               children: [
                 _ChimeRow(controller: controller),
@@ -103,6 +112,16 @@ class SettingsScreen extends StatelessWidget {
                 ),
               ],
             ),
+            const SizedBox(height: 24),
+            const SectionHeader('APPEARANCE'),
+            ValueListenableBuilder<ThemeMode>(
+              valueListenable: controller.themeMode,
+              builder: (context, mode, _) => SegmentedBar<ThemeMode>(
+                items: _themeItems,
+                selected: mode,
+                onSelected: controller.setThemeMode,
+              ),
+            ),
           ],
         );
       },
@@ -112,20 +131,26 @@ class SettingsScreen extends StatelessWidget {
 
 enum _Unit { minutes, rounds }
 
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: Semantics(
-      header: true,
-      child: Text(text, style: AppTypography.of(context).headingSection),
-    ),
-  );
-}
+const _themeItems = [
+  SegmentedBarItem(
+    value: ThemeMode.dark,
+    label: 'Dark',
+    icon: Icons.dark_mode_outlined,
+    semanticLabel: 'Dark theme',
+  ),
+  SegmentedBarItem(
+    value: ThemeMode.light,
+    label: 'Light',
+    icon: Icons.light_mode_outlined,
+    semanticLabel: 'Light theme',
+  ),
+  SegmentedBarItem(
+    value: ThemeMode.system,
+    label: 'System',
+    icon: Icons.desktop_windows_outlined,
+    semanticLabel: 'System theme',
+  ),
+];
 
 /// Card with hairline dividers between rows.
 class _Group extends StatelessWidget {
@@ -335,7 +360,10 @@ class _ChimeSheet extends StatelessWidget {
                 title: Text(name, style: type.bodyPrimary),
                 subtitle: id == AudioService.noneChimeId
                     ? null
-                    : Text('Tap to preview', style: type.bodySecondary),
+                    : Text(
+                        'Tap to select and preview',
+                        style: type.bodySecondary,
+                      ),
                 trailing: id == controller.settings.chimeId
                     ? Icon(Icons.check, color: colors.textPrimary)
                     : null,

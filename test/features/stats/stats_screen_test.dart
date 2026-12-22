@@ -9,6 +9,9 @@ import '../../helpers/test_database.dart';
 
 void main() {
   final now = DateTime(2026, 12, 13, 18);
+  var startFocusingTaps = 0;
+
+  setUp(() => startFocusingTaps = 0);
 
   Future<StatsController> pumpStats(
     WidgetTester tester, {
@@ -45,6 +48,7 @@ void main() {
           body: StatsScreen(
             controller: controller,
             dailyTarget: const Duration(minutes: 100),
+            onStartFocusing: () => startFocusingTaps++,
           ),
         ),
       ),
@@ -69,18 +73,30 @@ void main() {
     expect(find.text('9:00 AM – 9:25 AM'), findsOneWidget);
   });
 
-  testWidgets('shows an empty history message', (tester) async {
+  testWidgets('empty state offers a way to start focusing', (tester) async {
     await pumpStats(tester, withSession: false);
-    expect(
-      find.text('Completed focus sessions will appear here.'),
-      findsOneWidget,
-    );
+    expect(find.text('No focus sessions yet'), findsOneWidget);
+    await tester.tap(find.text('Start focusing'));
+    expect(startFocusingTaps, 1);
+  });
+
+  testWidgets('section titles are headings', (tester) async {
+    final handle = tester.ensureSemantics();
+    await pumpStats(tester);
+    for (final title in ['LAST 7 DAYS', 'BY TAG', 'HISTORY']) {
+      expect(
+        tester.getSemantics(find.text(title)),
+        matchesSemantics(label: title, isHeader: true),
+      );
+    }
+    handle.dispose();
   });
 
   testWidgets('deletes a session after confirmation', (tester) async {
     final controller = await pumpStats(tester);
     await tester.tap(find.byTooltip('Delete'));
     await tester.pumpAndSettle();
+    expect(find.text('Delete 25m Coding session (9:00 AM)?'), findsOneWidget);
     await tester.tap(find.widgetWithText(TextButton, 'Delete'));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 50)),
@@ -97,7 +113,7 @@ void main() {
     await tester.pump();
     // bodySecondary is 20dp per line; two lines would mean a mid-word break.
     expect(
-      tester.getSize(find.text('Sessions')).height,
+      tester.getSize(find.text('Sessions today')).height,
       lessThan(20 * 1.35 * 1.5),
     );
     expect(tester.takeException(), isNull);

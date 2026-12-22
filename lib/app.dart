@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -24,16 +26,20 @@ class PomodoroApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Pomodoro',
-      // Some OEMs relaunch the activity on a system theme change even though
-      // the manifest handles uiMode; restoration keeps UI state across it.
-      restorationScopeId: 'app',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      darkTheme: AppTheme.dark,
-      themeMode: ThemeMode.system,
-      home: AppShell(
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: settingsController.themeMode,
+      builder: (context, themeMode, home) => MaterialApp(
+        title: 'Pomodoro',
+        // Some OEMs relaunch the activity on a system theme change even though
+        // the manifest handles uiMode; restoration keeps UI state across it.
+        restorationScopeId: 'app',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light,
+        darkTheme: AppTheme.dark,
+        themeMode: themeMode,
+        home: home,
+      ),
+      child: AppShell(
         timerController: timerController,
         statsController: statsController,
         settingsController: settingsController,
@@ -59,9 +65,23 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> with RestorationMixin {
+  static const _timerTab = 0;
   static const _statsTab = 1;
 
-  final _tabIndex = RestorableInt(0);
+  final _tabIndex = RestorableInt(_timerTab);
+  late final StreamSubscription<void> _recorded;
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    // Stats are a snapshot: reload when a session is recorded or the app
+    // returns (the day may have changed) while the tab is on screen.
+    _recorded = widget.timerController.sessionRecorded.listen(
+      (_) => _refreshIfStatsOpen(),
+    );
+    _lifecycle = AppLifecycleListener(onResume: _refreshIfStatsOpen);
+  }
 
   @override
   String get restorationId => 'app_shell';
@@ -74,8 +94,14 @@ class _AppShellState extends State<AppShell> with RestorationMixin {
 
   @override
   void dispose() {
+    _recorded.cancel();
+    _lifecycle.dispose();
     _tabIndex.dispose();
     super.dispose();
+  }
+
+  void _refreshIfStatsOpen() {
+    if (_tabIndex.value == _statsTab) widget.statsController.refresh();
   }
 
   void _selectTab(int index) {
@@ -105,6 +131,7 @@ class _AppShellState extends State<AppShell> with RestorationMixin {
               StatsScreen(
                 controller: widget.statsController,
                 dailyTarget: _dailyTarget,
+                onStartFocusing: () => _selectTab(_timerTab),
               ),
               SettingsScreen(controller: widget.settingsController),
             ],

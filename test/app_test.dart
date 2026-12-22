@@ -6,6 +6,7 @@ import 'package:pomodoro/features/stats/data/stats_repository.dart';
 import 'package:pomodoro/features/settings/data/settings_repository.dart';
 import 'package:pomodoro/features/settings/presentation/settings_controller.dart';
 import 'package:pomodoro/features/stats/presentation/stats_controller.dart';
+import 'package:pomodoro/features/timer/presentation/timer_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'helpers/fake_platform.dart';
@@ -13,23 +14,28 @@ import 'helpers/fake_platform.dart';
 import 'helpers/test_app.dart';
 
 void main() {
-  Future<void> pumpApp(WidgetTester tester) async {
-    final (db, controller) = await createTimerController(tester);
+  Future<(TimerController, StatsController)> pumpApp(
+    WidgetTester tester, {
+    DateTime Function()? clock,
+  }) async {
+    final (db, controller) = await createTimerController(tester, clock: clock);
     addTearDown(() => tester.runAsync(db.close));
     addTearDown(controller.dispose);
 
     SharedPreferences.setMockInitialValues({});
     final prefs = (await tester.runAsync(SharedPreferences.getInstance))!;
+    final stats = StatsController(StatsRepository(db), clock: clock);
     await tester.pumpWidget(
       PomodoroApp(
         timerController: controller,
-        statsController: StatsController(StatsRepository(db)),
+        statsController: stats,
         settingsController: SettingsController(
           SettingsRepository(prefs),
           FakeAudioService(),
         ),
       ),
     );
+    return (controller, stats);
   }
 
   testWidgets('shows the three navigation tabs', (tester) async {
@@ -52,6 +58,45 @@ void main() {
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
     await tester.pumpAndSettle();
     expect(canvas(), AppColors.dark.bgCanvas);
+  });
+
+  testWidgets('Stats reloads when a session is recorded while open', (
+    tester,
+  ) async {
+    var now = DateTime(2026, 12, 13, 9);
+    final (controller, stats) = await pumpApp(tester, clock: () => now);
+    Future<void> realDelay(int ms) =>
+        tester.runAsync(() => Future<void>.delayed(Duration(milliseconds: ms)));
+
+    await tester.tap(find.text('Stats'));
+    await realDelay(50);
+    expect(stats.summary!.todaySessions, 0);
+
+    // The ticker is created in the real zone, so it fires during realDelay.
+    await tester.runAsync(controller.startOrResume);
+    now = now.add(const Duration(minutes: 26));
+    await realDelay(600);
+    // The shell's listener runs in the test zone: flush it, then let the
+    // reload finish.
+    await tester.pump();
+    await realDelay(50);
+    expect(stats.summary!.todaySessions, 1);
+  });
+
+  testWidgets('a chosen theme overrides the system setting', (tester) async {
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+    // Tall enough that APPEARANCE, last in the lazy list, is built.
+    tester.view.physicalSize = const Size(1080, 3600);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await pumpApp(tester);
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dark'));
+    await tester.pumpAndSettle();
+    final context = tester.element(find.byType(Scaffold).first);
+    expect(Theme.of(context).brightness, Brightness.dark);
   });
 
   testWidgets('keeps the selected tab when the activity is recreated', (

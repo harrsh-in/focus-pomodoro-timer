@@ -10,8 +10,9 @@ import 'test_database.dart';
 /// Opens an in-memory database and an initialized [TimerController].
 /// Real async work must run outside the widget test's fake async zone.
 Future<(Database, TimerController)> createTimerController(
-  WidgetTester tester,
-) async {
+  WidgetTester tester, {
+  DateTime Function()? clock,
+}) async {
   return (await tester.runAsync(() async {
     final db = await openTestDatabase();
     final controller = TimerController(
@@ -20,6 +21,7 @@ Future<(Database, TimerController)> createTimerController(
       notifications: FakeNotificationService(),
       audio: FakeAudioService(),
       wakelock: FakeWakelockService(),
+      clock: clock,
     );
     await controller.init();
     return (db, controller);
