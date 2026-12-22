@@ -1,0 +1,10 @@
+# Product decisions
+
+- Colour scheme (black and white) is final. Do not change colours.
+- Roadmap lives in docs/ui-ux-feature-plan.md (proposal; owner decisions are at its top).
+- Ambient focus sound must keep playing with the screen off (foreground service).
+- Skipped and stopped focus minutes do not count toward Today, heatmap or streak. They are stored and shown only in cycle details.
+- Android Auto Backup is off (allowBackup=false). Privacy policy text stays as is.
+- Auto-start catches up while the phone is locked (next interval starts when the previous ends).
+- Daily goal is a minutes stepper (15m to 8h, default focus length x rounds until changed).
+- All ambient sounds (Rain, Brown noise, Forest, Stream) come from CC0 recordings. None are generated. Total 2 MB or less.
