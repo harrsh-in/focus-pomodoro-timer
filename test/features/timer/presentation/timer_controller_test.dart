@@ -435,6 +435,35 @@ void main() {
     );
   });
 
+  test('after a long lock, catch-up finishes the announced interval', () async {
+    controller.dispose();
+    controller = TimerController(
+      snapshotRepository: TimerSnapshotRepository(db),
+      tagRepository: TagRepository(db),
+      notifications: notifications,
+      audio: audio,
+      ambient: ambient,
+      wakelock: wakelock,
+      settings: const TimerSettings(autoStartBreaks: true),
+      clock: () => now,
+    );
+    await controller.init();
+    await controller.startOrResume();
+    setLifecycle(AppLifecycleState.inactive);
+    setLifecycle(AppLifecycleState.hidden);
+
+    now = now.add(const Duration(minutes: 31));
+    setLifecycle(AppLifecycleState.inactive);
+    setLifecycle(AppLifecycleState.resumed);
+    await Future<void>.delayed(Duration.zero);
+
+    expect(controller.state.status, TimerStatus.completed);
+    expect(controller.state.sessionType, SessionType.focus);
+    expect(controller.state.currentRound, 2);
+    final rows = await db.query('focus_sessions', orderBy: 'completed_at_ms');
+    expect(rows.map((r) => r['session_type']), ['focus', 'shortBreak']);
+  });
+
   test(
     'a completion seen in the app rings once and keeps it in the shade',
     () async {

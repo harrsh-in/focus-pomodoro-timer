@@ -16,12 +16,14 @@ void main() {
   PomodoroMachineResult tick(
     PomodoroStateMachine machine,
     TimerState state,
-    int nowMs,
-  ) => machine.onTickOrAlarm(
+    int nowMs, {
+    bool catchUp = false,
+  }) => machine.onTickOrAlarm(
     state,
     nowMs,
     DateTime.fromMillisecondsSinceEpoch(nowMs),
     idGenerator: nextId,
+    catchUp: catchUp,
   );
 
   DateTime at(int ms) => DateTime.fromMillisecondsSinceEpoch(ms);
@@ -522,6 +524,21 @@ void main() {
       expect(result.nextState.status, TimerStatus.completed);
       expect(result.nextState.sessionType, SessionType.shortBreak);
       expect(result.nextState.targetEndEpochMs, isNull);
+    });
+
+    test('catch-up also starts the interval the second alarm announced', () {
+      final running = machine.startOrResume(initial(), t0).nextState;
+      final now = t0 + 31 * _min;
+      final first = tick(machine, running, now, catchUp: true);
+      expect(first.nextState.status, TimerStatus.running);
+      expect(first.nextState.sessionType, SessionType.shortBreak);
+      expect(first.nextState.targetEndEpochMs, t0 + 30 * _min);
+
+      final second = tick(machine, first.nextState, now);
+      expect(second.nextState.status, TimerStatus.completed);
+      expect(second.nextState.sessionType, SessionType.focus);
+      expect(second.nextState.currentRound, 2);
+      expect(second.sessionToPersist!.completedAtMs, t0 + 30 * _min);
     });
 
     test('chainedInterval gives the auto-started end and message state', () {

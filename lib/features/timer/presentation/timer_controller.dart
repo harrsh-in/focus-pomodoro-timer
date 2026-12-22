@@ -125,6 +125,8 @@ class TimerController extends ChangeNotifier {
     // ones that still apply are recreated below from the restored state.
     _effects.clearStale();
     // Records and advances intervals that finished while the app was dead.
+    // Twice: the second call records the interval the first one started.
+    await _tick(catchUp: true);
     await _tick();
     // The app may have been hidden while init awaited.
     _isVisible = switch (WidgetsBinding.instance.lifecycleState) {
@@ -138,6 +140,8 @@ class TimerController extends ChangeNotifier {
       onShow: () {
         _isVisible = true;
         _effects.onShown();
+        // Twice, as in init: _apply sets the state at once.
+        _tick(catchUp: true);
         _tick();
         _syncRuntime();
       },
@@ -378,13 +382,14 @@ class TimerController extends ChangeNotifier {
     });
   }
 
-  Future<void> _tick() {
+  Future<void> _tick({bool catchUp = false}) {
     final now = _clock();
     final result = _machine.onTickOrAlarm(
       _state,
       now.millisecondsSinceEpoch,
       now,
       idGenerator: generateId,
+      catchUp: catchUp,
     );
     final completed = result.sessionToPersist;
     if (completed != null) {

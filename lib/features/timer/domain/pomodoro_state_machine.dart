@@ -243,11 +243,16 @@ class PomodoroStateMachine {
     );
   }
 
+  /// With [catchUp] the auto-started next interval starts even if it has run
+  /// out (the second alarm told the user it ended); the following call,
+  /// without [catchUp], records it, and an interval after it that has run out
+  /// waits.
   PomodoroMachineResult onTickOrAlarm(
     TimerState state,
     int nowEpochMs,
     DateTime localNow, {
     required String Function() idGenerator,
+    bool catchUp = false,
   }) {
     if (state.status != TimerStatus.running || state.targetEndEpochMs == null) {
       return PomodoroMachineResult(nextState: state);
@@ -278,7 +283,7 @@ class PomodoroStateMachine {
     // already run out unseen is not started: no one was there, so the app
     // waits instead of recording hours of unattended intervals.
     if (_shouldAutoStart(next.sessionType) &&
-        completedAtMs + next.plannedDurationMs > nowEpochMs) {
+        (catchUp || completedAtMs + next.plannedDurationMs > nowEpochMs)) {
       return PomodoroMachineResult(
         nextState: _run(next, completedAtMs, next.plannedDurationMs),
         sessionToPersist: record,

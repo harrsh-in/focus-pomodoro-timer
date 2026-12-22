@@ -7,7 +7,7 @@
 - Data policy (owner): the app is new, few users. A new database version drops every saved row and starts fresh. No migrations, no support for old rows.
 - The tag cannot change while the timer runs (pill disabled). Paused with time run: one question ("Your 3m session will be saved with Coding. A new session is ready with Study.", Cancel or Switch). Switch saves the time so far with the old tag (as completed, counted) and leaves a new full-length focus ready with the new tag, same round. No "whole session" option. Deleting the active tag switches to the first remaining tag.
 - Android Auto Backup is off (allowBackup=false). Privacy policy text stays as is.
-- Auto-start catches up while the phone is locked (next interval starts when the previous ends).
+- Auto-start catches up while the phone is locked (next interval starts when the previous ends). On open, the interval the second alarm announced is also finished and recorded (an auto-started focus then counts in stats); only one extra interval, later ones wait for the user (owner choice).
 - Daily goal is a minutes stepper (15m to 8h, default focus length x rounds until changed).
 - Ambient sounds are Rain, Stream, Forest (birds) and Wind, from owner-supplied recordings (owner confirmed CC0 or own). None are generated. Total 2 MB or less. Wind replaced Brown Noise.
 - Ambient sound is a native Kotlin foreground service (no new package). Approved: WAKE_LOCK permission; sound starts only while the app is visible, so a focus auto-started while the phone is locked is silent. Files: mono Opus in Ogg, res/raw/ambient_<id>.ogg.
