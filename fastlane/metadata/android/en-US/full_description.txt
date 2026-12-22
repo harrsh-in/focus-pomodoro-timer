@@ -8,12 +8,17 @@ Lock your phone, switch apps, or close the app. The timer keeps counting and not
 
 See where your time goes
 - Today's focus time, completed sessions, and your current streak
+- A daily focus goal, with a heatmap of the days you hit it
 - A 7-day chart showing how much you focused each day
 - A breakdown by tag, so you can see how much time went to coding, study, reading, or anything else
+- A History tab with your last 30 days, grouped by cycle, plus insights
 - A full session history you can clean up anytime
 
 Tag your sessions
-Start with Deep Work, Coding, Study, and Reading, or create your own tags.
+Start with Deep Work, Coding, Study, and Reading, or create your own tags. Rename, recolour or delete them anytime. Deleting a tag keeps its sessions.
+
+Focus sounds
+Play Rain, Stream, Forest or Wind while you focus. The sound keeps playing with the screen off and stops when the session ends.
 
 Make it yours
 - Focus: 5 to 90 minutes
@@ -25,7 +30,7 @@ Make it yours
 - Pick a completion sound (Soft Bell, Woodblock, Digital Pulse, or silence), with optional vibration
 
 Easy on the eyes
-The clean dark design is built for OLED screens and nothing competes for your attention. A light theme follows your system setting. The timer digits stay fixed in place, so they don't jiggle as the seconds tick down.
+The clean dark design is built for OLED screens and nothing competes for your attention. Choose Dark, Light or System theme. The timer digits stay fixed in place, so they don't jiggle as the seconds tick down.
 
 Accessible
 Works with TalkBack. It announces when sessions start and finish, without reading out every second. It also respects your phone's reduce-motion setting.
