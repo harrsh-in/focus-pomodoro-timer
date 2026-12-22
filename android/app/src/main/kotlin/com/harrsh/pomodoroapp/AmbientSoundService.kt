@@ -89,6 +89,7 @@ class AmbientSoundService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         instance = this
+        startPending = false
         if (intent == null) {
             // Not sticky, so this should not happen; never leave a bare
             // foreground service behind.
@@ -107,6 +108,14 @@ class AmbientSoundService : Service() {
             return START_NOT_STICKY
         }
         startForegroundCompat(notification)
+        if (stopAfterStart) {
+            // Paused or stopped while this start was on its way. Its
+            // notification replaced the one Dart showed, so show that again.
+            stopAfterStart = false
+            shutdown(removeNotification = true)
+            ProgressNotification.repost(this)
+            return START_NOT_STICKY
+        }
         applySettings(
             intent.getStringExtra(EXTRA_SOUND) ?: "",
             intent.getIntExtra(EXTRA_VOLUME, 50),
@@ -297,6 +306,11 @@ class AmbientSoundService : Service() {
         // restarts only when nothing else plays.
         private var focusLostEndsAt = 0L
 
+        // A start intent is on its way to onStartCommand, and a stop came in
+        // meanwhile: the new service must end at once instead of playing.
+        private var startPending = false
+        private var stopAfterStart = false
+
         val isRunning: Boolean get() = instance != null
 
         /**
@@ -308,6 +322,7 @@ class AmbientSoundService : Service() {
             if (sound == null || endsAtEpochMs == null || endsAtEpochMs <= System.currentTimeMillis()) {
                 suppressedEndsAt = 0L
                 focusLostEndsAt = 0L
+                if (running == null && startPending) stopAfterStart = true
                 running?.shutdown()
                 return
             }
@@ -327,12 +342,14 @@ class AmbientSoundService : Service() {
                 .putExtra(EXTRA_VOLUME, volume)
                 .putExtra(EXTRA_ENDS_AT, endsAtEpochMs)
                 .putExtra(EXTRA_TITLE, title)
+            stopAfterStart = false
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     context.startForegroundService(intent)
                 } else {
                     context.startService(intent)
                 }
+                startPending = true
             } catch (e: IllegalStateException) {
                 // Android 12+: not allowed while the app is in the background.
                 Log.i(TAG, "Not started: app in background")

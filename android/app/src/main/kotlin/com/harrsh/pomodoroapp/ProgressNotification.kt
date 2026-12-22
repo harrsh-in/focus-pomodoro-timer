@@ -32,6 +32,10 @@ object ProgressNotification {
     private const val LEGACY_CHANNEL_ID = "progress"
     const val NOTIFICATION_ID = 2
 
+    // Last state Dart showed, as (title, endsAtEpochMs, pausedRemainingMs);
+    // null when none is shown.
+    private var last: Triple<String, Long?, Long?>? = null
+
     fun register(context: Context, messenger: BinaryMessenger) {
         val appContext = context.applicationContext
         MethodChannel(messenger, CHANNEL).setMethodCallHandler { call, result ->
@@ -46,6 +50,7 @@ object ProgressNotification {
                     result.success(null)
                 }
                 "cancel" -> {
+                    last = null
                     manager(appContext).cancel(NOTIFICATION_ID)
                     result.success(null)
                 }
@@ -54,12 +59,21 @@ object ProgressNotification {
         }
     }
 
+    /**
+     * Shows again what Dart last showed. For the ambient sound service when
+     * it ends right after starting, because its own notification replaced it.
+     */
+    fun repost(context: Context) {
+        last?.let { (title, endsAt, remaining) -> show(context, title, endsAt, remaining) }
+    }
+
     private fun show(
         context: Context,
         title: String,
         endsAtEpochMs: Long?,
         pausedRemainingMs: Long?,
     ) {
+        last = Triple(title, endsAtEpochMs, pausedRemainingMs)
         val notification = build(context, title, endsAtEpochMs, pausedRemainingMs)
         if (notification == null) {
             manager(context).cancel(NOTIFICATION_ID)
