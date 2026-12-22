@@ -468,6 +468,18 @@ void main() {
       }
     });
 
+    test('reset opens a new cycle, mode change keeps the cycle', () {
+      final running = machine.startOrResume(initial(), t0).nextState;
+      expect(reset(machine, running, t0 + _min).nextState.cycleStartMs, isNull);
+      final changed = select(
+        machine,
+        running,
+        SessionType.longBreak,
+        t0 + _min,
+      );
+      expect(changed.nextState.cycleStartMs, t0);
+    });
+
     test('reset and mode change record nothing before the first Start', () {
       expect(reset(machine, initial(), t0).sessionToPersist, isNull);
       final result = select(machine, initial(), SessionType.longBreak, t0);

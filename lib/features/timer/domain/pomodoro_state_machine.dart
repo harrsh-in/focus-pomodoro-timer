@@ -149,6 +149,8 @@ class PomodoroStateMachine {
     );
   }
 
+  /// Throws the running interval away and opens a new cycle: the next Start
+  /// stamps a new cycle key, so a reset never joins the cycle before it.
   PomodoroMachineResult reset(
     TimerState state,
     int nowEpochMs,
@@ -164,6 +166,7 @@ class PomodoroStateMachine {
         remainingMsWhenPaused: fullMs,
         clearTargetEnd: true,
         clearIntervalStart: true,
+        clearCycleStart: true,
       ),
       sessionToPersist: _stopped(state, nowEpochMs, localNow, idGenerator),
     );

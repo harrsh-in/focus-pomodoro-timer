@@ -355,6 +355,8 @@ class TimerController extends ChangeNotifier {
         PomodoroMachineResult(
           nextState: reset.copyWith(
             currentRound: reset.currentRound.clamp(1, rounds),
+            // Only the length changed here, so the cycle goes on.
+            cycleStartMs: _state.cycleStartMs,
           ),
         ),
       );
