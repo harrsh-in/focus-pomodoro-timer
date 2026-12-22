@@ -76,7 +76,11 @@ void main() {
     });
   });
 
-  test('alarm calls reach the plugin in call order', () async {
+  /// A service on a fake plugin channel. Records every call; the alerts
+  /// channel [channelImportance] is what the system reports for it.
+  Future<(NotificationService, List<String>)> pumpService({
+    int channelImportance = 4,
+  }) async {
     TestWidgetsFlutterBinding.ensureInitialized();
     SharedPreferences.setMockInitialValues({});
     AndroidFlutterLocalNotificationsPlugin.registerWith();
@@ -92,7 +96,21 @@ void main() {
           );
           return switch (call.method) {
             'canScheduleExactNotifications' => true,
-            'getNotificationChannels' => <Object>[],
+            'areNotificationsEnabled' => true,
+            'getNotificationChannels' => [
+              {
+                'id': 'timer_soft_bell_vibrate',
+                'name': 'Timer alerts',
+                'description': '',
+                'showBadge': true,
+                'importance': channelImportance,
+                'bypassDnd': false,
+                'playSound': true,
+                'enableLights': false,
+                'enableVibration': true,
+                'ledColor': 0,
+              },
+            ],
             _ => null,
           };
         });
@@ -100,7 +118,30 @@ void main() {
       () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, null),
     );
-    final service = NotificationService(await SharedPreferences.getInstance());
+    return (NotificationService(await SharedPreferences.getInstance()), calls);
+  }
+
+  test(
+    'a blocked alerts channel sends the caller to the in-app chime',
+    () async {
+      for (final (importance, shown) in [(4, true), (0, false)]) {
+        final (service, calls) = await pumpService(
+          channelImportance: importance,
+        );
+        final result = await service.showCompletion(
+          title: 'Done',
+          body: 'Next',
+          chimeId: 'soft_bell',
+          vibrate: true,
+        );
+        expect(result, shown);
+        expect(calls.contains('show'), shown);
+      }
+    },
+  );
+
+  test('alarm calls reach the plugin in call order', () async {
+    final (service, calls) = await pumpService();
 
     await Future.wait([
       service.cancelCompletion(),

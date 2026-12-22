@@ -105,8 +105,8 @@ class NotificationService {
   }
 
   /// Posts the completion notification now, for completions seen while the
-  /// app is open. Returns false when notifications are blocked, so the
-  /// caller can fall back to an in-app chime.
+  /// app is open. Returns false when notifications or the "Timer alerts"
+  /// channel are blocked, so the caller can fall back to an in-app chime.
   Future<bool> showCompletion({
     required String title,
     required String body,
@@ -118,11 +118,19 @@ class NotificationService {
         !(await android.areNotificationsEnabled() ?? false)) {
       return false;
     }
+    final details = await _details(chimeId: chimeId, vibrate: vibrate);
+    final channelId = details.android!.channelId;
+    final channels = await android.getNotificationChannels() ?? const [];
+    if (channels.any(
+      (c) => c.id == channelId && c.importance == Importance.none,
+    )) {
+      return false;
+    }
     await _plugin.show(
       id: completionId,
       title: title,
       body: body,
-      notificationDetails: await _details(chimeId: chimeId, vibrate: vibrate),
+      notificationDetails: details,
     );
     return true;
   });
