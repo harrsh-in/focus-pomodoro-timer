@@ -7,5 +7,5 @@
 - Android Auto Backup is off (allowBackup=false). Privacy policy text stays as is.
 - Auto-start catches up while the phone is locked (next interval starts when the previous ends).
 - Daily goal is a minutes stepper (15m to 8h, default focus length x rounds until changed).
-- All ambient sounds (Rain, Brown noise, Forest, Stream) come from CC0 recordings. None are generated. Total 2 MB or less.
-- Ambient sound is a native Kotlin foreground service (no new package). Approved: WAKE_LOCK permission; sound starts only while the app is visible, so a focus auto-started while the phone is locked is silent. Sources: freesound CC0 ids 663947 (rain), 231536 (stream), 231537 (forest), 171552 (brown noise).
+- Ambient sounds are Rain, Stream, Forest (birds) and Wind, from owner-supplied recordings (owner confirmed CC0 or own). None are generated. Total 2 MB or less. Wind replaced Brown Noise.
+- Ambient sound is a native Kotlin foreground service (no new package). Approved: WAKE_LOCK permission; sound starts only while the app is visible, so a focus auto-started while the phone is locked is silent. Files: mono Opus in Ogg, res/raw/ambient_<id>.ogg.
