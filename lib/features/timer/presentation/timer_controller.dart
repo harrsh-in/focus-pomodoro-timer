@@ -12,20 +12,28 @@ import '../data/tag_repository.dart';
 import '../data/timer_snapshot_repository.dart';
 import '../domain/pomodoro_state_machine.dart';
 import '../domain/timer_models.dart';
+import 'timer_effects.dart';
 
-/// Coordinates the state machine with persistence, the UI ticker and
-/// platform effects (alarm notification, chime, haptics, wakelock).
+/// Coordinates the state machine with persistence and the UI ticker.
+/// Platform effects (alarms, notifications, sound, wakelock) are in
+/// [TimerEffects].
 class TimerController extends ChangeNotifier {
   TimerController({
     required this._snapshotRepository,
     required this._tagRepository,
-    required this._notifications,
-    required this._audio,
-    required this._ambient,
-    required this._wakelock,
+    required NotificationService notifications,
+    required AudioService audio,
+    required AmbientService ambient,
+    required WakelockService wakelock,
     TimerSettings settings = const TimerSettings(),
     DateTime Function()? clock,
   }) : _machine = PomodoroStateMachine(settings),
+       _effects = TimerEffects(
+         notifications: notifications,
+         audio: audio,
+         ambient: ambient,
+         wakelock: wakelock,
+       ),
        _clock = clock ?? DateTime.now;
 
   static const _tickInterval = Duration(milliseconds: 200);
@@ -36,10 +44,7 @@ class TimerController extends ChangeNotifier {
 
   final TimerSnapshotRepository _snapshotRepository;
   final TagRepository _tagRepository;
-  final NotificationService _notifications;
-  final AudioService _audio;
-  final AmbientService _ambient;
-  final WakelockService _wakelock;
+  final TimerEffects _effects;
   final DateTime Function() _clock;
   final _announcements = StreamController<String>.broadcast();
   final _sessionRecorded = StreamController<void>.broadcast();
@@ -50,12 +55,11 @@ class TimerController extends ChangeNotifier {
   Timer? _ticker;
   AppLifecycleListener? _lifecycleListener;
   bool _isVisible = true;
-  int? _lastShownSecond;
-  (int?, int?) _alarmsScheduled = (null, null);
+  bool _disposed = false;
 
-  /// Last posted in-progress notification, so unchanged states are not
-  /// reposted on every visibility change.
-  (String, int?, int?)? _shownProgress;
+  /// Whole seconds left, updated when the displayed second changes. Only the
+  /// ring listens to it, so the rest of the screen is not rebuilt each second.
+  final _seconds = ValueNotifier<int>(0);
 
   TimerState get state => _state;
   List<WorkTag> get tags => _tags;
@@ -66,6 +70,10 @@ class TimerController extends ChangeNotifier {
 
   /// Fires once a finished interval is saved, so readers can reload.
   Stream<void> get sessionRecorded => _sessionRecorded.stream;
+
+  /// Changes once per displayed second while the timer runs. [notifyListeners]
+  /// is for everything else.
+  Listenable get secondTicks => _seconds;
 
   WorkTag? get activeTag {
     for (final tag in _tags) {
@@ -106,18 +114,27 @@ class TimerController extends ChangeNotifier {
       );
       await _snapshotRepository.save(_state);
     } else {
-      _state = saved;
+      // A tag deleted since the snapshot was saved is no longer active.
+      final tagGone =
+          saved.activeTagId != null &&
+          !_tags.any((t) => t.id == saved.activeTagId);
+      _state = tagGone
+          ? saved.copyWith(
+              activeTagId: _tags.isEmpty ? null : _tags.first.id,
+              clearTag: _tags.isEmpty,
+            )
+          : saved;
     }
-    // An alarm left by a previous process is stale: the app is visible now.
-    unawaited(_notifications.cancelCompletion());
-    // Recreated below from the restored state.
-    unawaited(_notifications.cancelProgress());
+    // Alarms and notifications left by a previous process are stale; the
+    // ones that still apply are recreated below from the restored state.
+    _effects.clearStale();
     // Records and advances intervals that finished while the app was dead.
     await _tick();
     _syncRuntime();
     _lifecycleListener = AppLifecycleListener(
       onShow: () {
         _isVisible = true;
+        _effects.resendAmbient();
         _tick();
         _syncRuntime();
       },
@@ -131,20 +148,11 @@ class TimerController extends ChangeNotifier {
   Future<void> startOrResume() {
     final wasPaused = _state.status == TimerStatus.paused;
     if (_state.status != TimerStatus.running) {
-      // Asked in context on the first Start, never at launch. The progress
-      // notification posted before the answer is dropped, so post it again.
-      unawaited(
-        _notifications.requestPermissionOnce().then((_) {
-          _shownProgress = null;
-          _syncProgress();
-        }),
-      );
-      // The previous completion notification is no longer relevant.
-      unawaited(_notifications.cancelCompletion());
+      _effects.onStart(() => _state);
       _tapHaptic();
     }
     final result = _machine.startOrResume(_state, _nowMs);
-    final label = _typeLabel(result.nextState.sessionType);
+    final label = result.nextState.sessionType.label;
     return _apply(
       result,
       announcement: wasPaused ? '$label timer resumed' : '$label timer started',
@@ -155,7 +163,7 @@ class TimerController extends ChangeNotifier {
     _tapHaptic();
     return _apply(
       _machine.pause(_state, _nowMs),
-      announcement: '${_typeLabel(_state.sessionType)} timer paused',
+      announcement: '${_state.sessionType.label} timer paused',
     );
   }
 
@@ -169,7 +177,7 @@ class TimerController extends ChangeNotifier {
         now,
         idGenerator: generateId,
       ),
-      announcement: '${_typeLabel(_state.sessionType)} timer reset',
+      announcement: '${_state.sessionType.label} timer reset',
     );
   }
 
@@ -188,7 +196,7 @@ class TimerController extends ChangeNotifier {
   }
 
   /// Time run in the current interval if it is a started focus, else null.
-  /// A skip throws this time away, so the screen tells the user.
+  /// A skip saves this time, so the screen tells the user.
   Duration? get startedFocusTime {
     final started =
         _state.status == TimerStatus.running ||
@@ -212,7 +220,7 @@ class TimerController extends ChangeNotifier {
     final verb = next.status == TimerStatus.running ? 'started' : 'ready';
     return _apply(
       result,
-      announcement: 'Skipped. ${_typeLabel(next.sessionType)} timer $verb',
+      announcement: 'Skipped. ${next.sessionType.label} timer $verb',
     );
   }
 
@@ -229,14 +237,47 @@ class TimerController extends ChangeNotifier {
         now,
         idGenerator: generateId,
       ),
-      announcement: '${_typeLabel(type)} selected',
+      announcement: '${type.label} selected',
     );
   }
 
+  /// The tag cannot change while the timer runs. Pause first.
+  bool get isTagLocked => _state.status == TimerStatus.running;
+
+  /// True when switching to [tagId] saves the session so far under the old
+  /// tag and leaves a new one with [tagId]: a focus interval that has time
+  /// run and is paused (see [selectTagAndSplit]). The caller asks first.
+  /// Any other tag change just sets the tag with [selectTag].
+  bool tagChangeSavesSession(String? tagId) =>
+      tagId != _state.activeTagId &&
+      _state.status == TimerStatus.paused &&
+      _state.sessionType == SessionType.focus &&
+      _state.intervalStartMs != null;
+
   Future<void> selectTag(String? tagId) =>
+      isTagLocked ? Future.value() : _setTag(tagId);
+
+  Future<void> _setTag(String? tagId) =>
       _apply(_machine.selectTag(_state, tagId));
 
-  /// Creates a custom tag and makes it active. Throws
+  /// Saves the time run so far under the old tag and leaves a new full-length
+  /// focus interval with [tagId], ready to start.
+  Future<void> selectTagAndSplit(String? tagId) {
+    final now = _clock();
+    return _apply(
+      _machine.splitForTag(
+        _state,
+        tagId,
+        now.millisecondsSinceEpoch,
+        now,
+        idGenerator: generateId,
+      ),
+      announcement: 'Session saved. New focus timer ready',
+    );
+  }
+
+  /// Creates a custom tag. It is not selected: the caller does that through
+  /// [selectTag], or asks first when [tagChangeSavesSession]. Throws
   /// [DuplicateTagNameException] when the name is taken.
   Future<WorkTag> createTag({
     required String name,
@@ -244,7 +285,7 @@ class TimerController extends ChangeNotifier {
   }) async {
     final tag = await _tagRepository.create(name: name, colorHex: colorHex);
     _tags = [..._tags, tag];
-    await selectTag(tag.id);
+    _notify();
     return tag;
   }
 
@@ -257,12 +298,13 @@ class TimerController extends ChangeNotifier {
   }) async {
     final tag = await _tagRepository.update(id, name: name, colorHex: colorHex);
     _tags = [for (final t in _tags) t.id == id ? tag : t];
-    notifyListeners();
+    _notify();
     return tag;
   }
 
   /// Deletes a tag. If it was the active one, the first remaining tag
-  /// becomes active, or none when it was the last.
+  /// becomes active, or none when it was the last. This changes the tag of
+  /// an interval that has time run, because the old tag no longer exists.
   Future<void> deleteTag(String id) async {
     await _tagRepository.delete(id);
     _tags = [
@@ -270,9 +312,9 @@ class TimerController extends ChangeNotifier {
         if (t.id != id) t,
     ];
     if (_state.activeTagId == id) {
-      await selectTag(_tags.isEmpty ? null : _tags.first.id);
+      await _setTag(_tags.isEmpty ? null : _tags.first.id);
     } else {
-      notifyListeners();
+      _notify();
     }
   }
 
@@ -280,9 +322,18 @@ class TimerController extends ChangeNotifier {
   /// so they pick up new durations now; a running or paused interval keeps
   /// its length and the next interval uses the new settings.
   Future<void> updateSettings(TimerSettings next) {
+    final previous = settings;
     _machine = PomodoroStateMachine(next);
-    if (_state.status == TimerStatus.idle ||
-        _state.status == TimerStatus.completed) {
+    // Only lengths and rounds change what an idle interval shows. Other
+    // settings (sound, haptics, goal) must not rewrite the saved state.
+    final shapeChanged =
+        next.focusDuration != previous.focusDuration ||
+        next.shortBreakDuration != previous.shortBreakDuration ||
+        next.longBreakDuration != previous.longBreakDuration ||
+        next.roundsBeforeLongBreak != previous.roundsBeforeLongBreak;
+    if (shapeChanged &&
+        (_state.status == TimerStatus.idle ||
+            _state.status == TimerStatus.completed)) {
       final now = _clock();
       final reset = _machine
           .reset(
@@ -302,17 +353,18 @@ class TimerController extends ChangeNotifier {
       );
     }
     _syncRuntime();
-    notifyListeners();
+    _notify();
     return Future.value();
   }
 
   Future<void> _apply(PomodoroMachineResult result, {String? announcement}) {
     if (identical(result.nextState, _state)) return Future.value();
     _state = result.nextState;
-    _lastShownSecond = null;
     _syncRuntime();
-    notifyListeners();
-    if (announcement != null) _announcements.add(announcement);
+    _notify();
+    if (announcement != null && !_announcements.isClosed) {
+      _announcements.add(announcement);
+    }
     final saved = _snapshotRepository.save(
       _state,
       completedSession: result.sessionToPersist,
@@ -336,147 +388,27 @@ class TimerController extends ChangeNotifier {
       final isFresh =
           now.millisecondsSinceEpoch - completed.completedAtMs <
           _freshCompletionMs;
-      if (isFresh) unawaited(_signalCompletion(_completionMessage(_state)));
+      if (isFresh) unawaited(_effects.signalCompletion(_state, settings));
       return _apply(
         result,
-        announcement: '${_typeLabel(completed.sessionType)} session complete',
+        announcement: '${completed.sessionType.label} session complete',
       );
     }
-    final shownSecond = (displayRemainingMs / 1000).ceil();
-    if (shownSecond != _lastShownSecond) {
-      _lastShownSecond = shownSecond;
-      notifyListeners();
-    }
+    _seconds.value = (displayRemainingMs / 1000).ceil();
     return Future.value();
   }
 
-  /// Derives ticker, wakelock and alarm from the current state. The alarm
-  /// exists only while the app is hidden; when visible, the ticker detects
-  /// completion and plays the chime instead.
+  /// Starts or stops the ticker, and lets the platform effects follow the
+  /// state. The ticker runs only while the app is visible and the timer runs.
   void _syncRuntime() {
-    final isRunning = _state.status == TimerStatus.running;
-    final shouldTick = _isVisible && isRunning;
+    final shouldTick = _isVisible && _state.status == TimerStatus.running;
     if (shouldTick && _ticker == null) {
       _ticker = Timer.periodic(_tickInterval, (_) => _tick());
     } else if (!shouldTick) {
       _ticker?.cancel();
       _ticker = null;
     }
-
-    unawaited(_wakelock.setEnabled(shouldTick && settings.keepScreenAwake));
-    // The sound plays whenever a focus interval runs, visible or not: the
-    // native service stops itself at the end time. Sent before the progress
-    // notification so a stop is handled first.
-    final playing =
-        isRunning &&
-        _state.sessionType == SessionType.focus &&
-        settings.ambientId != AmbientService.noneId;
-    unawaited(
-      _ambient.sync(
-        soundId: playing ? settings.ambientId : null,
-        volume: settings.ambientVolume,
-        endsAtEpochMs: playing ? _state.targetEndEpochMs : null,
-        title: _progressTitle(_state),
-      ),
-    );
-    _syncProgress();
-
-    final alarmAt = !_isVisible && isRunning ? _state.targetEndEpochMs : null;
-    // With auto-start, the next interval runs on its own: a second alarm
-    // tells the user when that one ends.
-    final chained = alarmAt == null ? null : _machine.chainedInterval(_state);
-    if ((alarmAt, chained?.endEpochMs) == _alarmsScheduled) return;
-    _alarmsScheduled = (alarmAt, chained?.endEpochMs);
-    if (alarmAt == null) {
-      unawaited(_notifications.cancelCompletion());
-      return;
-    }
-    _scheduleAlarm(alarmAt, _completionMessage(_state), chained: false);
-    if (chained == null) {
-      unawaited(_notifications.cancelChained());
-    } else {
-      _scheduleAlarm(
-        chained.endEpochMs,
-        _completionMessage(chained.next),
-        chained: true,
-      );
-    }
-  }
-
-  void _scheduleAlarm(
-    int atMs,
-    (String, String) message, {
-    required bool chained,
-  }) {
-    final (title, body) = message;
-    unawaited(
-      _notifications.scheduleCompletion(
-        atEpochMs: atMs,
-        title: title,
-        body: body,
-        chimeId: settings.chimeId,
-        vibrate: settings.hapticsEnabled,
-        chained: chained,
-      ),
-    );
-  }
-
-  /// Keeps the ongoing notification in step with a running or paused
-  /// interval and removes it otherwise.
-  void _syncProgress() {
-    final progress = switch (_state.status) {
-      TimerStatus.running => (
-        _progressTitle(_state),
-        _state.targetEndEpochMs,
-        null,
-      ),
-      TimerStatus.paused => (
-        _progressTitle(_state),
-        null,
-        _state.remainingMsWhenPaused,
-      ),
-      TimerStatus.idle || TimerStatus.completed => null,
-    };
-    if (progress == _shownProgress) return;
-    _shownProgress = progress;
-    if (progress == null) {
-      unawaited(_notifications.cancelProgress());
-    } else {
-      final (title, endsAt, remaining) = progress;
-      unawaited(
-        _notifications.showProgress(
-          title: title,
-          endsAtEpochMs: endsAt,
-          remainingMs: remaining,
-        ),
-      );
-    }
-  }
-
-  static String _progressTitle(TimerState state) =>
-      '${_typeLabel(state.sessionType)} · '
-      'Round ${state.currentRound} of ${state.totalRounds}';
-
-  static (String, String) _completionMessage(TimerState running) {
-    if (running.sessionType != SessionType.focus) {
-      return ('Break over', 'Ready for the next focus session.');
-    }
-    final next = running.currentRound >= running.totalRounds ? 'long' : 'short';
-    return ('Focus session complete', 'Time for a $next break.');
-  }
-
-  /// The same notification as in the background, so sound and vibration are
-  /// identical everywhere. Its channel vibrates even when the system's touch
-  /// feedback is off, unlike HapticFeedback.
-  Future<void> _signalCompletion((String, String) message) async {
-    final (title, body) = message;
-    final shown = await _notifications.showCompletion(
-      title: title,
-      body: body,
-      chimeId: settings.chimeId,
-      vibrate: settings.hapticsEnabled,
-    );
-    if (!shown) await _audio.playChime(settings.chimeId);
+    _effects.sync(_state, _machine, visible: _isVisible);
   }
 
   /// Button feedback; Android drops it when system touch feedback is off.
@@ -484,16 +416,18 @@ class TimerController extends ChangeNotifier {
     if (settings.hapticsEnabled) unawaited(HapticFeedback.lightImpact());
   }
 
-  static String _typeLabel(SessionType type) => switch (type) {
-    SessionType.focus => 'Focus',
-    SessionType.shortBreak => 'Short break',
-    SessionType.longBreak => 'Long break',
-  };
+  /// Listeners are told only while the controller is alive: tag and settings
+  /// calls finish after an await.
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
 
   @override
   void dispose() {
+    _disposed = true;
     _ticker?.cancel();
     _lifecycleListener?.dispose();
+    _seconds.dispose();
     _announcements.close();
     _sessionRecorded.close();
     super.dispose();

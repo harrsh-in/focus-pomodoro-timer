@@ -10,9 +10,11 @@ import 'package:pomodoro/features/timer/domain/timer_models.dart';
 import 'package:pomodoro/features/timer/presentation/timer_controller.dart';
 import 'package:pomodoro/features/timer/presentation/timer_screen.dart';
 import 'package:pomodoro/features/timer/presentation/widgets/circular_timer_ring.dart';
+import 'package:pomodoro/features/timer/presentation/widgets/tag_selector_pill.dart';
 
 import '../../../helpers/fake_platform.dart';
 import '../../../helpers/test_app.dart';
+import '../../../helpers/test_database.dart';
 
 void main() {
   late FakeAmbientService ambient;
@@ -63,6 +65,55 @@ void main() {
     expect(find.text('Today 0m of 1h 40m'), findsOneWidget);
   });
 
+  testWidgets('the tag pill is disabled while the timer runs', (tester) async {
+    final controller = await pumpScreen(tester);
+    TagSelectorPill pill() => tester.widget(find.byType(TagSelectorPill));
+    expect(pill().onTap, isNotNull);
+
+    await tester.runAsync(controller.startOrResume);
+    await tester.pump();
+    expect(pill().onTap, isNull);
+
+    await tester.runAsync(controller.pause);
+    await tester.pump();
+    expect(pill().onTap, isNotNull);
+  });
+
+  testWidgets(
+    'a tag change on a paused session saves it and readies a new one',
+    (tester) async {
+      var now = DateTime(2026, 12, 13, 9);
+      final controller = await pumpScreen(tester, clock: () => now);
+      await tester.runAsync(controller.startOrResume);
+      now = now.add(const Duration(minutes: 10));
+      await tester.runAsync(controller.pause);
+      await tester.pump();
+
+      await tester.tap(find.byType(TagSelectorPill));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Coding'));
+      await tester.pumpAndSettle();
+      expect(find.text('Switch to Coding?'), findsOneWidget);
+      expect(
+        find.textContaining(
+          'Your 10m session will be saved with Deep Work. '
+          'A new session is ready with Coding.',
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Switch'));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Switch to Coding?'), findsNothing);
+      expect(find.text('Coding'), findsOneWidget);
+      expect(find.text('25:00'), findsOneWidget);
+      expect(find.text('Start'), findsOneWidget);
+    },
+  );
+
   testWidgets('the goal caption says when the goal is met', (tester) async {
     final now = DateTime(2026, 12, 13, 18);
     final (db, controller) = await createTimerController(
@@ -72,7 +123,7 @@ void main() {
     addTearDown(() => tester.runAsync(db.close));
     addTearDown(controller.dispose);
     await tester.runAsync(
-      () => db.insert('focus_sessions', {
+      () => insertSession(db, {
         'id': 's1',
         'session_type': 'focus',
         'planned_duration_sec': 6000,
@@ -170,9 +221,7 @@ void main() {
     expect(find.text('CYCLE DONE · NEXT: ROUND 1'), findsOneWidget);
   });
 
-  testWidgets('skipping a started focus says what was not counted', (
-    tester,
-  ) async {
+  testWidgets('skipping a started focus says what was saved', (tester) async {
     var now = DateTime(2026, 12, 13, 9);
     final controller = await pumpScreen(tester, clock: () => now);
     await controller.skip();
@@ -180,7 +229,7 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Skip'));
     await settle(tester);
     // A skipped break says nothing.
-    expect(find.textContaining('not counted'), findsNothing);
+    expect(find.textContaining('saved'), findsNothing);
 
     await tester.tap(find.text('Focus'));
     await settle(tester);
@@ -188,7 +237,7 @@ void main() {
     now = now.add(const Duration(minutes: 18));
     await tester.tap(find.bySemanticsLabel('Skip'));
     await settle(tester);
-    expect(find.text('Focus skipped · 18m not counted'), findsOneWidget);
+    expect(find.text('Focus skipped · 18m saved'), findsOneWidget);
   });
 
   testWidgets('long-pressing a control shows its name', (tester) async {

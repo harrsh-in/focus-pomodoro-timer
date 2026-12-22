@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 import 'audio_service.dart';
+import 'sound_ids.dart';
 
 /// Schedules the "interval finished" notification (and a second one for the
 /// interval that auto-start runs next) and keeps the
@@ -28,7 +29,8 @@ class NotificationService {
 
   final SharedPreferences _prefs;
   final FlutterLocalNotificationsPlugin _plugin;
-  String? _activeChannelId;
+  String? _channelId;
+  Future<void>? _channelSetup;
 
   AndroidFlutterLocalNotificationsPlugin? get _android => _plugin
       .resolvePlatformSpecificImplementation<
@@ -43,9 +45,8 @@ class NotificationService {
     required bool vibrate,
   }) {
     final hasSound =
-        chimeId != AudioService.noneChimeId &&
-        AudioService.chimes.containsKey(chimeId);
-    final soundKey = hasSound ? chimeId : AudioService.noneChimeId;
+        chimeId != noSoundId && AudioService.chimes.containsKey(chimeId);
+    final soundKey = hasSound ? chimeId : noSoundId;
     return AndroidNotificationChannel(
       '$_channelPrefix${soundKey}_${vibrate ? 'vibrate' : 'silent'}',
       'Timer alerts',
@@ -69,11 +70,13 @@ class NotificationService {
   /// are no-ops so a denial is never nagged.
   Future<void> requestPermissionOnce() async {
     if (_prefs.getBool(_permissionAskedKey) ?? false) return;
-    await _prefs.setBool(_permissionAskedKey, true);
     final android = _android;
     if (android == null) return;
     final notificationsAllowed =
         await android.requestNotificationsPermission() ?? false;
+    // Marked after the answer, so an app killed during the prompt asks again.
+    // Before the exact-alarm request, which leaves the app for Settings.
+    await _prefs.setBool(_permissionAskedKey, true);
     // SCHEDULE_EXACT_ALARM is not pre-granted on API 34+, and inexact alarms
     // can fire minutes late. Only worth asking when the alert can be shown.
     if (notificationsAllowed &&
@@ -182,11 +185,37 @@ class NotificationService {
   Future<void> cancelProgress() =>
       _progressChannel.invokeMethod<void>('cancel');
 
+  /// Creates the channel for [chimeId] and [vibrate] ahead of time, so an
+  /// alarm scheduled when the app goes to the background needs no channel
+  /// round trips: the activity can be destroyed moments later, and a call that
+  /// reaches a detached plugin fails.
+  Future<void> prepareChannel({
+    required String chimeId,
+    required bool vibrate,
+  }) => _useOnlyChannel(channelFor(chimeId: chimeId, vibrate: vibrate));
+
   /// Creates [channel] and deletes other timer channels, so system settings
-  /// only ever list the one matching the current chime.
+  /// only ever list the one matching the current chime. Callers at the same
+  /// time share one setup.
   Future<void> _useOnlyChannel(AndroidNotificationChannel channel) async {
     final android = _android;
-    if (android == null || channel.id == _activeChannelId) return;
+    if (android == null) return;
+    if (_channelId != channel.id) {
+      _channelId = channel.id;
+      _channelSetup = _setUpChannel(android, channel);
+    }
+    try {
+      await _channelSetup;
+    } catch (_) {
+      _channelId = null; // try again next time
+      rethrow;
+    }
+  }
+
+  Future<void> _setUpChannel(
+    AndroidFlutterLocalNotificationsPlugin android,
+    AndroidNotificationChannel channel,
+  ) async {
     await android.createNotificationChannel(channel);
     final existing = await android.getNotificationChannels() ?? const [];
     for (final other in existing) {
@@ -194,6 +223,5 @@ class NotificationService {
         await android.deleteNotificationChannel(channelId: other.id);
       }
     }
-    _activeChannelId = channel.id;
   }
 }

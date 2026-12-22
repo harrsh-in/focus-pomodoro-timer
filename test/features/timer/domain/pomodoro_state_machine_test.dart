@@ -126,7 +126,6 @@ void main() {
       expect(record.actualDurationSec, 25 * 60);
       expect(record.completedAtMs, t0 + 25 * _min);
       expect(record.localDayKey, '2026-12-13');
-      expect(result.nextState.lastCompletedSession, same(record));
       expect(result.shouldCancelAlarm, isTrue);
     });
 
@@ -187,7 +186,6 @@ void main() {
         expect(result.nextState.sessionType, SessionType.shortBreak);
         expect(result.nextState.currentRound, 1);
         expect(result.nextState.targetEndEpochMs, now + 5 * _min);
-        expect(result.nextState.lastCompletedSession, isNull);
         expect(result.shouldScheduleAlarm, isTrue);
       },
     );

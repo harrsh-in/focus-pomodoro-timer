@@ -21,7 +21,7 @@ class TagRepository {
       'tags',
       orderBy: 'sort_order ASC, created_at_ms ASC',
     );
-    return rows.map(_fromRow).toList();
+    return rows.map(WorkTag.fromMap).toList();
   }
 
   /// Creates a custom tag at the end of the list. Names are unique
@@ -79,7 +79,7 @@ class TagRepository {
         where: 'id = ?',
         whereArgs: [id],
       );
-      return _fromRow(
+      return WorkTag.fromMap(
         (await txn.query('tags', where: 'id = ?', whereArgs: [id])).single,
       );
     });
@@ -89,12 +89,4 @@ class TagRepository {
   /// NULL).
   Future<void> delete(String id) =>
       _db.delete('tags', where: 'id = ?', whereArgs: [id]);
-
-  static WorkTag _fromRow(Map<String, Object?> row) => WorkTag(
-    id: row['id']! as String,
-    name: row['name']! as String,
-    colorHex: row['color_hex']! as int,
-    isCustom: row['is_custom'] == 1,
-    sortOrder: row['sort_order']! as int,
-  );
 }

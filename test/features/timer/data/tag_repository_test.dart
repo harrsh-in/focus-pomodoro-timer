@@ -59,7 +59,7 @@ void main() {
   });
 
   test('deleting a tag keeps its sessions without a tag', () async {
-    await db.insert('focus_sessions', {
+    await insertSession(db, {
       'id': 's1',
       'tag_id': 'coding',
       'session_type': 'focus',

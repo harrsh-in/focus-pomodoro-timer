@@ -139,15 +139,123 @@ void main() {
     expect(await db.query('focus_sessions'), hasLength(1));
   });
 
-  test('creating a tag adds and selects it', () async {
+  test('creating a tag adds it without selecting it', () async {
     await controller.init();
     final tag = await controller.createTag(
       name: 'Writing',
       colorHex: 0xFFFBBF24,
     );
     expect(controller.tags.last.id, tag.id);
-    expect(controller.activeTag?.name, 'Writing');
+    expect(controller.activeTag?.name, 'Deep Work');
+    await controller.selectTag(tag.id);
     expect((await savedSnapshot())!.activeTagId, tag.id);
+  });
+
+  test('the focus sound is asked for again when the app is shown', () async {
+    await controller.init();
+    await controller.updateSettings(
+      controller.settings.copyWith(ambientId: 'rain'),
+    );
+    await controller.startOrResume();
+    expect(ambient.last?.$1, 'rain');
+
+    // The native service stops by itself when another app takes audio, so
+    // nothing changes in Dart; returning to the app must send the call again.
+    setLifecycle(AppLifecycleState.inactive);
+    setLifecycle(AppLifecycleState.hidden);
+    final before = ambient.syncs.length;
+    setLifecycle(AppLifecycleState.inactive);
+    setLifecycle(AppLifecycleState.resumed);
+    expect(ambient.syncs.length, before + 1);
+    expect(ambient.last?.$1, 'rain');
+  });
+
+  test('the tag is locked while the timer runs', () async {
+    await controller.init();
+    await controller.startOrResume();
+    expect(controller.isTagLocked, isTrue);
+    await controller.selectTag('coding');
+    expect(controller.activeTag?.id, 'deep-work');
+
+    await controller.pause();
+    expect(controller.isTagLocked, isFalse);
+    await controller.selectTag('coding');
+    expect(controller.activeTag?.id, 'coding');
+  });
+
+  test('only a paused, started focus asks before a tag change', () async {
+    await controller.init();
+    expect(controller.tagChangeSavesSession('coding'), isFalse);
+
+    await controller.startOrResume();
+    now = now.add(const Duration(minutes: 10));
+    await controller.pause();
+    expect(controller.tagChangeSavesSession('coding'), isTrue);
+    expect(controller.tagChangeSavesSession('deep-work'), isFalse);
+
+    await controller.reset();
+    expect(controller.tagChangeSavesSession('coding'), isFalse);
+  });
+
+  test('a tag change can save the time so far and start a new timer', () async {
+    await controller.init();
+    await controller.startOrResume();
+    now = now.add(const Duration(minutes: 10));
+    await controller.pause();
+
+    await controller.selectTagAndSplit('coding');
+
+    expect(controller.state.status, TimerStatus.idle);
+    expect(controller.activeTag?.id, 'coding');
+    expect(controller.state.currentRound, 1);
+    expect(controller.displayRemainingMs, 25 * 60 * 1000);
+    final saved = (await db.query('focus_sessions')).single;
+    expect(saved['tag_id'], 'deep-work');
+    expect(saved['outcome'], 'completed');
+    expect(saved['actual_duration_sec'], 10 * 60);
+    expect(saved['planned_duration_sec'], 10 * 60);
+    expect(notifications.progressTitle, isNull);
+
+    await controller.startOrResume();
+    now = now.add(const Duration(minutes: 25));
+    controller.dispose();
+    controller = buildController();
+    await controller.init();
+    final rows = await db.query('focus_sessions', orderBy: 'completed_at_ms');
+    expect(rows.map((r) => (r['tag_id'], r['actual_duration_sec'])), [
+      ('deep-work', 600),
+      ('coding', 1500),
+    ]);
+    // Both parts belong to the same cycle and round.
+    expect(rows.map((r) => r['round_number']).toSet(), {1});
+    expect(rows.map((r) => r['cycle_start_ms']).toSet(), hasLength(1));
+  });
+
+  test(
+    'a setting that does not change lengths leaves the snapshot alone',
+    () async {
+      await controller.init();
+      await db.update('timer_snapshot', {'current_round': 3});
+      await controller.updateSettings(
+        controller.settings.copyWith(hapticsEnabled: false),
+      );
+      expect((await savedSnapshot())!.currentRound, 3);
+
+      await controller.updateSettings(
+        controller.settings.copyWith(
+          focusDuration: const Duration(minutes: 30),
+        ),
+      );
+      expect((await savedSnapshot())!.plannedDurationMs, 30 * 60 * 1000);
+    },
+  );
+
+  test('a snapshot with a deleted tag falls back to the first tag', () async {
+    await TimerSnapshotRepository(db).save(
+      TimerState.initial(settings: const TimerSettings(), defaultTagId: 'gone'),
+    );
+    await controller.init();
+    expect(controller.activeTag?.id, 'deep-work');
   });
 
   test('renaming a tag updates the list and the active tag', () async {

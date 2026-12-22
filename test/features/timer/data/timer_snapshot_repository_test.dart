@@ -6,6 +6,19 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../../helpers/test_database.dart';
 
+FocusSessionRecord _record(String? tagId) => FocusSessionRecord(
+  id: 's1',
+  tagId: tagId,
+  sessionType: SessionType.focus,
+  plannedDurationSec: 1500,
+  actualDurationSec: 1500,
+  completedAtMs: 1765000000000,
+  localDayKey: '2026-12-13',
+  cycleStartMs: 1764000000000,
+  roundNumber: 1,
+  totalRounds: 4,
+);
+
 void main() {
   late Database db;
   late TimerSnapshotRepository repo;
@@ -83,35 +96,34 @@ void main() {
   });
 
   test('records a completed session with the snapshot', () async {
-    const record = FocusSessionRecord(
-      id: 's1',
-      tagId: 'coding',
-      sessionType: SessionType.focus,
-      plannedDurationSec: 1500,
-      actualDurationSec: 1500,
-      completedAtMs: 1765000000000,
-      localDayKey: '2026-12-13',
-    );
+    final record = _record('coding');
     await repo.save(running, completedSession: record);
     final sessions = await db.query('focus_sessions');
     expect(sessions.single, record.toMap());
   });
 
-  test('a failed session insert leaves the snapshot unchanged', () async {
+  test('a session whose tag was deleted is saved without a tag', () async {
+    await repo.save(running, completedSession: _record('deleted-tag'));
+    final sessions = await db.query('focus_sessions');
+    expect(sessions.single['tag_id'], isNull);
+    expect(sessions.single['id'], 's1');
+  });
+
+  test('a snapshot that cannot be read loads as none', () async {
     await repo.save(running);
-    const badRecord = FocusSessionRecord(
-      id: 's1',
-      tagId: 'missing-tag',
-      sessionType: SessionType.focus,
-      plannedDurationSec: 1500,
-      actualDurationSec: 1500,
-      completedAtMs: 0,
-      localDayKey: '2026-12-13',
-    );
+    // The column has a CHECK, so switch it off to store an unknown type.
+    await db.execute('PRAGMA ignore_check_constraints = ON');
+    await db.update('timer_snapshot', {'session_type': 'nap'});
+    expect(await repo.load(), isNull);
+  });
+
+  test('a failed session insert leaves the snapshot unchanged', () async {
+    await repo.save(running, completedSession: _record(null));
     await expectLater(
       repo.save(
         running.copyWith(status: TimerStatus.completed, clearTargetEnd: true),
-        completedSession: badRecord,
+        // Same id as the saved one: the insert fails.
+        completedSession: _record(null),
       ),
       throwsA(isA<DatabaseException>()),
     );

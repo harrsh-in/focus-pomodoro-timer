@@ -5,17 +5,20 @@ import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/platform/ambient_service.dart';
+import '../../../core/platform/sound_ids.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/time_formatter.dart';
+import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/segmented_bar.dart';
 import '../../settings/presentation/settings_controller.dart';
-import '../../settings/presentation/widgets/choice_sheet.dart';
+import '../../settings/presentation/widgets/sound_sheets.dart';
 import '../../stats/presentation/stats_controller.dart';
 import '../domain/timer_models.dart';
 import 'timer_controller.dart';
 import 'widgets/circular_timer_ring.dart';
+import 'widgets/tag_selector_pill.dart';
 import 'widgets/tag_selector_sheet.dart';
 
 class TimerScreen extends StatefulWidget {
@@ -77,7 +80,7 @@ class _TimerScreenState extends State<TimerScreen> {
         final state = controller.state;
         final isRunning = state.status == TimerStatus.running;
         final soundId = controller.settings.ambientId;
-        final sound = soundId == AmbientService.noneId
+        final sound = soundId == noSoundId
             ? null
             : AmbientService.sounds[soundId];
         return LayoutBuilder(
@@ -113,8 +116,12 @@ class _TimerScreenState extends State<TimerScreen> {
                             Flexible(
                               child: TagSelectorPill(
                                 tag: controller.activeTag,
-                                onTap: () =>
-                                    showTagSelectorSheet(context, controller),
+                                onTap: controller.isTagLocked
+                                    ? null
+                                    : () => showTagSelectorSheet(
+                                        context,
+                                        controller,
+                                      ),
                               ),
                             ),
                             const SizedBox(width: 8),
@@ -220,8 +227,14 @@ class _TimerRing extends StatelessWidget {
   final TimerController controller;
   final double size;
 
+  /// The countdown changes every second; nothing else on the screen does.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: controller.secondTicks,
+    builder: (context, _) => _ring(context),
+  );
+
+  Widget _ring(BuildContext context) {
     final colors = AppColors.of(context);
     final type = AppTypography.of(context);
     final state = controller.state;
@@ -243,18 +256,14 @@ class _TimerRing extends StatelessWidget {
         'cycle done, next round 1',
       ),
     };
-    final typeLabel = switch (state.sessionType) {
-      SessionType.focus => 'Focus',
-      SessionType.shortBreak => 'Short break',
-      SessionType.longBreak => 'Long break',
-    };
     // Whole minutes only, so screen readers never track per-second changes.
     final spokenRemaining = spokenDuration(
       Duration(minutes: (remainingMs / Duration.millisecondsPerMinute).ceil()),
     );
 
     return Semantics(
-      label: '$typeLabel, about $spokenRemaining remaining, $spokenRound',
+      label:
+          '${state.sessionType.label}, about $spokenRemaining remaining, $spokenRound',
       excludeSemantics: true,
       child: CircularTimerRing(
         size: size,
@@ -337,44 +346,30 @@ class _Controls extends StatelessWidget {
   }
 
   void _skip(BuildContext context) {
-    final lost = controller.startedFocusTime;
+    final saved = controller.startedFocusTime;
     controller.skip();
-    // Under a minute reads as "0m not counted"; say nothing then.
-    if (lost == null || lost.inMinutes < 1) return;
+    // Under a minute reads as "0m saved"; say nothing then.
+    if (saved == null || saved.inMinutes < 1) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text('Focus skipped · ${formatDuration(lost)} not counted'),
+          content: Text('Focus skipped · ${formatDuration(saved)} saved'),
         ),
       );
   }
 
   Future<void> _confirmResetRounds(BuildContext context) async {
-    final colors = AppColors.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Start over?'),
-        content: const Text(
+    final confirmed = await confirmDialog(
+      context,
+      title: 'Start over?',
+      message:
           'This takes you back to round 1. Sessions you already finished '
           'stay in your stats.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            style: TextButton.styleFrom(foregroundColor: colors.textSecondary),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(foregroundColor: colors.accentFocus),
-            child: const Text('Start over'),
-          ),
-        ],
-      ),
+      cancelLabel: 'Cancel',
+      confirmLabel: 'Start over',
     );
-    if (confirmed ?? false) await controller.resetRounds();
+    if (confirmed) await controller.resetRounds();
   }
 }
 

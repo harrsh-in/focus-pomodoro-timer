@@ -1,4 +1,15 @@
-enum SessionType { focus, shortBreak, longBreak }
+enum SessionType {
+  focus,
+  shortBreak,
+  longBreak;
+
+  /// Display name such as "Short break".
+  String get label => switch (this) {
+    focus => 'Focus',
+    shortBreak => 'Short break',
+    longBreak => 'Long break',
+  };
+}
 
 enum TimerStatus { idle, running, paused, completed }
 
@@ -20,6 +31,14 @@ class WorkTag {
     this.sortOrder = 0,
   });
 
+  factory WorkTag.fromMap(Map<String, Object?> row) => WorkTag(
+    id: row['id']! as String,
+    name: row['name']! as String,
+    colorHex: row['color_hex']! as int,
+    isCustom: row['is_custom'] == 1,
+    sortOrder: row['sort_order']! as int,
+  );
+
   Map<String, Object?> toMap() => {
     'id': id,
     'name': name,
@@ -38,14 +57,14 @@ class FocusSessionRecord {
   final int completedAtMs;
   final String localDayKey; // Format: YYYY-MM-DD in device local timezone
 
-  /// First Start of the interval. Null for old rows and for intervals
-  /// skipped before they started.
+  /// First Start of the interval. Null for an interval skipped before it
+  /// started.
   final int? startedAtMs;
 
-  /// Start of the cycle's first interval. Null for old rows.
-  final int? cycleStartMs;
-  final int? roundNumber;
-  final int? totalRounds;
+  /// Start of the cycle's first interval; groups the rows of one cycle.
+  final int cycleStartMs;
+  final int roundNumber;
+  final int totalRounds;
   final SessionOutcome outcome;
 
   const FocusSessionRecord({
@@ -56,10 +75,10 @@ class FocusSessionRecord {
     required this.actualDurationSec,
     required this.completedAtMs,
     required this.localDayKey,
+    required this.cycleStartMs,
+    required this.roundNumber,
+    required this.totalRounds,
     this.startedAtMs,
-    this.cycleStartMs,
-    this.roundNumber,
-    this.totalRounds,
     this.outcome = SessionOutcome.completed,
   });
 
@@ -121,10 +140,19 @@ class TimerSettings {
     this.ambientVolume = 50,
   });
 
-  /// Focus time wanted per day.
+  static const minDailyGoalMinutes = 15;
+  static const maxDailyGoalMinutes = 480;
+  static const dailyGoalStepMinutes = 15;
+
+  /// Focus time wanted per day. Without a set goal it is one full cycle,
+  /// kept inside the allowed range, so what Settings shows is what is used.
   Duration get dailyGoal => Duration(
     minutes:
-        dailyGoalMinutes ?? focusDuration.inMinutes * roundsBeforeLongBreak,
+        dailyGoalMinutes ??
+        (focusDuration.inMinutes * roundsBeforeLongBreak).clamp(
+          minDailyGoalMinutes,
+          maxDailyGoalMinutes,
+        ),
   );
 
   TimerSettings copyWith({
