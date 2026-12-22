@@ -82,6 +82,7 @@ The models are in code, not here, so they cannot drift: `lib/features/timer/doma
 - **`running`**: Counting down to `targetEndEpochMs` (`nowEpochMs + remainingMs`). Remaining time is always `max(0, targetEndEpochMs! - nowEpochMs)`.
 - **`paused`**: Frozen at `remainingMsWhenPaused`; `targetEndEpochMs == null`.
 - **`completed`**: Interval finished (`remainingMs == 0`); `targetEndEpochMs == null`.
+- **Wall clock, on purpose:** `targetEndEpochMs` and the alarms use epoch (wall-clock) time, not `elapsedRealtime`. Only epoch time survives a reboot or a killed app and can be saved in SQLite. Cost: a manual clock change shifts the timer, and the native progress chronometer disagrees until its next post. Time zone changes have no effect.
 
 ### Round Progression (`totalRounds = 4` default)
 1. Finishing `focus` round `1` through `totalRounds - 1` -> `shortBreak` (`currentRound` stays unchanged).
