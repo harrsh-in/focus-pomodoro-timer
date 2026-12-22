@@ -33,6 +33,7 @@ void main() {
           SettingsRepository(prefs),
           FakeAudioService(),
           FakeAmbientService(),
+          FakeNotificationService(),
         ),
       ),
     );

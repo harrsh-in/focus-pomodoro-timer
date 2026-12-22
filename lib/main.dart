@@ -31,6 +31,7 @@ Future<void> main() async {
     SettingsRepository(prefs),
     audio,
     ambient,
+    notifications,
   );
 
   final timerController = TimerController(

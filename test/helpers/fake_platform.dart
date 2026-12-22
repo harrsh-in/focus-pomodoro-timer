@@ -7,6 +7,8 @@ class FakeNotificationService implements NotificationService {
   bool notificationsEnabled = true;
   final shown = <String>[];
   int permissionRequests = 0;
+  bool alertsOnTime = true;
+  int allowAlertsRequests = 0;
   bool exactAlarms = true;
   int? scheduledAtMs;
   String? scheduledTitle;
@@ -24,6 +26,12 @@ class FakeNotificationService implements NotificationService {
 
   @override
   Future<void> requestPermissionOnce() async => permissionRequests++;
+
+  @override
+  Future<bool> canAlertOnTime() async => alertsOnTime;
+
+  @override
+  Future<void> allowAlertsOnTime() async => allowAlertsRequests++;
 
   @override
   Future<bool> scheduleCompletion({

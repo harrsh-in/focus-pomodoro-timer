@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/platform/ambient_service.dart';
 import '../../../core/platform/audio_service.dart';
+import '../../../core/platform/notification_service.dart';
 import '../../timer/domain/timer_models.dart';
 import '../data/settings_repository.dart';
 
@@ -9,9 +10,17 @@ import '../data/settings_repository.dart';
 typedef SettingRange = ({int min, int max, int step});
 
 class SettingsController extends ChangeNotifier {
-  SettingsController(this._repository, this._audio, this._ambient)
-    : _settings = _repository.load(),
-      themeMode = ValueNotifier(_repository.loadThemeMode());
+  SettingsController(
+    this._repository,
+    this._audio,
+    this._ambient,
+    this._notifications,
+  ) : _settings = _repository.load(),
+      themeMode = ValueNotifier(_repository.loadThemeMode()) {
+    // The user may allow exact alarms in system Settings and come back.
+    _lifecycle = AppLifecycleListener(onResume: refreshAlertsOnTime);
+    refreshAlertsOnTime();
+  }
 
   static const SettingRange focusMinutes = (min: 5, max: 90, step: 5);
   static const SettingRange shortBreakMinutes = (min: 1, max: 30, step: 1);
@@ -27,12 +36,23 @@ class SettingsController extends ChangeNotifier {
   final SettingsRepository _repository;
   final AudioService _audio;
   final AmbientService _ambient;
+  final NotificationService _notifications;
+  late final AppLifecycleListener _lifecycle;
   TimerSettings _settings;
 
   TimerSettings get settings => _settings;
 
   /// Separate from [settings] so a theme change never reaches the timer.
   final ValueNotifier<ThemeMode> themeMode;
+
+  /// False when exact alarms are off, so end alerts can be late. Separate
+  /// from [settings] for the same reason as [themeMode].
+  final alertsOnTime = ValueNotifier(true);
+
+  Future<void> refreshAlertsOnTime() async =>
+      alertsOnTime.value = await _notifications.canAlertOnTime();
+
+  Future<void> allowAlertsOnTime() => _notifications.allowAlertsOnTime();
 
   Future<void> setThemeMode(ThemeMode mode) {
     themeMode.value = mode;
@@ -56,5 +76,11 @@ class SettingsController extends ChangeNotifier {
   Future<void> selectChime(String chimeId) async {
     await update(_settings.copyWith(chimeId: chimeId));
     await _audio.playChime(chimeId);
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
   }
 }

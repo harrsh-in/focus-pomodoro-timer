@@ -11,19 +11,23 @@ import '../../../helpers/fake_platform.dart';
 void main() {
   late FakeAudioService audio;
   late FakeAmbientService ambient;
+  late FakeNotificationService notifications;
 
   Future<SettingsController> pumpSettings(
     WidgetTester tester, {
     ThemeData? theme,
+    bool alertsOnTime = true,
   }) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = (await tester.runAsync(SharedPreferences.getInstance))!;
     audio = FakeAudioService();
     ambient = FakeAmbientService();
+    notifications = FakeNotificationService()..alertsOnTime = alertsOnTime;
     final controller = SettingsController(
       SettingsRepository(prefs),
       audio,
       ambient,
+      notifications,
     );
     tester.view.physicalSize = const Size(1080, 4800);
     tester.view.devicePixelRatio = 3;
@@ -36,6 +40,17 @@ void main() {
     );
     return controller;
   }
+
+  testWidgets('Alerts on Time shows only while exact alarms are off', (
+    tester,
+  ) async {
+    await pumpSettings(tester);
+    expect(find.text('Alerts on Time'), findsNothing);
+
+    await pumpSettings(tester, alertsOnTime: false);
+    await tester.tap(find.text('Alerts on Time'));
+    expect(notifications.allowAlertsRequests, 1);
+  });
 
   testWidgets('steppers change durations within range', (tester) async {
     final controller = await pumpSettings(tester);

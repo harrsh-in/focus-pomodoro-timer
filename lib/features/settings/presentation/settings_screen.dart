@@ -20,7 +20,7 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final type = AppTypography.of(context);
     return ListenableBuilder(
-      listenable: controller,
+      listenable: Listenable.merge([controller, controller.alertsOnTime]),
       builder: (context, _) {
         final s = controller.settings;
         final update = controller.update;
@@ -129,6 +129,13 @@ class SettingsScreen extends StatelessWidget {
                   value: s.hapticsEnabled,
                   onChanged: (v) => update(s.copyWith(hapticsEnabled: v)),
                 ),
+                if (!controller.alertsOnTime.value)
+                  SwitchRow(
+                    title: 'Alerts on Time',
+                    subtitle: 'Off: end alerts can be late. Tap to allow',
+                    value: false,
+                    onChanged: (_) => controller.allowAlertsOnTime(),
+                  ),
               ],
             ),
             const SizedBox(height: 24),

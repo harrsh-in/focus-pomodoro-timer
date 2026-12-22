@@ -95,6 +95,15 @@ class NotificationService {
     }
   }
 
+  /// False when "Alarms & reminders" is off, so end alerts can be an hour late.
+  Future<bool> canAlertOnTime() async =>
+      await _android?.canScheduleExactNotifications() ?? true;
+
+  /// Opens the system screen where the user allows exact alarms.
+  Future<void> allowAlertsOnTime() async {
+    await _android?.requestExactAlarmsPermission();
+  }
+
   /// Posts the completion notification now, for completions seen while the
   /// app is open. Returns false when notifications are blocked, so the
   /// caller can fall back to an in-app chime.

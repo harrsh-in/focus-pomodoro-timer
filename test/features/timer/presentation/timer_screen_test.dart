@@ -28,6 +28,7 @@ void main() {
       SettingsRepository(prefs),
       FakeAudioService(),
       ambient,
+      FakeNotificationService(),
     );
   }
 
