@@ -66,6 +66,23 @@ void main() {
     expect(find.text('Today 0m of 1h 40m'), findsOneWidget);
   });
 
+  testWidgets('state changes are spoken through a live region', (tester) async {
+    final handle = tester.ensureSemantics();
+    final controller = await pumpScreen(tester);
+
+    await tester.runAsync(controller.startOrResume);
+    await tester.pump();
+    final node = tester.getSemantics(
+      find.bySemanticsLabel('Focus timer started'),
+    );
+    expect(node.getSemanticsData().flagsCollection.isLiveRegion, isTrue);
+
+    await tester.runAsync(controller.pause);
+    await tester.pump();
+    expect(find.bySemanticsLabel('Focus timer paused'), findsOneWidget);
+    handle.dispose();
+  });
+
   testWidgets('the tag pill is disabled while the timer runs', (tester) async {
     final controller = await pumpScreen(tester);
     TagSelectorPill pill() => tester.widget(find.byType(TagSelectorPill));

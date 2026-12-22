@@ -194,4 +194,4 @@ Grouped list cards (`bg.surface`, `1dp` `border.subtle`, `12dp` radius, `>= 56dp
 
 ## 7. Motion & Accessibility Requirements
 - **Reduced Motion:** Respect `MediaQuery.disableAnimationsOf(context)` and snap progress/color changes immediately when animations are disabled.
-- **Screen Readers (TalkBack):** Never announce per-second ticks. Announce only state changes (e.g., `"Focus timer started"`, `"Focus session complete"`), and provide explicit labels on icon-only controls (`Reset interval` or `Start over`, `Skip`, `Delete`).
+- **Screen Readers (TalkBack):** Never announce per-second ticks. Announce only state changes (e.g., `"Focus timer started"`, `"Focus session complete"`) through a 1-pixel live region on the Timer screen, not announcement events (Android deprecated those), and provide explicit labels on icon-only controls (`Reset interval` or `Start over`, `Skip`, `Delete`).

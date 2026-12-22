@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/platform/ambient_service.dart';
@@ -50,29 +49,49 @@ class _TimerScreenState extends State<TimerScreen> {
 
   StreamSubscription<String>? _announcements;
 
+  /// Last state-change message. A live region reads it out when it changes,
+  /// which Android prefers to announcement events.
+  final _announcement = ValueNotifier('');
+
   @override
   void initState() {
     super.initState();
-    _announcements = widget.controller.announcements.listen(_announce);
+    _announcements = widget.controller.announcements.listen(
+      (message) => _announcement.value = message,
+    );
   }
 
   @override
   void dispose() {
     _announcements?.cancel();
+    _announcement.dispose();
     super.dispose();
   }
 
-  void _announce(String message) {
-    if (!mounted) return;
-    SemanticsService.sendAnnouncement(
-      View.of(context),
-      message,
-      Directionality.of(context),
-    );
-  }
-
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      _buildScreen(context),
+      // One pixel, so TalkBack does not skip it as empty.
+      Positioned(
+        top: 0,
+        left: 0,
+        right: 0,
+        height: 1,
+        child: ValueListenableBuilder(
+          valueListenable: _announcement,
+          builder: (context, message, _) => Semantics(
+            liveRegion: true,
+            label: message,
+            child: const SizedBox.expand(),
+          ),
+        ),
+      ),
+    ],
+  );
+
+  Widget _buildScreen(BuildContext context) {
     final controller = widget.controller;
     return ListenableBuilder(
       listenable: controller,
