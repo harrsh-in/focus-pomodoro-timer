@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'tag_palette.dart';
+
 /// Color tokens from docs/ui-design.md §3, one palette per brightness.
 /// Contrast ratios are verified in test/core/theme/app_colors_test.dart.
 @immutable
@@ -52,10 +54,6 @@ class AppColors extends ThemeExtension<AppColors> {
     statusDanger: Color(0xFFB91C1C),
   );
 
-  /// The neutral preset tag color. It is near-white, so it is drawn with
-  /// [accentFocus] to stay visible in both themes.
-  static const neutralTagHex = 0xFFF4F4F5;
-
   static AppColors of(BuildContext context) =>
       Theme.of(context).extension<AppColors>()!;
 
@@ -77,7 +75,7 @@ class AppColors extends ThemeExtension<AppColors> {
 
   /// Display color for a stored tag color.
   Color tag(int colorHex) =>
-      colorHex == neutralTagHex ? accentFocus : Color(colorHex);
+      colorHex == TagPalette.neutral ? accentFocus : Color(colorHex);
 
   @override
   AppColors copyWith({

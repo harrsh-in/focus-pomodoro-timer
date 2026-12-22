@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pomodoro/core/theme/app_colors.dart';
+import 'package:pomodoro/core/theme/tag_palette.dart';
 
 /// WCAG 2.1 contrast ratio.
 double contrast(Color a, Color b) {
@@ -76,7 +77,7 @@ void main() {
 
   test('the neutral tag stays visible in both themes', () {
     for (final c in [AppColors.dark, AppColors.light]) {
-      final dot = c.tag(AppColors.neutralTagHex);
+      final dot = c.tag(TagPalette.neutral);
       expect(contrast(dot, c.bgCanvas), greaterThanOrEqualTo(3.0));
     }
   });

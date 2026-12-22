@@ -1,24 +1,24 @@
 import 'package:audioplayers/audioplayers.dart';
 
+import 'sound_ids.dart';
+
 /// Plays the bundled completion chimes.
 class AudioService {
   AudioService({AudioPlayer? player}) : _player = player ?? AudioPlayer();
-
-  static const noneChimeId = 'none';
 
   /// Chime ids mapped to display names, in settings order.
   static const chimes = {
     'soft_bell': 'Soft Bell',
     'woodblock': 'Woodblock',
     'digital_pulse': 'Digital Pulse',
-    noneChimeId: 'None',
+    noSoundId: 'None',
   };
 
   final AudioPlayer _player;
   bool _configured = false;
 
   Future<void> playChime(String chimeId) async {
-    if (chimeId == noneChimeId || !chimes.containsKey(chimeId)) return;
+    if (chimeId == noSoundId || !chimes.containsKey(chimeId)) return;
     if (!_configured) {
       // Notification usage follows the ringer mode, and transient ducking
       // lowers music briefly instead of stopping it.

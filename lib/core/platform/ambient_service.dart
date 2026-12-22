@@ -1,5 +1,7 @@
 import 'package:flutter/services.dart';
 
+import 'sound_ids.dart';
+
 /// The looping focus sound. Playback lives in a native foreground service
 /// (AmbientSoundService.kt) so it continues with the screen off or the app
 /// swiped away, and ends by itself when the interval does.
@@ -11,15 +13,13 @@ import 'package:flutter/services.dart';
 class AmbientService {
   static const _channel = MethodChannel('com.harrsh.pomodoroapp/ambient');
 
-  static const noneId = 'none';
-
   /// Sound ids mapped to display names, in settings order.
   static const sounds = {
     'rain': 'Rain',
     'stream': 'Stream',
     'forest': 'Forest',
     'wind': 'Wind',
-    noneId: 'None',
+    noSoundId: 'None',
   };
 
   /// Plays [soundId] until [endsAtEpochMs], or stops when either is null.
@@ -39,7 +39,7 @@ class AmbientService {
 
   /// Plays a few seconds of [soundId], unless the service is already playing.
   Future<void> preview(String soundId, int volume) {
-    if (soundId == noneId) return Future.value();
+    if (soundId == noSoundId) return Future.value();
     return _channel.invokeMethod<void>('preview', {
       'soundId': soundId,
       'volume': volume,
