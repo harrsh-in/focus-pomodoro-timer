@@ -4,7 +4,10 @@ How it works
 Work in focused sprints and take short breaks in between. After a few rounds, you get a longer break. The default is 25 minutes of focus, 5-minute short breaks, and a 15-minute long break every 4 rounds. You can change all of it.
 
 Stays accurate in the background
-Lock your phone, switch apps, or close the app. The timer keeps counting and notifies you when a session ends. A notification shows the current round and a live countdown, so you can check the time left without opening the app. It stays put when you tap Clear all. When you come back, sessions that finished while you were away are already saved.
+Lock your phone, switch apps, or close the app. The timer keeps counting and notifies you when a session ends. A notification shows the current round and a live countdown, with a Pause and Resume button, so you can control the timer without opening the app. It stays put when you tap Clear all. When you come back, sessions that finished while you were away are already saved.
+
+Home screen widget
+Add the widget to see the time left at a glance. Pause, resume or start the next session right from your home screen, even after you close the app. It follows your Dark, Light or System theme.
 
 See where your time goes
 - Today's focus time, completed sessions, and your current streak
@@ -25,7 +28,7 @@ Make it yours
 - Short break: 1 to 30 minutes
 - Long break: 5 to 60 minutes
 - 2 to 8 rounds per cycle
-- Start breaks and focus sessions automatically, or start each one yourself
+- Start breaks and focus sessions automatically (it stops after each full cycle), or start each one yourself
 - Keep the screen on while the timer runs
 - Pick a completion sound (Soft Bell, Woodblock, Digital Pulse, or silence), with optional vibration
 
