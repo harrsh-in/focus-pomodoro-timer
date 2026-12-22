@@ -18,14 +18,11 @@ void main() {
   });
 
   test('alarm ids never share the native progress notification id', () {
-    expect(
-      {
-        NotificationService.completionId,
-        NotificationService.progressId,
-        NotificationService.chainedId,
-      },
-      hasLength(3),
-    );
+    expect({
+      NotificationService.completionId,
+      NotificationService.progressId,
+      NotificationService.chainedId,
+    }, hasLength(3));
   });
 
   test('"none" and unknown chimes are silent', () {
@@ -53,7 +50,9 @@ void main() {
   test('progress notification is sent to the native side', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
     SharedPreferences.setMockInitialValues({});
-    const channel = MethodChannel('com.harrsh.pomodoroapp/progress_notification');
+    const channel = MethodChannel(
+      'com.harrsh.pomodoroapp/progress_notification',
+    );
     final calls = <MethodCall>[];
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
@@ -87,7 +86,9 @@ void main() {
         .setMockMethodCallHandler(channel, (call) async {
           final args = call.arguments;
           calls.add(
-            call.method == 'cancel' ? 'cancel ${(args as Map)['id']}' : call.method,
+            call.method == 'cancel'
+                ? 'cancel ${(args as Map)['id']}'
+                : call.method,
           );
           return switch (call.method) {
             'canScheduleExactNotifications' => true,
@@ -113,9 +114,11 @@ void main() {
       service.cancelAlarms(),
     ]);
 
-    expect(
-      calls.where((c) => c.startsWith('cancel') || c == 'zonedSchedule'),
-      ['cancel 1', 'cancel 3', 'zonedSchedule', 'cancelAllPendingNotifications'],
-    );
+    expect(calls.where((c) => c.startsWith('cancel') || c == 'zonedSchedule'), [
+      'cancel 1',
+      'cancel 3',
+      'zonedSchedule',
+      'cancelAllPendingNotifications',
+    ]);
   });
 }

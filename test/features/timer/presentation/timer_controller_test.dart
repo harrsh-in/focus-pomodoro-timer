@@ -5,6 +5,7 @@ import 'package:pomodoro/features/timer/data/timer_snapshot_repository.dart';
 import 'package:pomodoro/features/timer/domain/pomodoro_state_machine.dart';
 import 'package:pomodoro/features/timer/domain/timer_models.dart';
 import 'package:pomodoro/features/timer/presentation/timer_controller.dart';
+import 'package:pomodoro/features/timer/presentation/timer_effects.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../../helpers/fake_platform.dart';
@@ -363,24 +364,45 @@ void main() {
     });
   });
 
-  test('schedules the alarm only while hidden', () async {
-    await controller.init();
-    await controller.startOrResume();
-    expect(notifications.scheduledAtMs, isNull);
+  test(
+    'sets the alarm on start and moves it to the exact end while hidden',
+    () async {
+      await controller.init();
+      await controller.startOrResume();
+      final end = now.millisecondsSinceEpoch + 25 * 60 * 1000;
+      expect(notifications.scheduledAtMs, end + TimerEffects.alarmGraceMs);
 
+      setLifecycle(AppLifecycleState.inactive);
+      setLifecycle(AppLifecycleState.hidden);
+      expect(notifications.scheduledAtMs, end);
+      expect(notifications.scheduledTitle, 'Focus session complete');
+      expect(wakelock.enabled, isFalse);
+
+      setLifecycle(AppLifecycleState.inactive);
+      setLifecycle(AppLifecycleState.resumed);
+      expect(notifications.scheduledAtMs, end + TimerEffects.alarmGraceMs);
+      expect(wakelock.enabled, isTrue);
+    },
+  );
+
+  test('a controller built while hidden sets the exact alarm', () async {
     setLifecycle(AppLifecycleState.inactive);
     setLifecycle(AppLifecycleState.hidden);
+    await controller.init();
+    await controller.startOrResume();
     expect(
       notifications.scheduledAtMs,
       now.millisecondsSinceEpoch + 25 * 60 * 1000,
     );
-    expect(notifications.scheduledTitle, 'Focus session complete');
-    expect(wakelock.enabled, isFalse);
+  });
 
-    setLifecycle(AppLifecycleState.inactive);
-    setLifecycle(AppLifecycleState.resumed);
-    expect(notifications.scheduledAtMs, isNull);
-    expect(wakelock.enabled, isTrue);
+  test('a chime change while running sets the alarm again', () async {
+    await controller.init();
+    await controller.startOrResume();
+    await controller.updateSettings(
+      controller.settings.copyWith(chimeId: 'woodblock'),
+    );
+    expect(notifications.scheduledChimeId, 'woodblock');
   });
 
   test('auto-start schedules a second alarm for the next interval', () async {
@@ -407,8 +429,45 @@ void main() {
 
     setLifecycle(AppLifecycleState.inactive);
     setLifecycle(AppLifecycleState.resumed);
-    expect(notifications.chainedAtMs, isNull);
+    expect(
+      notifications.chainedAtMs,
+      start + 30 * 60 * 1000 + TimerEffects.alarmGraceMs,
+    );
   });
+
+  test(
+    'a completion seen in the app rings once and keeps it in the shade',
+    () async {
+      await controller.init();
+      await controller.startOrResume();
+      final cancels = notifications.completionCancels;
+
+      now = now.add(const Duration(minutes: 25, milliseconds: 100));
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      expect(notifications.shown, ['Focus session complete']);
+      expect(notifications.scheduledAtMs, isNull);
+      expect(notifications.completionCancels, cancels);
+    },
+  );
+
+  for (final exact in [true, false]) {
+    test('a completion the hidden alarm rang is signalled again only if '
+        'the alarm was not exact (exact: $exact)', () async {
+      notifications.exactAlarms = exact;
+      await controller.init();
+      await controller.startOrResume();
+      final end = now.millisecondsSinceEpoch + 25 * 60 * 1000;
+      setLifecycle(AppLifecycleState.inactive);
+      setLifecycle(AppLifecycleState.hidden);
+      await Future<void>.delayed(Duration.zero);
+
+      now = DateTime.fromMillisecondsSinceEpoch(end + 1000);
+      setLifecycle(AppLifecycleState.inactive);
+      setLifecycle(AppLifecycleState.resumed);
+      await Future<void>.delayed(Duration.zero);
+      expect(notifications.shown, exact ? isEmpty : ['Focus session complete']);
+    });
+  }
 
   test('skip and reset record the time run without counting it', () async {
     await controller.init();

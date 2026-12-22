@@ -26,12 +26,6 @@ class FakeNotificationService implements NotificationService {
   Future<void> requestPermissionOnce() async => permissionRequests++;
 
   @override
-  Future<void> prepareChannel({
-    required String chimeId,
-    required bool vibrate,
-  }) async {}
-
-  @override
   Future<bool> scheduleCompletion({
     required int atEpochMs,
     required String title,

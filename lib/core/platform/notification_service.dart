@@ -181,7 +181,8 @@ class NotificationService {
 
   /// Cancels pending alarms but leaves a shown completion in the shade.
   /// Ids 1 and 3 are the app's only scheduled notifications.
-  Future<void> cancelAlarms() => _inOrder(_plugin.cancelAllPendingNotifications);
+  Future<void> cancelAlarms() =>
+      _inOrder(_plugin.cancelAllPendingNotifications);
 
   /// Cancels only the second alarm, for the auto-started interval.
   Future<void> cancelChained() => _inOrder(() => _plugin.cancel(id: chainedId));
@@ -202,15 +203,6 @@ class NotificationService {
 
   Future<void> cancelProgress() =>
       _progressChannel.invokeMethod<void>('cancel');
-
-  /// Creates the channel for [chimeId] and [vibrate] ahead of time, so an
-  /// alarm scheduled when the app goes to the background needs no channel
-  /// round trips: the activity can be destroyed moments later, and a call that
-  /// reaches a detached plugin fails.
-  Future<void> prepareChannel({
-    required String chimeId,
-    required bool vibrate,
-  }) => _useOnlyChannel(channelFor(chimeId: chimeId, vibrate: vibrate));
 
   /// Creates [channel] and deletes other timer channels, so system settings
   /// only ever list the one matching the current chime. Callers at the same

@@ -38,10 +38,6 @@ class TimerController extends ChangeNotifier {
 
   static const _tickInterval = Duration(milliseconds: 200);
 
-  /// Completions older than this were already signalled by the notification
-  /// (or happened while the app was closed), so they get no chime.
-  static const _freshCompletionMs = 2000;
-
   final TimerSnapshotRepository _snapshotRepository;
   final TagRepository _tagRepository;
   final TimerEffects _effects;
@@ -130,11 +126,18 @@ class TimerController extends ChangeNotifier {
     _effects.clearStale();
     // Records and advances intervals that finished while the app was dead.
     await _tick();
+    // The app may have been hidden while init awaited.
+    _isVisible = switch (WidgetsBinding.instance.lifecycleState) {
+      AppLifecycleState.hidden ||
+      AppLifecycleState.paused ||
+      AppLifecycleState.detached => false,
+      _ => true,
+    };
     _syncRuntime();
     _lifecycleListener = AppLifecycleListener(
       onShow: () {
         _isVisible = true;
-        _effects.resendAmbient();
+        _effects.onShown();
         _tick();
         _syncRuntime();
       },
@@ -385,9 +388,11 @@ class TimerController extends ChangeNotifier {
     );
     final completed = result.sessionToPersist;
     if (completed != null) {
+      // Completions older than the alarm backstop were signalled by the alarm
+      // (or happened while the app was closed), so they get no chime.
       final isFresh =
           now.millisecondsSinceEpoch - completed.completedAtMs <
-          _freshCompletionMs;
+          TimerEffects.alarmGraceMs;
       if (isFresh) unawaited(_effects.signalCompletion(_state, settings));
       return _apply(
         result,

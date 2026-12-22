@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+
 import '../../../core/platform/ambient_service.dart';
 import '../../../core/platform/audio_service.dart';
 import '../../../core/platform/notification_service.dart';
@@ -25,7 +27,19 @@ class TimerEffects {
   final AmbientService _ambient;
   final WakelockService _wakelock;
 
-  (int?, int?) _alarmsScheduled = (null, null);
+  /// While the app is visible the ticker signals the end itself. The alarm is
+  /// still set, this long after the end, as a backstop: it rings only if the
+  /// app dies first (for example its activity is destroyed right after it is
+  /// hidden). On hide it moves to the exact end.
+  static const alarmGraceMs = 3000;
+
+  /// Alarm times and the settings in their text and channel; null when none
+  /// are set.
+  (int, int?, String, bool, int)? _alarmsSet;
+
+  /// End of the interval whose exact alarm was set for that end while hidden.
+  /// It has rung, so the app does not signal it again.
+  int? _exactAlarmEnd;
 
   /// Last call sent to the ambient sound service.
   (String?, int, int?, String)? _ambientSent;
@@ -41,10 +55,17 @@ class TimerEffects {
     unawaited(_notifications.cancelProgress());
   }
 
-  /// The app is visible again. The native sound service may have stopped
-  /// while it was hidden (another app took audio), so the next [sync] sends
-  /// the sound call again even though nothing changed.
-  void resendAmbient() => _ambientSent = null;
+  /// The app is visible again. The sound service may have stopped while it
+  /// was hidden (another app took audio), so the next [sync] resends it.
+  /// Alarms set while hidden may have rung; their notifications are stale
+  /// now, and the next [sync] sets the alarms again (and picks up an
+  /// exact-alarm permission granted in Settings meanwhile).
+  void onShown() {
+    _ambientSent = null;
+    if (_alarmsSet == null) return;
+    _alarmsSet = null;
+    unawaited(_notifications.cancelCompletion());
+  }
 
   /// First Start: asks for notification permission in context, never at
   /// launch. A progress notification posted before the answer is dropped, so
@@ -61,8 +82,8 @@ class TimerEffects {
   }
 
   /// Derives wakelock, focus sound, in-progress notification and alarms from
-  /// [state]. The alarm exists only while the app is hidden; when visible,
-  /// the ticker detects completion and [signalCompletion] runs instead.
+  /// [state]. Alarms are set whenever an interval runs; while visible they are
+  /// [alarmGraceMs] late as a backstop and the ticker signals instead.
   void sync(
     TimerState state,
     PomodoroStateMachine machine, {
@@ -70,16 +91,6 @@ class TimerEffects {
   }) {
     final settings = machine.settings;
     final isRunning = state.status == TimerStatus.running;
-    // While the app is visible, get the alert channel ready for the alarm
-    // that the next hide schedules.
-    if (visible) {
-      unawaited(
-        _notifications.prepareChannel(
-          chimeId: settings.chimeId,
-          vibrate: settings.hapticsEnabled,
-        ),
-      );
-    }
     unawaited(
       _wakelock.setEnabled(visible && isRunning && settings.keepScreenAwake),
     );
@@ -111,22 +122,39 @@ class TimerEffects {
     }
     _syncProgress(state);
 
-    final alarmAt = !visible && isRunning ? state.targetEndEpochMs : null;
+    final end = isRunning ? state.targetEndEpochMs : null;
     // With auto-start, the next interval runs on its own: a second alarm
     // tells the user when that one ends.
-    final chained = alarmAt == null ? null : machine.chainedInterval(state);
-    if ((alarmAt, chained?.endEpochMs) == _alarmsScheduled) return;
-    _alarmsScheduled = (alarmAt, chained?.endEpochMs);
-    if (alarmAt == null) {
-      unawaited(_notifications.cancelCompletion());
+    final chained = end == null ? null : machine.chainedInterval(state);
+    final delay = visible ? alarmGraceMs : 0;
+    final alarms = end == null
+        ? null
+        : (
+            end + delay,
+            chained == null ? null : chained.endEpochMs + delay,
+            settings.chimeId,
+            settings.hapticsEnabled,
+            settings.roundsBeforeLongBreak,
+          );
+    if (alarms == _alarmsSet) return;
+    _alarmsSet = alarms;
+    if (end == null) {
+      // Pending alarms only: a completion just shown stays in the shade.
+      unawaited(_notifications.cancelAlarms());
       return;
     }
-    _scheduleAlarm(alarmAt, _completionMessage(state, settings), settings);
+    _exactAlarmEnd = null;
+    _scheduleAlarm(
+      end + delay,
+      _completionMessage(state, settings),
+      settings,
+      exactEnd: visible ? null : end,
+    );
     if (chained == null) {
       unawaited(_notifications.cancelChained());
     } else {
       _scheduleAlarm(
-        chained.endEpochMs,
+        chained.endEpochMs + delay,
         _completionMessage(chained.next, settings),
         settings,
         chained: true,
@@ -142,6 +170,8 @@ class TimerEffects {
     TimerState finished,
     TimerSettings settings,
   ) async {
+    // The hidden exact alarm rang.
+    if (finished.targetEndEpochMs == _exactAlarmEnd) return;
     final (title, body) = _completionMessage(finished, settings);
     final shown = await _notifications.showCompletion(
       title: title,
@@ -157,17 +187,33 @@ class TimerEffects {
     (String, String) message,
     TimerSettings settings, {
     bool chained = false,
+    int? exactEnd,
   }) {
     final (title, body) = message;
+    final alarms = _alarmsSet;
+    final at = DateTime.fromMillisecondsSinceEpoch(atMs);
     unawaited(
-      _notifications.scheduleCompletion(
-        atEpochMs: atMs,
-        title: title,
-        body: body,
-        chimeId: settings.chimeId,
-        vibrate: settings.hapticsEnabled,
-        chained: chained,
-      ),
+      _notifications
+          .scheduleCompletion(
+            atEpochMs: atMs,
+            title: title,
+            body: body,
+            chimeId: settings.chimeId,
+            vibrate: settings.hapticsEnabled,
+            chained: chained,
+          )
+          .then(
+            (exact) {
+              debugPrint('Pomodoro: alarm set for $at (exact: $exact)');
+              if (exact && exactEnd != null && alarms == _alarmsSet) {
+                _exactAlarmEnd = exactEnd;
+              }
+            },
+            onError: (Object error) {
+              debugPrint('Pomodoro: alarm for $at not set: $error');
+              if (alarms == _alarmsSet) _alarmsSet = null; // retried next sync
+            },
+          ),
     );
   }
 
