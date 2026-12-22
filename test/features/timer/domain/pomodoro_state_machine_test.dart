@@ -84,7 +84,6 @@ void main() {
       final result = machine.startOrResume(initial(), t0);
       expect(result.nextState.status, TimerStatus.running);
       expect(result.nextState.targetEndEpochMs, t0 + 25 * _min);
-      expect(result.shouldScheduleAlarm, isTrue);
       expect(result.sessionToPersist, isNull);
     });
 
@@ -108,7 +107,6 @@ void main() {
       final running = machine.startOrResume(initial(), t0).nextState;
       final result = machine.startOrResume(running, t0 + 5 * _min);
       expect(result.nextState.targetEndEpochMs, t0 + 25 * _min);
-      expect(result.shouldScheduleAlarm, isFalse);
     });
 
     test('tick before target end changes nothing', () {
@@ -128,7 +126,6 @@ void main() {
       expect(record.actualDurationSec, 25 * 60);
       expect(record.completedAtMs, t0 + 25 * _min);
       expect(record.localDayKey, '2026-12-13');
-      expect(result.shouldCancelAlarm, isTrue);
     });
 
     test('completed break sessions carry no tag', () {
@@ -188,7 +185,6 @@ void main() {
         expect(result.nextState.sessionType, SessionType.shortBreak);
         expect(result.nextState.currentRound, 1);
         expect(result.nextState.targetEndEpochMs, now + 5 * _min);
-        expect(result.shouldScheduleAlarm, isTrue);
       },
     );
 
@@ -214,8 +210,6 @@ void main() {
       expect(result.nextState.sessionType, SessionType.shortBreak);
       expect(result.nextState.targetEndEpochMs, end + 5 * _min);
       expect(result.sessionToPersist, isNotNull);
-      expect(result.shouldScheduleAlarm, isTrue);
-      expect(result.shouldCancelAlarm, isFalse);
     });
 
     test('auto-start focus only applies to focus intervals', () {
@@ -246,7 +240,6 @@ void main() {
       expect(paused.remainingMsWhenPaused, 15 * _min);
       expect(paused.remainingMsAt(t0 + 999 * _min), 15 * _min);
       expect(paused.progressAt(t0 + 999 * _min), closeTo(0.4, 1e-9));
-      expect(result.shouldCancelAlarm, isTrue);
     });
 
     test('resume continues from the frozen remaining time', () {
@@ -259,7 +252,6 @@ void main() {
       expect(resumed.targetEndEpochMs, resumeAt + 15 * _min);
       expect(resumed.plannedDurationMs, 25 * _min);
       expect(resumed.remainingMsAt(resumeAt), 15 * _min);
-      expect(result.shouldScheduleAlarm, isTrue);
     });
 
     test('resume runs at least one second', () {
@@ -274,7 +266,6 @@ void main() {
       final idle = initial();
       final result = machine.pause(idle, t0);
       expect(identical(result.nextState, idle), isTrue);
-      expect(result.shouldCancelAlarm, isFalse);
     });
 
     test('ticks while paused never complete the interval', () {
@@ -292,8 +283,6 @@ void main() {
     test('skipping a running focus goes to an idle break', () {
       final running = machine.startOrResume(initial(), t0).nextState;
       final result = skip(machine, running, t0 + 3 * _min);
-      expect(result.shouldCancelAlarm, isTrue);
-      expect(result.shouldScheduleAlarm, isFalse);
       expect(result.nextState.status, TimerStatus.idle);
       expect(result.nextState.sessionType, SessionType.shortBreak);
       expect(result.nextState.currentRound, 1);
@@ -324,7 +313,6 @@ void main() {
       expect(result.nextState.status, TimerStatus.running);
       expect(result.nextState.sessionType, SessionType.shortBreak);
       expect(result.nextState.targetEndEpochMs, t0 + 5 * _min);
-      expect(result.shouldScheduleAlarm, isTrue);
       expect(result.sessionToPersist!.outcome, SessionOutcome.skipped);
     });
   });
@@ -335,7 +323,6 @@ void main() {
       final onBreak = skip(machine, initial(), t0).nextState;
       final running = machine.startOrResume(onBreak, t0).nextState;
       final result = reset(machine, running, t0);
-      expect(result.shouldCancelAlarm, isTrue);
       expect(result.nextState.status, TimerStatus.idle);
       expect(result.nextState.sessionType, SessionType.shortBreak);
       expect(result.nextState.currentRound, 1);
@@ -379,7 +366,6 @@ void main() {
         at(t0),
         idGenerator: nextId,
       );
-      expect(result.shouldCancelAlarm, isTrue);
       expect(result.nextState.status, TimerStatus.idle);
       expect(result.nextState.sessionType, SessionType.focus);
       expect(result.nextState.currentRound, 1);

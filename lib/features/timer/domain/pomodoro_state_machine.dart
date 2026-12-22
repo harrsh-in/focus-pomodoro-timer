@@ -110,15 +110,8 @@ class TimerState {
 class PomodoroMachineResult {
   final TimerState nextState;
   final FocusSessionRecord? sessionToPersist;
-  final bool shouldScheduleAlarm;
-  final bool shouldCancelAlarm;
 
-  const PomodoroMachineResult({
-    required this.nextState,
-    this.sessionToPersist,
-    this.shouldScheduleAlarm = false,
-    this.shouldCancelAlarm = false,
-  });
+  const PomodoroMachineResult({required this.nextState, this.sessionToPersist});
 }
 
 class PomodoroStateMachine {
@@ -139,7 +132,6 @@ class PomodoroStateMachine {
 
     return PomodoroMachineResult(
       nextState: _run(state, nowEpochMs, durationToRun),
-      shouldScheduleAlarm: true,
     );
   }
 
@@ -154,7 +146,6 @@ class PomodoroStateMachine {
         remainingMsWhenPaused: rem,
         clearTargetEnd: true,
       ),
-      shouldCancelAlarm: true,
     );
   }
 
@@ -175,7 +166,6 @@ class PomodoroStateMachine {
         clearIntervalStart: true,
       ),
       sessionToPersist: _stopped(state, nowEpochMs, localNow, idGenerator),
-      shouldCancelAlarm: true,
     );
   }
 
@@ -200,7 +190,6 @@ class PomodoroStateMachine {
         clearCycleStart: true,
       ),
       sessionToPersist: _stopped(state, nowEpochMs, localNow, idGenerator),
-      shouldCancelAlarm: true,
     );
   }
 
@@ -228,7 +217,6 @@ class PomodoroStateMachine {
       return PomodoroMachineResult(
         nextState: _run(next, nowEpochMs, next.plannedDurationMs),
         sessionToPersist: record,
-        shouldScheduleAlarm: true,
       );
     }
 
@@ -239,7 +227,6 @@ class PomodoroStateMachine {
         clearTargetEnd: true,
       ),
       sessionToPersist: record,
-      shouldCancelAlarm: true,
     );
   }
 
@@ -287,7 +274,6 @@ class PomodoroStateMachine {
       return PomodoroMachineResult(
         nextState: _run(next, completedAtMs, next.plannedDurationMs),
         sessionToPersist: record,
-        shouldScheduleAlarm: true,
       );
     }
 
@@ -298,7 +284,6 @@ class PomodoroStateMachine {
         clearTargetEnd: true,
       ),
       sessionToPersist: record,
-      shouldCancelAlarm: true,
     );
   }
 
@@ -323,7 +308,6 @@ class PomodoroStateMachine {
         clearIntervalStart: true,
       ),
       sessionToPersist: _stopped(state, nowEpochMs, localNow, idGenerator),
-      shouldCancelAlarm: true,
     );
   }
 
@@ -363,7 +347,6 @@ class PomodoroStateMachine {
         idGenerator,
         plannedIsRun: true,
       ),
-      shouldCancelAlarm: true,
     );
   }
 
