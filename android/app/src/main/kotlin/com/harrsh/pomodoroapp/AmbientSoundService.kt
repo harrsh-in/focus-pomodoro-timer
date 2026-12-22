@@ -17,6 +17,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.util.Log
 
 /**
  * Loops one ambient sound during a focus interval, also with the screen off
@@ -32,7 +33,10 @@ import android.os.PowerManager
  */
 class AmbientSoundService : Service() {
     private val handler = Handler(Looper.getMainLooper())
-    private val endTask = Runnable { shutdown(removeNotification = true) }
+    private val endTask = Runnable {
+        Log.i(TAG, "Stopped: interval ended")
+        shutdown(removeNotification = true)
+    }
     private var player: MediaPlayer? = null
     private var soundId = ""
     private var volume = 50
@@ -47,6 +51,7 @@ class AmbientSoundService : Service() {
         override fun onReceive(context: Context, intent: Intent) {
             // Headphones unplugged: do not jump to the speaker, and do not
             // come back on it when Dart syncs again.
+            Log.i(TAG, "Stopped: audio became noisy (headphones or Bluetooth off)")
             shutdown(suppress = true)
         }
     }
@@ -55,7 +60,10 @@ class AmbientSoundService : Service() {
         when (change) {
             // Another app took audio for good (YouTube Music). Stop; Dart asks
             // again when the user returns to this app.
-            AudioManager.AUDIOFOCUS_LOSS -> shutdown()
+            AudioManager.AUDIOFOCUS_LOSS -> {
+                Log.i(TAG, "Stopped: another app took audio")
+                shutdown()
+            }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
                 player?.pause()
                 pausedByFocus = true
@@ -136,6 +144,7 @@ class AmbientSoundService : Service() {
         // the service quietly instead of crashing.
         val resId = resources.getIdentifier("ambient_$soundId", "raw", packageName)
         if (resId == 0 || !requestFocus()) {
+            Log.w(TAG, "Not started: sound $soundId missing or audio focus refused")
             shutdown()
             return
         }
@@ -162,7 +171,8 @@ class AmbientSoundService : Service() {
                     it.start()
                 }
             }
-            newPlayer.setOnErrorListener { failed, _, _ ->
+            newPlayer.setOnErrorListener { failed, what, extra ->
+                Log.w(TAG, "Player error $what/$extra")
                 if (player === failed) shutdown()
                 true
             }
@@ -172,6 +182,7 @@ class AmbientSoundService : Service() {
                 receiverRegistered = true
             }
         } catch (e: Exception) {
+            Log.w(TAG, "Player failed", e)
             shutdown()
         }
     }
@@ -258,6 +269,7 @@ class AmbientSoundService : Service() {
         if (instance === this) instance = null
         handler.removeCallbacks(endTask)
         stopPlayer()
+        abandonFocus()
         if (receiverRegistered) {
             unregisterReceiver(noisyReceiver)
             receiverRegistered = false
@@ -266,6 +278,7 @@ class AmbientSoundService : Service() {
     }
 
     companion object {
+        private const val TAG = "PomodoroAmbient"
         private const val EXTRA_SOUND = "sound"
         private const val EXTRA_VOLUME = "volume"
         private const val EXTRA_ENDS_AT = "endsAt"
@@ -310,8 +323,10 @@ class AmbientSoundService : Service() {
                 }
             } catch (e: IllegalStateException) {
                 // Android 12+: not allowed while the app is in the background.
+                Log.i(TAG, "Not started: app in background")
             } catch (e: SecurityException) {
                 // Foreground service permission missing: stay silent.
+                Log.w(TAG, "Not started", e)
             }
         }
     }
