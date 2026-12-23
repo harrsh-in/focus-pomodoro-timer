@@ -18,6 +18,13 @@ subprojects {
 subprojects {
     project.evaluationDependsOn(":app")
 }
+// Android lint crashes on the Firebase plugins under Java 17: it calls
+// List.removeLast(), which came with Java 21. The app itself is still checked.
+subprojects {
+    if (name.startsWith("firebase_")) {
+        tasks.matching { it.name.startsWith("lintVitalAnalyze") }.configureEach { enabled = false }
+    }
+}
 
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)

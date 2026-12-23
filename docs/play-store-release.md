@@ -35,8 +35,9 @@ print a warning. Play rejects debug-signed bundles.
 
 ## 1b. One-time per machine: Firebase config
 
-Analytics and crash reports use Firebase. The build needs
-`android/app/google-services.json`, which is gitignored.
+Analytics and crash reports use Firebase. They need
+`android/app/google-services.json`, which is gitignored. A build without it
+works, but prints a warning and collects nothing. Do not publish such a build.
 
 1. In the [Firebase console](https://console.firebase.google.com), create a
    project and add an Android app with package `com.harrsh.pomodoroapp`.
