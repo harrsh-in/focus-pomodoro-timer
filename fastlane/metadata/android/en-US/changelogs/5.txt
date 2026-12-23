@@ -1,0 +1,1 @@
+Fixed: focus sounds (Rain, Stream, Forest and Wind) were silent in the app installed from Google Play. They play again, also with the screen off.
