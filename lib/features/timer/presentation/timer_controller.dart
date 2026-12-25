@@ -282,6 +282,7 @@ class TimerController extends ChangeNotifier {
 
   // Saves the time run so far under the old tag and leaves a new full-length focus interval with [tagId], ready to start.
   Future<void> selectTagAndSplit(String? tagId) {
+    _analytics.log('tag_switch_saved_session');
     final now = _clock();
     return _apply(
       _machine.splitForTag(
@@ -315,6 +316,7 @@ class TimerController extends ChangeNotifier {
   }) async {
     final tag = await _tagRepository.update(id, name: name, colorHex: colorHex);
     _tags = [for (final existing in _tags) existing.id == id ? tag : existing];
+    _analytics.log('tag_updated');
     _notify();
     return tag;
   }
@@ -322,6 +324,7 @@ class TimerController extends ChangeNotifier {
   // Deletes a tag. If it was the active one, the first remaining tag becomes active, or none when it was the last. This changes the tag of an interval that has time run, because the old tag no longer exists.
   Future<void> deleteTag(String id) async {
     await _tagRepository.delete(id);
+    _analytics.log('tag_deleted');
     _tags = [
       for (final tag in _tags)
         if (tag.id != id) tag,

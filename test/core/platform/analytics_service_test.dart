@@ -2,58 +2,60 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pomodoro/core/platform/analytics_service.dart';
 
-import '../../helpers/fake_firebase.dart';
+import '../../helpers/fake_channels.dart';
 import '../../helpers/present.dart';
 
 void main() {
   final flutterHandler = FlutterError.onError;
-  final platformHandler = PlatformDispatcher.instance.onError;
-  tearDown(() {
-    FlutterError.onError = flutterHandler;
-    PlatformDispatcher.instance.onError = platformHandler;
-  });
 
-  test('without google-services.json nothing is sent', () async {
-    final sent = useFakeFirebase(hasConfig: false);
-    final service = AnalyticsService();
-    await service.init(enabled: true);
-    await service.setEnabled(true);
-    service.log('timer_start');
-    expect(sent, isEmpty);
+  test('a debug build has no token, so a yes starts nothing', () async {
+    final calls = recordCalls('posthog_flutter');
+    await AnalyticsService().setEnabled(true);
+    expect(calls, isEmpty);
     expect(FlutterError.onError, flutterHandler);
   });
 
-  test('a debug build collects nothing, and a no clears the id', () async {
-    final sent = useFakeFirebase();
-    final service = AnalyticsService();
-    await service.init(enabled: true);
-    expect(sent, ['analytics false', 'crashlytics false']);
+  test(
+    'a yes starts PostHog in the EU, a no clears the id and stops it',
+    () async {
+      final calls = recordCalls('posthog_flutter');
+      final service = AnalyticsService('phc_test');
+      await service.setEnabled(true);
+      expect(calls.single.method, 'setup');
+      expect(
+        calls.single.arguments,
+        allOf(
+          containsPair('projectToken', 'phc_test'),
+          containsPair('host', 'https://eu.i.posthog.com'),
+          containsPair('personProfiles', 'never'),
+          containsPair('disableGeoIp', true),
+          containsPair('sessionReplay', false),
+        ),
+      );
 
-    sent.clear();
-    await service.setEnabled(false);
-    expect(sent, [
-      'analytics false',
-      'crashlytics false',
-      'reset analytics id',
-    ]);
-  });
+      calls.clear();
+      service.log('timer_start', {'type': 'focus'});
+      present(PlatformDispatcher.instance.onError)(
+        StateError('broken'),
+        StackTrace.empty,
+      );
+      await pumpEventQueue();
+      expect(calls.map((call) => call.method), ['capture', 'captureException']);
+      expect(
+        calls.first.arguments,
+        allOf(
+          containsPair('eventName', 'timer_start'),
+          containsPair('properties', {
+            'type': 'focus',
+            r'$geoip_disable': true,
+          }),
+        ),
+      );
 
-  test('events and uncaught errors go to Firebase', () async {
-    final sent = useFakeFirebase();
-    final service = AnalyticsService();
-    await service.init(enabled: true);
-    sent.clear();
-
-    service.log('timer_start', {'type': 'focus'});
-    final handled = present(PlatformDispatcher.instance.onError)(
-      StateError('broken'),
-      StackTrace.empty,
-    );
-    await pumpEventQueue();
-    expect(handled, isTrue);
-    expect(sent, [
-      'event timer_start {type: focus}',
-      'error Bad state: broken, fatal: true',
-    ]);
-  });
+      calls.clear();
+      await service.setEnabled(false);
+      expect(calls.map((call) => call.method), ['reset', 'close']);
+      expect(FlutterError.onError, flutterHandler);
+    },
+  );
 }

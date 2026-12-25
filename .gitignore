@@ -39,8 +39,8 @@ app.*.symbols
 # Obfuscation related
 app.*.map.json
 
-# Firebase config, downloaded from the Firebase console
-/android/app/google-services.json
+# PostHog project token (see docs/play-store-release.md)
+/dart_defines.json
 
 # Android Studio will place build artifacts here
 /android/app/debug

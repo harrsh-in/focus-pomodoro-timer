@@ -82,6 +82,8 @@ class _AppShellState extends State<AppShell> with RestorationMixin {
       confirmLabel: 'Share',
     );
     await widget.settingsController.setShareUsage(share);
+    // The first one was dropped: sharing was not on yet.
+    if (mounted) _logScreen();
   }
 
   @override
@@ -90,6 +92,7 @@ class _AppShellState extends State<AppShell> with RestorationMixin {
   @override
   void restoreState(RestorationBucket? oldBucket, bool initialRestore) {
     registerForRestoration(_tabIndex, 'tab_index');
+    if (initialRestore) _logScreen();
     if (_tabIndex.value == _statsTab) widget.statsController.refresh();
   }
 
@@ -101,15 +104,14 @@ class _AppShellState extends State<AppShell> with RestorationMixin {
     super.dispose();
   }
 
+  void _logScreen() => widget.analytics.screen(_tabs[_tabIndex.value].label);
+
   void _selectTab(int index) {
-    if (index != _tabIndex.value) {
-      widget.analytics.log('screen_view', {
-        'screen_name': const ['timer', 'stats', 'settings'][index],
-      });
-    }
+    final hasChanged = index != _tabIndex.value;
     // Stats are a snapshot; reload whenever the tab is opened.
     if (index == _statsTab) widget.statsController.refresh();
     setState(() => _tabIndex.value = index);
+    if (hasChanged) _logScreen();
   }
 
   @override

@@ -1,9 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
-    <!-- Firebase Analytics adds advertising permissions. The app has no ads and does not use them, so remove them: no Advertising ID declaration in Play Console. -->
-    <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />
-    <uses-permission android:name="android.permission.ACCESS_ADSERVICES_AD_ID" tools:node="remove" />
-    <uses-permission android:name="android.permission.ACCESS_ADSERVICES_ATTRIBUTION" tools:node="remove" />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Exact completion alarms. Android 13 and newer give USE_EXACT_ALARM without asking; Google Play allows it only for apps such as alarms, timers and calendars and wants a declaration. Android 12 has only the other one, which the user can turn off: NotificationService then falls back to inexact alarms. -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission
@@ -73,13 +68,8 @@
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>
         </receiver>
-        <!-- Nothing is collected until the user agrees on first launch. The app turns collection on from Dart, only after a yes. -->
-        <meta-data android:name="firebase_analytics_collection_enabled" android:value="false" />
-        <meta-data android:name="firebase_crashlytics_collection_enabled" android:value="false" />
-        <!-- Firebase Analytics: no advertising ID, no Android ID, no ad personalization. Only anonymous usage events are collected. -->
-        <meta-data android:name="google_analytics_adid_collection_enabled" android:value="false" />
-        <meta-data android:name="google_analytics_ssaid_collection_enabled" android:value="false" />
-        <meta-data android:name="google_analytics_default_allow_ad_personalization_signals" android:value="false" />
+        <!-- Nothing is collected until the user agrees on first launch. The app starts PostHog from Dart, only after a yes. -->
+        <meta-data android:name="com.posthog.posthog.AUTO_INIT" android:value="false" />
         <!-- Don't delete the meta-data below. This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
             android:name="flutterEmbedding"

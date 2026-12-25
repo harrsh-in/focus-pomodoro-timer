@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/domain/timer_models.dart';
+import '../../../core/platform/analytics_service.dart';
 import '../../../core/utils/date_only.dart';
 import '../data/stats_repository.dart';
 import '../domain/cycle.dart';
@@ -9,10 +10,14 @@ import '../domain/insights.dart';
 import '../domain/stats_models.dart';
 
 class StatsController extends ChangeNotifier {
-  StatsController(this._repository, {DateTime Function()? clock})
-    : _clock = clock ?? DateTime.now;
+  StatsController(
+    this._repository, {
+    required this._analytics,
+    DateTime Function()? clock,
+  }) : _clock = clock ?? DateTime.now;
 
   final StatsRepository _repository;
+  final AnalyticsService _analytics;
   final DateTime Function() _clock;
 
   int _refreshId = 0;
@@ -88,6 +93,7 @@ class StatsController extends ChangeNotifier {
 
   Future<void> deleteSession(String id) async {
     await _repository.deleteSession(id);
+    _analytics.log('session_deleted');
     await refresh();
   }
 }

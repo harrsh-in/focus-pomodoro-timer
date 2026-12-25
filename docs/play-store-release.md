@@ -33,32 +33,36 @@ but that takes days.
 Without `android/key.properties`, release builds fall back to the debug key and
 print a warning. Play rejects debug-signed bundles.
 
-## 1b. One-time per machine: Firebase config
+## 1b. One-time per machine: PostHog token
 
-Analytics and crash reports use Firebase. They need
-`android/app/google-services.json`, which is gitignored. A build without it
-works, but prints a warning and collects nothing. Do not publish such a build.
+Analytics and crash reports use PostHog. They need `dart_defines.json` in the
+project root, which is gitignored. A build without the token works, but
+collects nothing. Do not publish such a build.
 
-1. In the [Firebase console](https://console.firebase.google.com), create a
-   project and add an Android app with package `com.harrsh.pomodoroapp`.
-2. Download `google-services.json` and put it in `android/app/`.
-3. Keep **Google Analytics** on for the project. In the console open
-   Analytics > **View more in Google Analytics** > Admin > **Data collection
-   and modification** > **Data collection**, and keep Google signals off. In
-   **Data retention**, set how long event data is kept.
-4. To see event values in reports, register custom dimensions (Firebase
-   console > Analytics > Custom definitions, event scope): `name`, `value`,
-   `type`.
+1. In [PostHog EU](https://eu.posthog.com), create a project and copy its
+   **project token** (starts with `phc_`) from the project settings. Never use
+   a personal API key (`phx_`).
+2. Copy `dart_defines.example.json` to `dart_defines.json` and put the token
+   in it.
+
+3. In the project settings, check that **IP data capture** is set to discard
+   (the default for EU organizations), and turn on exception autocapture for
+   error tracking.
+4. Install PostHog's CLI (`brew install posthog/tap/hog`) and run
+   `hog auth login`. Every release build uploads its R8 mapping with it, so
+   Kotlin crash traces are readable. A release build fails without the login.
 5. Events and crashes are not sent from debug builds, or before the user says
-   yes on first launch. To test, use `flutter run --release`, tap **Share**
-   and open Analytics > DebugView after
-   `adb shell setprop debug.firebase.analytics.app com.harrsh.pomodoroapp`.
+   yes on first launch. To test, use `bash scripts/dev.sh`, tap **Share** and
+   open **Activity** in PostHog. Charts that filter out test users hide these
+   installs, because they do not come from a store.
 
-Events: `screen_view`, `timer_start`, `timer_pause`, `timer_resume`,
+PostHog adds its own app opened, backgrounded, installed and updated events.
+It also gets `$screen` when a tab is shown. The app's events: `timer_start`, `timer_pause`, `timer_resume`,
 `timer_reset`, `timer_skip`, `rounds_reset`, `session_type_select`,
-`session_complete`, `tag_created`, `setting_changed`. Never add tag names,
-free text or any user id to an event. Update `docs/privacy-policy.md` if the
-data sent changes.
+`session_complete`, `tag_created`, `tag_updated`, `tag_deleted`,
+`tag_switch_saved_session`, `session_deleted`, `alerts_permission_requested`,
+`setting_changed`. Never add tag names, free text or any user id to an event.
+Update `docs/privacy-policy.md` if the data sent changes.
 
 ## 2. Every release: build the bundle
 
@@ -72,7 +76,7 @@ data sent changes.
    ```sh
    flutter analyze
    flutter test
-   flutter build appbundle --release
+   flutter build appbundle --release --dart-define-from-file=dart_defines.json
    ```
 
 4. Confirm the bundle is signed with the upload key, not the debug key:
@@ -90,7 +94,7 @@ crashes.
 ### Optional: try the release build on a phone first
 
 ```sh
-flutter build apk --release
+flutter build apk --release --dart-define-from-file=dart_defines.json
 adb install -r build/app/outputs/flutter-apk/app-release.apk
 ```
 
@@ -129,8 +133,8 @@ complete before you can publish:
 | Ads | No, the app does not contain ads. |
 | Content rating | Run the questionnaire: category **Utility/Productivity**, answer No to all content questions. Expected: Everyone / PEGI 3. |
 | Target audience | 18 and over (or 13+). Do not include under-13 unless you want the Families policy requirements. |
-| Data safety | Data is collected (Firebase Analytics and Crashlytics). Declare: **App activity > App interactions**, **App info and performance > Crash logs** and **Diagnostics**, **Device or other IDs** (Firebase installation IDs). Purpose: **Analytics**. Not shared (Google acts as a processor for the app). All optional: the app asks on first launch and sends nothing until the user says yes; it can be changed in Settings. Encrypted in transit: yes. No account, so no deletion request path. Compare with Google's current Firebase disclosure guidance before you submit. |
-| Advertising ID | Select **No**. The manifest removes `AD_ID` and the ad-services permissions. |
+| Data safety | Data is collected (PostHog, EU cloud). Declare: **App activity > App interactions**, **App info and performance > Crash logs** and **Diagnostics**, **Device or other IDs** (random PostHog IDs). Purpose: **Analytics**. Not shared (PostHog acts as a processor for the app). All optional: the app asks on first launch and sends nothing until the user says yes; it can be changed in Settings. Encrypted in transit: yes. No account, so no deletion request path. Compare with PostHog's current guidance before you submit. |
+| Advertising ID | Select **No**. The app has no `AD_ID` or ad-services permission. |
 | Exact alarm permission | Declare it: the app uses `USE_EXACT_ALARM`, which [Google allows](https://support.google.com/googleplay/android-developer/answer/16558241) for an "alarm or timer app". Steps and text to paste: [release-manual-steps.md](release-manual-steps.md). If Google refuses it, go back to `SCHEDULE_EXACT_ALARM` for all Android versions and ask the user for it on the first **Start**. |
 | Foreground service | Declare type **Media playback** (`FOREGROUND_SERVICE_MEDIA_PLAYBACK`). Use: plays the user's chosen ambient sound while a focus interval runs, also with the screen off; it stops at the interval's end. It starts only while the app is open, from a visible Start. Add a short screen recording of Settings > Background Sound and a focus run with the screen off if Play asks for a video. |
 | Government apps / Financial features / Health | Not applicable / None. |
@@ -181,7 +185,7 @@ into Play Console, so the two stay in sync:
 ## 6. After launch
 
 - Watch **Android vitals** (crashes, ANRs) and the **Pre-launch report**.
-  Also watch Firebase Crashlytics (crashes) and Analytics (feature use).
+  Also watch PostHog error tracking (crashes) and events (feature use).
 - For each update: bump `version` (section 2), build, upload to Internal
   testing, smoke test, then promote the same release to Production.
 - Regenerate chimes with `python3 tool/generate_chimes.py`. It writes both

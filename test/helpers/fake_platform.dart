@@ -171,14 +171,14 @@ class FakeAnalyticsService implements AnalyticsService {
   bool? enabled;
 
   @override
-  Future<void> init({required bool enabled}) async => this.enabled = enabled;
-
-  @override
   Future<void> setEnabled(bool enabled) async => this.enabled = enabled;
 
   @override
   void log(String name, [Map<String, Object>? parameters]) =>
       events.add(parameters == null ? name : '$name $parameters');
+
+  @override
+  void screen(String name) => events.add('screen $name');
 }
 
 class FakeWakelockService implements WakelockService {

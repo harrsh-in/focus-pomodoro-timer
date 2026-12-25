@@ -6,6 +6,7 @@ import 'package:pomodoro/features/stats/data/stats_repository.dart';
 import 'package:pomodoro/features/stats/presentation/stats_controller.dart';
 import 'package:pomodoro/features/stats/presentation/stats_screen.dart';
 
+import '../../../helpers/fake_platform.dart';
 import '../../../helpers/present.dart';
 import '../../../helpers/test_database.dart';
 
@@ -47,6 +48,7 @@ void main() {
         }
         final controller = StatsController(
           StatsRepository(database),
+          analytics: FakeAnalyticsService(),
           clock: () => today ?? now,
         );
         await controller.refresh();

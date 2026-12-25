@@ -60,7 +60,10 @@ class SettingsController extends ChangeNotifier {
     if (!_isDisposed) alertsOnTime.value = canAlert;
   }
 
-  Future<void> allowAlertsOnTime() => _notifications.allowAlertsOnTime();
+  Future<void> allowAlertsOnTime() {
+    _analytics.log('alerts_permission_requested');
+    return _notifications.allowAlertsOnTime();
+  }
 
   // Anonymous usage data and crash reports. Null until the user is asked on first launch. Separate from [settings] for the same reason as [themeMode].
   final ValueNotifier<bool?> shareUsage;

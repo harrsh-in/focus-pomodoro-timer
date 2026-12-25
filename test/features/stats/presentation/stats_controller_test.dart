@@ -6,6 +6,7 @@ import 'package:pomodoro/features/stats/domain/stats_models.dart';
 import 'package:pomodoro/features/stats/presentation/stats_controller.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../../../helpers/fake_platform.dart';
 import '../../../helpers/test_database.dart';
 
 // Returns its first `load` result only after [gate] completes, so the result is stale by then.
@@ -50,7 +51,11 @@ void main() {
     () async {
       final gate = Completer<void>();
       final repository = _GatedRepository(database, gate);
-      final controller = StatsController(repository, clock: () => now);
+      final controller = StatsController(
+        repository,
+        analytics: FakeAnalyticsService(),
+        clock: () => now,
+      );
 
       await addSession(1);
       final stale = controller.refresh();

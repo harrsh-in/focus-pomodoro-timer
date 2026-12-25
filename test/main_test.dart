@@ -9,12 +9,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'helpers/fake_channels.dart';
-import 'helpers/fake_firebase.dart';
 
 void main() {
   // Plugin channels without a fake of their own answer null, and the database is a real file in a folder of its own.
   setUp(() async {
-    useFakeFirebase(hasConfig: false);
     AndroidFlutterLocalNotificationsPlugin.registerWith();
     recordCalls('dexterous.com/flutter/local_notifications', (_) => true);
     SharedPreferences.setMockInitialValues({'settings.share_usage': false});

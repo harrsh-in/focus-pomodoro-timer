@@ -33,7 +33,7 @@ _setUp(TimerWidgetService widget, {bool headless = false}) async {
 
   final settingsRepository = SettingsRepository(preferences);
   final analytics = AnalyticsService();
-  await analytics.init(enabled: settingsRepository.loadShareUsage() ?? false);
+  await analytics.setEnabled(settingsRepository.loadShareUsage() ?? false);
 
   final audio = AudioService();
   final ambient = AmbientService();
@@ -93,7 +93,10 @@ Future<void> main() async {
   settingsController.themeMode.addListener(sendTheme);
 
   // The Timer tab shows today's total, so Stats load before the first frame.
-  final statsController = StatsController(StatsRepository(database));
+  final statsController = StatsController(
+    StatsRepository(database),
+    analytics: analytics,
+  );
   await statsController.refresh();
 
   runApp(

@@ -79,7 +79,9 @@ void main() {
     await controller.startOrResume();
     await controller.pause();
     await controller.startOrResume();
-    await controller.createTag(name: 'Secret Project', colorHex: 0xFF123456);
+    final tag = await controller.createTag(name: 'Secret', colorHex: 1);
+    await controller.updateTag(tag.id, name: 'Private', colorHex: 1);
+    await controller.deleteTag(tag.id);
     now = now.add(const Duration(minutes: 26));
     await controller.handleAction('tick');
     expect(analytics.events, [
@@ -87,6 +89,8 @@ void main() {
       'timer_pause {type: focus}',
       'timer_resume {type: focus}',
       'tag_created',
+      'tag_updated',
+      'tag_deleted',
       'session_complete {type: focus}',
     ]);
   });

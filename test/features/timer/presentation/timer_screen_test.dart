@@ -58,7 +58,11 @@ void main() {
     database = opened;
     addTearDown(() => tester.runAsync(database.close));
     addTearDown(controller.dispose);
-    final stats = StatsController(StatsRepository(database), clock: clock);
+    final stats = StatsController(
+      StatsRepository(database),
+      analytics: FakeAnalyticsService(),
+      clock: clock,
+    );
     await tester.runAsync(() async {
       for (final session in sessions) {
         await insertSession(database, session);

@@ -34,8 +34,12 @@ void main() {
     final preferences = present(
       await tester.runAsync(SharedPreferences.getInstance),
     );
-    final stats = StatsController(StatsRepository(database), clock: clock);
     analytics = FakeAnalyticsService();
+    final stats = StatsController(
+      StatsRepository(database),
+      analytics: analytics,
+      clock: clock,
+    );
     await tester.pumpWidget(
       PomodoroApp(
         timerController: controller,
@@ -58,6 +62,16 @@ void main() {
     expect(find.text('Timer'), findsOneWidget);
     expect(find.text('Stats'), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
+  });
+
+  testWidgets('the first tab and each opened tab are sent as screens', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('Settings'));
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    expect(analytics.events, ['screen Timer', 'screen Settings']);
   });
 
   testWidgets('a tab icon fades to its selected icon', (tester) async {
