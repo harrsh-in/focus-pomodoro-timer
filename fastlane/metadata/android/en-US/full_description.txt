@@ -33,7 +33,7 @@ Make it yours
 - Pick a completion sound (Soft Bell, Woodblock, Digital Pulse, or silence), with optional vibration
 
 Easy on the eyes
-The clean dark design is built for OLED screens and nothing competes for your attention. Choose Dark, Light or System theme. The timer digits stay fixed in place, so they don't jiggle as the seconds tick down.
+A calm design with one blue accent, so nothing competes for your attention. The ring is blue while you focus and green on a break, so one look tells you where you are. Choose Dark, Light or System theme. The timer digits stay fixed in place, so they don't jiggle as the seconds tick down.
 
 Accessible
 Works with TalkBack. It announces when sessions start and finish, without reading out every second. It also respects your phone's reduce-motion setting.
