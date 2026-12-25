@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
   <title>Pomodoro app icon</title>
-  <rect width="1024" height="1024" fill="#09090B"/>
-  <g fill="none" stroke-linecap="round" stroke-width="64">
-    <circle cx="512" cy="512" r="272" stroke="#27272A"/>
-    <path d="M512 240A272 272 0 1 1 240 512" stroke="#FAFAFA"/>
+  <rect width="1024" height="1024" fill="#18191C"/>
+  <!-- An endless loop: a large blue turn of focus, a small green turn of rest. The dark stroke is the gap where blue passes over green. -->
+  <g fill="none" stroke-width="72" transform="translate(512 512) scale(0.96)">
+    <path d="M-63.3,125.6L169.8,-65A84,84 0 1,1 169.8,65L162.1,58.7" stroke="#2CC768"/>
+    <path d="M45.4,-36.7L135.2,36.7" stroke="#18191C" stroke-width="112"/>
+    <path d="M169.8,65L-55.5,-119.2A154,154 0 1,0 -55.5,119.2" stroke="#1F6FEB"/>
   </g>
-  <circle cx="512" cy="512" r="92" fill="#FAFAFA"/>
-  <circle cx="240" cy="512" r="40" fill="#38BDF8"/>
 </svg>

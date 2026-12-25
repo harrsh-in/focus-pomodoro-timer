@@ -1,22 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The same paths as media/icon_foreground.svg. The loop stays inside the safe circle, so no phone cuts it. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="1024"
     android:viewportHeight="1024">
-    <path
-        android:pathData="M512,240A272,272 0 1,1 512,784A272,272 0 1,1 512,240Z"
-        android:strokeColor="#27272A"
-        android:strokeWidth="64" />
-    <path
-        android:pathData="M512,240A272,272 0 1,1 240,512"
-        android:strokeColor="#FAFAFA"
-        android:strokeWidth="64"
-        android:strokeLineCap="round" />
-    <path
-        android:pathData="M420,512A92,92 0 1,0 604,512A92,92 0 1,0 420,512Z"
-        android:fillColor="#FAFAFA" />
-    <path
-        android:pathData="M200,512A40,40 0 1,0 280,512A40,40 0 1,0 200,512Z"
-        android:fillColor="#38BDF8" />
+    <group
+        android:scaleX="0.72"
+        android:scaleY="0.72"
+        android:translateX="512"
+        android:translateY="512">
+        <path
+            android:pathData="M-63.3,125.6L169.8,-65A84,84 0 1,1 169.8,65L162.1,58.7"
+            android:strokeColor="#2CC768"
+            android:strokeWidth="72" />
+        <path
+            android:pathData="M45.4,-36.7L135.2,36.7"
+            android:strokeColor="@color/ic_launcher_background"
+            android:strokeWidth="112" />
+        <path
+            android:pathData="M169.8,65L-55.5,-119.2A154,154 0 1,0 -55.5,119.2"
+            android:strokeColor="#1F6FEB"
+            android:strokeWidth="72" />
+    </group>
 </vector>
