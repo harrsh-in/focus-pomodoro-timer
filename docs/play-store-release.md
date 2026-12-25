@@ -151,8 +151,8 @@ into Play Console, so the two stay in sync:
   sips -c 2160 1080 timer.png
   ```
 
-  Current set, in Play's order: `1_timer` (running), `2_settings`, `3_tags`,
-  `4_stats`, `5_history`.
+  Current set, in Play's order: `1_timer`, `2_running`, `3_tags`, `4_sound`,
+  `5_stats`, `6_insights`, `7_history`, `8_settings`.
 - **Category**: Productivity. **Contact email**: your support address.
 - **Short description** (max 80 characters): `short_description.txt`
 - **Full description** (max 4000 characters): `full_description.txt`
