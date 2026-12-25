@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/platform/haptics.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_motion.dart';
 import '../../../../core/theme/app_theme.dart';
 
 class CircleButton extends StatelessWidget {
@@ -29,17 +31,22 @@ class CircleButton extends StatelessWidget {
         label: label,
         excludeSemantics: true,
         child: Material(
-          color: colors.bgSurface,
-          shape: CircleBorder(side: BorderSide(color: colors.borderSubtle)),
+          color: colors.borderSubtle,
+          shape: const CircleBorder(),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
-            onTap: onPressed,
+            onTap: withHaptic(onPressed),
             child: SizedBox.square(
               dimension: AppTheme.minTouchTarget,
-              child: Icon(
-                icon,
-                color: enabled ? colors.textPrimary : colors.borderInteractive,
-                size: 22,
+              child: AnimatedSwitcher(
+                duration: AppMotion.of(context, AppMotion.slide),
+                switchInCurve: AppMotion.curve,
+                child: Icon(
+                  icon,
+                  key: ValueKey((icon, enabled)),
+                  color: enabled ? colors.textPrimary : colors.textMuted,
+                  size: AppTheme.rowIconSize,
+                ),
               ),
             ),
           ),

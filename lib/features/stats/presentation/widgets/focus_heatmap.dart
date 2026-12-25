@@ -1,8 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/theme/app_motion.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/time_formatter.dart';
-import '../../../../core/widgets/section_header.dart';
+import '../../../../core/widgets/fade_on_change.dart';
 import '../../../../core/widgets/segmented_bar.dart';
 import '../../domain/heatmap.dart';
 import '../../domain/stats_models.dart';
@@ -46,20 +47,27 @@ class _FocusHeatmapState extends State<FocusHeatmap> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SectionHeader('FOCUS DAYS'),
         SegmentedBar<HeatmapRange>(
           items: _rangeItems,
           selected: _range,
           onSelected: (range) => setState(() => _range = range),
         ),
         const SizedBox(height: 12),
-        HeatmapGrid(
-          range: _range,
-          days: widget.days,
-          today: widget.today,
-          goal: widget.goal,
-          selected: widget.selected,
-          onSelect: widget.onSelect,
+        AnimatedSize(
+          duration: AppMotion.of(context, AppMotion.slide),
+          curve: AppMotion.curve,
+          alignment: Alignment.topCenter,
+          child: FadeOnChange(
+            value: _range,
+            child: HeatmapGrid(
+              range: _range,
+              days: widget.days,
+              today: widget.today,
+              goal: widget.goal,
+              selected: widget.selected,
+              onSelect: widget.onSelect,
+            ),
+          ),
         ),
         const SizedBox(height: 8),
         HeatmapLegend(goal: widget.goal),

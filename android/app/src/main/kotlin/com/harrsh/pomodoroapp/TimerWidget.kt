@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.res.Configuration
+import android.graphics.Color
 import android.os.Build
 import android.os.SystemClock
 import android.view.View
@@ -34,10 +35,8 @@ class TimerWidget : AppWidgetProvider() {
     private class Palette(
         val background: Int,
         val outlineButton: Int,
-        val fillButton: Int,
         val textPrimary: Int,
         val textSecondary: Int,
-        val onFill: Int,
         val accentBreak: Int,
     )
 
@@ -49,21 +48,20 @@ class TimerWidget : AppWidgetProvider() {
         private val DARK = Palette(
             R.drawable.widget_bg_dark,
             R.drawable.widget_button_outline_dark,
-            R.drawable.widget_button_fill_dark,
-            0xFFFAFAFA.toInt(),
-            0xFFA1A1AA.toInt(),
-            0xFF09090B.toInt(),
-            0xFF38BDF8.toInt(),
+            0xFFF5F6F8.toInt(),
+            0xFFC2C5CC.toInt(),
+            0xFF2CC768.toInt(),
         )
         private val LIGHT = Palette(
             R.drawable.widget_bg_light,
             R.drawable.widget_button_outline_light,
-            R.drawable.widget_button_fill_light,
-            0xFF18181B.toInt(),
-            0xFF52525B.toInt(),
-            0xFFFAFAFA.toInt(),
-            0xFF0369A1.toInt(),
+            0xFF17181C.toInt(),
+            0xFF52555D.toInt(),
+            0xFF149A44.toInt(),
         )
+
+        // The accent button is the same in both themes, so is the icon on it.
+        private const val ON_ACCENT = Color.WHITE
 
         // Registers the channel on [messenger]. [onDone] is for the headless engine: Dart calls it when the action is applied.
         fun register(
@@ -235,9 +233,9 @@ class TimerWidget : AppWidgetProvider() {
             description: Int,
             tap: PendingIntent,
         ) {
-            views.setInt(R.id.widget_button, "setBackgroundResource", if (fill) colors.fillButton else colors.outlineButton)
+            views.setInt(R.id.widget_button, "setBackgroundResource", if (fill) R.drawable.widget_button_fill else colors.outlineButton)
             views.setImageViewResource(R.id.widget_button, if (play) R.drawable.ic_play else R.drawable.ic_pause)
-            views.setInt(R.id.widget_button, "setColorFilter", if (fill) colors.onFill else colors.textPrimary)
+            views.setInt(R.id.widget_button, "setColorFilter", if (fill) ON_ACCENT else colors.textPrimary)
             views.setContentDescription(R.id.widget_button, context.getString(description))
             views.setOnClickPendingIntent(R.id.widget_button, tap)
         }

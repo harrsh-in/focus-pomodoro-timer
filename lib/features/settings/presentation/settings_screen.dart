@@ -5,11 +5,11 @@ import '../../../core/platform/audio_service.dart';
 import '../../../core/platform/sound_ids.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../core/widgets/reveal.dart';
 import '../../../core/widgets/section_header.dart';
 import '../../../core/widgets/segmented_bar.dart';
 import 'settings_controller.dart';
 import 'widgets/choice_row.dart';
-import 'widgets/settings_group.dart';
 import 'widgets/sound_sheets.dart';
 import 'widgets/stepper_row.dart';
 import 'widgets/switch_row.dart';
@@ -33,7 +33,10 @@ class SettingsScreen extends StatelessWidget {
         final update = controller.update;
 
         return ListView(
-          padding: const EdgeInsets.all(AppTheme.screenPadding),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppTheme.screenPadding,
+            vertical: 20,
+          ),
           children: [
             Semantics(
               header: true,
@@ -41,48 +44,44 @@ class SettingsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 24),
             const SectionHeader('INTERVALS'),
-            SettingsGroup(
-              children: [
-                StepperRow(
-                  title: 'Focus Duration',
-                  value: settings.focusDuration.inMinutes,
-                  range: SettingsController.focusMinutes,
-                  unit: SettingUnit.minutes,
-                  onChanged: (value) => update(
-                    settings.copyWith(focusDuration: Duration(minutes: value)),
-                  ),
-                ),
-                StepperRow(
-                  title: 'Short Break',
-                  value: settings.shortBreakDuration.inMinutes,
-                  range: SettingsController.shortBreakMinutes,
-                  unit: SettingUnit.minutes,
-                  onChanged: (value) => update(
-                    settings.copyWith(
-                      shortBreakDuration: Duration(minutes: value),
-                    ),
-                  ),
-                ),
-                StepperRow(
-                  title: 'Long Break',
-                  value: settings.longBreakDuration.inMinutes,
-                  range: SettingsController.longBreakMinutes,
-                  unit: SettingUnit.minutes,
-                  onChanged: (value) => update(
-                    settings.copyWith(
-                      longBreakDuration: Duration(minutes: value),
-                    ),
-                  ),
-                ),
-                StepperRow(
-                  title: 'Rounds per Cycle',
-                  value: settings.roundsBeforeLongBreak,
-                  range: SettingsController.rounds,
-                  unit: SettingUnit.rounds,
-                  onChanged: (value) =>
-                      update(settings.copyWith(roundsBeforeLongBreak: value)),
-                ),
-              ],
+            StepperRow(
+              icon: Icons.timer_outlined,
+              title: 'Focus Duration',
+              value: settings.focusDuration.inMinutes,
+              range: SettingsController.focusMinutes,
+              unit: SettingUnit.minutes,
+              onChanged: (value) => update(
+                settings.copyWith(focusDuration: Duration(minutes: value)),
+              ),
+            ),
+            StepperRow(
+              icon: Icons.coffee_outlined,
+              title: 'Short Break',
+              value: settings.shortBreakDuration.inMinutes,
+              range: SettingsController.shortBreakMinutes,
+              unit: SettingUnit.minutes,
+              onChanged: (value) => update(
+                settings.copyWith(shortBreakDuration: Duration(minutes: value)),
+              ),
+            ),
+            StepperRow(
+              icon: Icons.weekend_outlined,
+              title: 'Long Break',
+              value: settings.longBreakDuration.inMinutes,
+              range: SettingsController.longBreakMinutes,
+              unit: SettingUnit.minutes,
+              onChanged: (value) => update(
+                settings.copyWith(longBreakDuration: Duration(minutes: value)),
+              ),
+            ),
+            StepperRow(
+              icon: Icons.repeat,
+              title: 'Rounds per Cycle',
+              value: settings.roundsBeforeLongBreak,
+              range: SettingsController.rounds,
+              unit: SettingUnit.rounds,
+              onChanged: (value) =>
+                  update(settings.copyWith(roundsBeforeLongBreak: value)),
             ),
             Padding(
               padding: const EdgeInsets.only(top: 8),
@@ -93,87 +92,86 @@ class SettingsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 24),
             const SectionHeader('DAILY GOAL'),
-            SettingsGroup(
-              children: [
-                StepperRow(
-                  title: 'Daily Goal',
-                  value: settings.dailyGoal.inMinutes,
-                  range: SettingsController.dailyGoalMinutes,
-                  unit: SettingUnit.minutes,
-                  onChanged: (value) =>
-                      update(settings.copyWith(dailyGoalMinutes: value)),
-                ),
-              ],
+            StepperRow(
+              icon: Icons.flag_outlined,
+              title: 'Daily Goal',
+              value: settings.dailyGoal.inMinutes,
+              range: SettingsController.dailyGoalMinutes,
+              unit: SettingUnit.minutes,
+              onChanged: (value) =>
+                  update(settings.copyWith(dailyGoalMinutes: value)),
             ),
             const SizedBox(height: 24),
             const SectionHeader('AUTOMATION & DISPLAY'),
-            SettingsGroup(
-              children: [
-                SwitchRow(
-                  title: 'Auto-start Breaks',
-                  value: settings.autoStartBreaks,
-                  onChanged: (value) =>
-                      update(settings.copyWith(autoStartBreaks: value)),
-                ),
-                SwitchRow(
-                  title: 'Auto-start Focus',
-                  value: settings.autoStartFocus,
-                  onChanged: (value) =>
-                      update(settings.copyWith(autoStartFocus: value)),
-                ),
-                SwitchRow(
-                  title: 'Keep Screen Awake',
-                  subtitle: 'While the timer runs',
-                  value: settings.keepScreenAwake,
-                  onChanged: (value) =>
-                      update(settings.copyWith(keepScreenAwake: value)),
-                ),
-              ],
+            SwitchRow(
+              icon: Icons.play_circle_outline,
+              title: 'Auto-start Breaks',
+              value: settings.autoStartBreaks,
+              onChanged: (value) =>
+                  update(settings.copyWith(autoStartBreaks: value)),
+            ),
+            SwitchRow(
+              icon: Icons.not_started_outlined,
+              title: 'Auto-start Focus',
+              value: settings.autoStartFocus,
+              onChanged: (value) =>
+                  update(settings.copyWith(autoStartFocus: value)),
+            ),
+            SwitchRow(
+              icon: Icons.screen_lock_portrait_outlined,
+              title: 'Keep Screen Awake',
+              subtitle: 'While the timer runs',
+              value: settings.keepScreenAwake,
+              onChanged: (value) =>
+                  update(settings.copyWith(keepScreenAwake: value)),
             ),
             const SizedBox(height: 24),
             const SectionHeader('FEEDBACK'),
-            SettingsGroup(
-              children: [
-                ChoiceRow(
-                  title: 'Completion Chime',
-                  current: AudioService.chimes[settings.chimeId] ?? 'None',
-                  onTap: () => showChimeSheet(context, controller),
-                ),
-                SwitchRow(
-                  title: 'Haptic Feedback',
-                  subtitle: 'Vibrate when a session ends',
-                  value: settings.hapticsEnabled,
-                  onChanged: (value) =>
-                      update(settings.copyWith(hapticsEnabled: value)),
-                ),
-                if (!controller.alertsOnTime.value)
-                  SwitchRow(
-                    title: 'Alerts on Time',
-                    subtitle: 'Off: end alerts can be late. Tap to allow',
-                    value: false,
-                    onChanged: (_) => controller.allowAlertsOnTime(),
-                  ),
-              ],
+            ChoiceRow(
+              icon: Icons.notifications_outlined,
+              title: 'Completion Chime',
+              current: AudioService.chimes[settings.chimeId] ?? 'None',
+              onTap: () => showChimeSheet(context, controller),
+            ),
+            SwitchRow(
+              icon: Icons.vibration,
+              title: 'Haptic Feedback',
+              subtitle: 'On taps, and when a session ends',
+              value: settings.hapticsEnabled,
+              onChanged: (value) =>
+                  update(settings.copyWith(hapticsEnabled: value)),
+            ),
+            Reveal(
+              child: controller.alertsOnTime.value
+                  ? null
+                  : SwitchRow(
+                      icon: Icons.alarm,
+                      title: 'Alerts on Time',
+                      subtitle: 'Off: end alerts can be late. Tap to allow',
+                      value: false,
+                      onChanged: (_) => controller.allowAlertsOnTime(),
+                    ),
             ),
             const SizedBox(height: 24),
             const SectionHeader('FOCUS SOUND'),
-            SettingsGroup(
-              children: [
-                ChoiceRow(
-                  title: 'Background Sound',
-                  current: AmbientService.sounds[settings.ambientId] ?? 'None',
-                  onTap: () => showAmbientSheet(context, controller),
-                ),
-                if (settings.ambientId != noSoundId)
-                  StepperRow(
-                    title: 'Sound Volume',
-                    value: settings.ambientVolume,
-                    range: SettingsController.ambientVolume,
-                    unit: SettingUnit.percent,
-                    onChanged: (value) =>
-                        update(settings.copyWith(ambientVolume: value)),
-                  ),
-              ],
+            ChoiceRow(
+              icon: Icons.headphones_outlined,
+              title: 'Background Sound',
+              current: AmbientService.sounds[settings.ambientId] ?? 'None',
+              onTap: () => showAmbientSheet(context, controller),
+            ),
+            Reveal(
+              child: settings.ambientId == noSoundId
+                  ? null
+                  : StepperRow(
+                      icon: Icons.volume_up_outlined,
+                      title: 'Sound Volume',
+                      value: settings.ambientVolume,
+                      range: SettingsController.ambientVolume,
+                      unit: SettingUnit.percent,
+                      onChanged: (value) =>
+                          update(settings.copyWith(ambientVolume: value)),
+                    ),
             ),
             const SizedBox(height: 24),
             const SectionHeader('APPEARANCE'),
@@ -187,15 +185,12 @@ class SettingsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 24),
             const SectionHeader('PRIVACY'),
-            SettingsGroup(
-              children: [
-                SwitchRow(
-                  title: 'Share Anonymous Usage Data',
-                  subtitle: 'Feature use and crash reports. No personal data',
-                  value: controller.shareUsage.value ?? false,
-                  onChanged: controller.setShareUsage,
-                ),
-              ],
+            SwitchRow(
+              icon: Icons.shield_outlined,
+              title: 'Share Anonymous Usage Data',
+              subtitle: 'Feature use and crash reports. No personal data',
+              value: controller.shareUsage.value ?? false,
+              onChanged: controller.setShareUsage,
             ),
           ],
         );

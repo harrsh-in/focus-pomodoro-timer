@@ -1,16 +1,19 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/theme/app_colors.dart';
+import '../../../../core/platform/haptics.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/time_formatter.dart';
+import '../../../../core/widgets/fade_on_change.dart';
 import '../settings_controller.dart';
+import 'row_frame.dart';
 
 enum SettingUnit { minutes, rounds, percent }
 
 class StepperRow extends StatelessWidget {
   const StepperRow({
     super.key,
+    required this.icon,
     required this.title,
     required this.value,
     required this.range,
@@ -18,6 +21,7 @@ class StepperRow extends StatelessWidget {
     required this.onChanged,
   });
 
+  final IconData icon;
   final String title;
   final int value;
   final SettingRange range;
@@ -38,8 +42,6 @@ class StepperRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    final type = AppTypography.of(context);
     final lower = value - range.step;
     final higher = value + range.step;
     final canDecrease = lower >= range.min;
@@ -54,37 +56,39 @@ class StepperRow extends StatelessWidget {
       onIncrease: canIncrease ? () => onChanged(higher) : null,
       onDecrease: canDecrease ? () => onChanged(lower) : null,
       excludeSemantics: true,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: AppTheme.minRowHeight),
-        child: Padding(
-          padding: const EdgeInsets.only(left: 16, right: 4),
-          child: Row(
+      child: RowFrame(
+        child: ListTile(
+          leading: Icon(icon, size: AppTheme.rowIconSize),
+          title: Text(title),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Expanded(child: Text(title, style: type.bodyPrimary)),
               IconButton(
-                onPressed: canDecrease ? () => onChanged(lower) : null,
+                onPressed: withHaptic(
+                  canDecrease ? () => onChanged(lower) : null,
+                ),
                 tooltip: 'Decrease $title',
-                icon: const Icon(Icons.remove),
-                color: colors.textPrimary,
-                disabledColor: colors.borderInteractive,
+                icon: const Icon(Icons.remove, size: 20),
               ),
               SizedBox(
                 width: 56,
-                child: Text(
-                  _display(value),
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  style: type.bodyPrimary.copyWith(
-                    fontFeatures: AppTypography.tabularFigures,
+                child: FadeOnChange(
+                  value: value,
+                  child: Text(
+                    _display(value),
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    style: AppTypography.of(context).bodyPrimary
+                        .copyWith(fontFeatures: AppTypography.tabularFigures),
                   ),
                 ),
               ),
               IconButton(
-                onPressed: canIncrease ? () => onChanged(higher) : null,
+                onPressed: withHaptic(
+                  canIncrease ? () => onChanged(higher) : null,
+                ),
                 tooltip: 'Increase $title',
-                icon: const Icon(Icons.add),
-                color: colors.textPrimary,
-                disabledColor: colors.borderInteractive,
+                icon: const Icon(Icons.add, size: 20),
               ),
             ],
           ),

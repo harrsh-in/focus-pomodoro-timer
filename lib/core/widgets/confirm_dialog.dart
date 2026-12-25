@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_colors.dart';
+import '../theme/app_typography.dart';
+import 'dialog_frame.dart';
 
 // Two-button confirmation. Returns true only when the user taps [confirmLabel]; a [destructive] confirm button uses the danger colour.
 Future<bool> confirmDialog(
@@ -11,28 +13,15 @@ Future<bool> confirmDialog(
   required String confirmLabel,
   bool destructive = false,
 }) async {
-  final colors = AppColors.of(context);
   final confirmed = await showDialog<bool>(
     context: context,
-    builder: (context) => AlertDialog(
-      title: Text(title),
-      content: Text(message),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          style: TextButton.styleFrom(foregroundColor: colors.textSecondary),
-          child: Text(cancelLabel),
-        ),
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          style: TextButton.styleFrom(
-            foregroundColor: destructive
-                ? colors.statusDanger
-                : colors.accentFocus,
-          ),
-          child: Text(confirmLabel),
-        ),
-      ],
+    builder: (context) => DialogFrame(
+      title: title,
+      cancelLabel: cancelLabel,
+      confirmLabel: confirmLabel,
+      confirmColor: destructive ? AppColors.of(context).statusDanger : null,
+      onConfirm: () => Navigator.of(context).pop(true),
+      child: Text(message, style: AppTypography.of(context).bodyPrimary),
     ),
   );
   return confirmed ?? false;

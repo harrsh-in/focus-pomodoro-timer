@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
-import '../../../../core/widgets/section_header.dart';
 import '../../../../core/widgets/tag_dot.dart';
 import '../../domain/stats_models.dart';
 
@@ -26,7 +25,6 @@ class TagBreakdown extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SectionHeader('BY TAG', bottomPadding: 12),
         ExcludeSemantics(
           child: ClipRRect(
             borderRadius: BorderRadius.circular(4),

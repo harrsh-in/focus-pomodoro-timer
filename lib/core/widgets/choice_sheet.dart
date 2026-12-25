@@ -1,9 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../theme/app_colors.dart';
+import '../platform/haptics.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_typography.dart';
 import 'list_sheet.dart';
+import 'radio_dot.dart';
 
 // Bottom sheet that lists choices; a tap selects one.
 class ChoiceSheet extends StatelessWidget {
@@ -36,7 +37,6 @@ class ChoiceSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
     final type = AppTypography.of(context);
     return ListSheet(
       title: title,
@@ -51,15 +51,13 @@ class ChoiceSheet extends StatelessWidget {
                 horizontal: AppTheme.screenPadding,
               ),
               selected: id == selected,
+              leading: RadioDot(selected: id == selected),
               title: Text(name, style: type.bodyPrimary),
               subtitle: switch (subtitleOf?.call(id)) {
                 final subtitle? => Text(subtitle, style: type.bodySecondary),
                 null => null,
               },
-              trailing: id == selected
-                  ? Icon(Icons.check, color: colors.textPrimary)
-                  : null,
-              onTap: () => onSelect(id),
+              onTap: withHaptic(() => onSelect(id)),
             ),
           if (note case final note?)
             Padding(

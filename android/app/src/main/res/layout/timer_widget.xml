@@ -27,7 +27,7 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="Focus · Round 1 of 4"
-            android:textColor="#A1A1AA"
+            android:textColor="#C2C5CC"
             android:textSize="12sp"
             tools:ignore="HardcodedText" />
 
@@ -38,7 +38,7 @@
             android:fontFamily="sans-serif-medium"
             android:fontFeatureSettings="tnum"
             android:maxLines="1"
-            android:textColor="#FAFAFA"
+            android:textColor="#F5F6F8"
             android:textSize="32sp" />
     </LinearLayout>
 
@@ -47,7 +47,7 @@
         android:layout_width="48dp"
         android:layout_height="48dp"
         android:layout_marginStart="8dp"
-        android:background="@drawable/widget_button_fill_dark"
+        android:background="@drawable/widget_button_fill"
         android:contentDescription="@string/widget_start_cd"
         android:padding="12dp"
         android:scaleType="fitCenter"

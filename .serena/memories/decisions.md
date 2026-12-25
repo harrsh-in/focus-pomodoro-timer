@@ -1,7 +1,8 @@
 # Product decisions
 
 - The Flutter app stays at the repo root (owner). No `mobile/` folder as in the owner's nudge project, because there is no API here. Only the config and Claude setup follow nudge.
-- Colour scheme (black and white) is final. Do not change colours.
+- Look, colours, navigation and motion follow the owner's nudge app (owner, Dec 2026; replaced the black and white scheme): one blue accent #1F6FEB in both themes on grey surfaces. Breaks are green (owner). No login or server here.
+- One Haptic Feedback switch covers both the vibration on taps and the one at session end (owner).
 - Roadmap lives in docs/ui-ux-feature-plan.md (proposal; owner decisions are at its top).
 - Ambient focus sound must keep playing with the screen off (foreground service).
 - Focus time that ran counts toward Today, heatmap, streak, chart and tags, whether the interval finished, was stopped or was skipped (owner: the user worked it). Intervals that never ran count nowhere. The user can delete any row from the lists.

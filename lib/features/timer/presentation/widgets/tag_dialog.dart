@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/domain/timer_models.dart';
-import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/tag_palette.dart';
+import '../../../../core/widgets/dialog_frame.dart';
 import '../../data/tag_repository.dart';
 import '../timer_controller.dart';
 import 'tag_color_button.dart';
@@ -66,11 +66,12 @@ class _TagDialogState extends State<TagDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    final type = AppTypography.of(context);
-    return AlertDialog(
-      title: Text(widget.tag == null ? 'New Tag' : 'Edit Tag'),
-      content: Column(
+    final isNew = widget.tag == null;
+    return DialogFrame(
+      title: isNew ? 'New Tag' : 'Edit Tag',
+      confirmLabel: isNew ? 'Create' : 'Save',
+      onConfirm: _isSaving ? null : _save,
+      child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -79,7 +80,7 @@ class _TagDialogState extends State<TagDialog> {
             autofocus: true,
             maxLength: _maxLength,
             textCapitalization: TextCapitalization.sentences,
-            style: type.bodyPrimary,
+            style: AppTypography.of(context).bodyPrimary,
             decoration: InputDecoration(
               hintText: 'Tag name',
               errorText: _error,
@@ -106,18 +107,6 @@ class _TagDialogState extends State<TagDialog> {
           ),
         ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          style: TextButton.styleFrom(foregroundColor: colors.textSecondary),
-          child: const Text('Cancel'),
-        ),
-        TextButton(
-          onPressed: _isSaving ? null : _save,
-          style: TextButton.styleFrom(foregroundColor: colors.textPrimary),
-          child: Text(widget.tag == null ? 'Create' : 'Save'),
-        ),
-      ],
     );
   }
 }

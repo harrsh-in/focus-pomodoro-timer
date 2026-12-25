@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_motion.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/time_formatter.dart';
 import '../../domain/stats_models.dart';
@@ -37,12 +38,23 @@ class WeeklyFocusChart extends StatelessWidget {
       child: Column(
         children: [
           Expanded(
-            child: CustomPaint(
-              size: Size.infinite,
-              painter: _BarsPainter(
-                colors: colors,
-                values: [for (final day in days) day.focusSec],
-                targetSec: targetSec,
+            // Bars and target move to their new height together.
+            child: TweenAnimationBuilder(
+              tween: _HeightsTween(
+                end: [
+                  targetSec.toDouble(),
+                  for (final day in days) day.focusSec.toDouble(),
+                ],
+              ),
+              duration: AppMotion.of(context, AppMotion.slide),
+              curve: AppMotion.curve,
+              builder: (context, heights, _) => CustomPaint(
+                size: Size.infinite,
+                painter: _BarsPainter(
+                  colors: colors,
+                  values: heights.sublist(1),
+                  targetSec: heights.first,
+                ),
               ),
             ),
           ),
@@ -75,6 +87,20 @@ class WeeklyFocusChart extends StatelessWidget {
   }
 }
 
+class _HeightsTween extends Tween<List<double>> {
+  _HeightsTween({super.end});
+
+  @override
+  List<double> lerp(double t) {
+    final to = end ?? const [];
+    final from = begin ?? to;
+    return [
+      for (final (index, height) in to.indexed)
+        from[index] + (height - from[index]) * t,
+    ];
+  }
+}
+
 class _BarsPainter extends CustomPainter {
   const _BarsPainter({
     required this.colors,
@@ -86,8 +112,8 @@ class _BarsPainter extends CustomPainter {
   static const _dotSize = 4.0;
 
   final AppColors colors;
-  final List<int> values;
-  final int targetSec;
+  final List<double> values;
+  final double targetSec;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -100,7 +126,7 @@ class _BarsPainter extends CustomPainter {
 
     for (var index = 0; index < values.length; index++) {
       paint.color = index == values.length - 1
-          ? colors.accentFocus
+          ? colors.accent
           : colors.borderInteractive;
       final centerX = slot * (index + 0.5);
       final value = values[index];
@@ -121,8 +147,8 @@ class _BarsPainter extends CustomPainter {
             _barWidth,
             height,
           ),
-          topLeft: const Radius.circular(4),
-          topRight: const Radius.circular(4),
+          topLeft: const Radius.circular(_barWidth / 2),
+          topRight: const Radius.circular(_barWidth / 2),
         ),
         paint,
       );

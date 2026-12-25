@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pomodoro/app.dart';
 import 'package:pomodoro/core/theme/app_colors.dart';
+import 'package:pomodoro/core/theme/app_motion.dart';
 import 'package:pomodoro/features/settings/data/settings_repository.dart';
 import 'package:pomodoro/features/settings/presentation/settings_controller.dart';
 import 'package:pomodoro/features/stats/data/stats_repository.dart';
@@ -59,6 +60,17 @@ void main() {
     expect(find.text('Settings'), findsOneWidget);
   });
 
+  testWidgets('a tab icon fades to its selected icon', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('Settings'));
+    await tester.pump();
+    await tester.pump(AppMotion.fade);
+    expect(find.byIcon(Icons.settings_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.settings), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.settings_outlined), findsNothing);
+  });
+
   testWidgets('first launch asks before sharing; Share turns it on', (
     tester,
   ) async {
@@ -68,7 +80,7 @@ void main() {
 
     await tester.tap(find.text('Share'));
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(Dialog), findsNothing);
     expect(analytics.enabled, isTrue);
   });
 
@@ -84,7 +96,7 @@ void main() {
   testWidgets('an answered question is not asked again', (tester) async {
     await pumpApp(tester);
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(Dialog), findsNothing);
   });
 
   testWidgets('follows the system light/dark setting', (tester) async {

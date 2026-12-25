@@ -4,6 +4,7 @@ import '../../../core/domain/timer_models.dart';
 import '../../../core/platform/ambient_service.dart';
 import '../../../core/platform/analytics_service.dart';
 import '../../../core/platform/audio_service.dart';
+import '../../../core/platform/haptics.dart';
 import '../../../core/platform/notification_service.dart';
 import '../data/settings_repository.dart';
 
@@ -20,6 +21,7 @@ class SettingsController extends ChangeNotifier {
   ) : _settings = _repository.load(),
       themeMode = ValueNotifier(_repository.loadThemeMode()),
       shareUsage = ValueNotifier(_repository.loadShareUsage()) {
+    setHaptics(isOn: _settings.hapticsEnabled);
     // The user may allow exact alarms in system Settings and come back.
     _lifecycle = AppLifecycleListener(onResume: refreshAlertsOnTime);
     refreshAlertsOnTime();
@@ -102,6 +104,7 @@ class SettingsController extends ChangeNotifier {
       }
     });
     _settings = next;
+    setHaptics(isOn: next.hapticsEnabled);
     notifyListeners();
     return _repository.save(next);
   }

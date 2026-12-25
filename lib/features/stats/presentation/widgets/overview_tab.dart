@@ -2,13 +2,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/time_formatter.dart';
-import '../../../../core/widgets/section_header.dart';
-import '../../../../core/widgets/surface_card.dart';
 import '../../domain/stats_models.dart';
 import '../stats_controller.dart';
 import 'day_panel.dart';
 import 'focus_heatmap.dart';
-import 'kpi_card.dart';
+import 'kpi_figure.dart';
+import 'stats_panel.dart';
 import 'tag_breakdown.dart';
 import 'weekly_focus_chart.dart';
 
@@ -28,30 +27,28 @@ class OverviewTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final type = AppTypography.of(context);
     final focusToday = Duration(seconds: summary.todayFocusSec);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 8),
       children: [
-        IntrinsicHeight(
+        StatsPanel(
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 8,
             children: [
               Expanded(
-                child: KpiCard(
+                child: KpiFigure(
                   label: 'Focus today',
                   value: formatDuration(focusToday),
                   spokenValue: spokenDuration(focusToday),
                 ),
               ),
-              const SizedBox(width: 8),
               Expanded(
-                child: KpiCard(
+                child: KpiFigure(
                   label: 'Sessions today',
                   value: '${summary.todaySessions}',
                 ),
               ),
-              const SizedBox(width: 8),
               Expanded(
-                child: KpiCard(
+                child: KpiFigure(
                   label: 'Streak',
                   value: '${summary.streakDays}d',
                   spokenValue: countOf(summary.streakDays, 'day'),
@@ -60,8 +57,9 @@ class OverviewTab extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        SurfaceCard(
+        StatsPanel(
+          icon: Icons.date_range_outlined,
+          title: 'Focus days',
           child: Column(
             children: [
               FocusHeatmap(
@@ -76,23 +74,12 @@ class OverviewTab extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        SurfaceCard(
+        StatsPanel(
+          icon: Icons.bar_chart,
+          title: 'Last 7 days',
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 12,
             children: [
-              Row(
-                children: [
-                  const Expanded(
-                    child: SectionHeader('LAST 7 DAYS', bottomPadding: 0),
-                  ),
-                  Text(
-                    'Target ${formatDuration(dailyTarget)}',
-                    style: type.captionMono,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
               SizedBox(
                 height: 180,
                 child: WeeklyFocusChart(
@@ -100,29 +87,32 @@ class OverviewTab extends StatelessWidget {
                   targetSec: dailyTarget.inSeconds,
                 ),
               ),
+              Text(
+                'Target ${formatDuration(dailyTarget)}',
+                style: type.captionMono,
+              ),
             ],
           ),
         ),
-        if (summary.tagBreakdown.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          SurfaceCard(child: TagBreakdown(totals: summary.tagBreakdown)),
-        ],
-        if (controller.insights.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          SurfaceCard(
+        if (summary.tagBreakdown.isNotEmpty)
+          StatsPanel(
+            icon: Icons.label_outline,
+            title: 'By tag',
+            child: TagBreakdown(totals: summary.tagBreakdown),
+          ),
+        if (controller.insights.isNotEmpty)
+          StatsPanel(
+            icon: Icons.lightbulb_outline,
+            title: 'Insights',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 8,
               children: [
-                const SectionHeader('INSIGHTS', bottomPadding: 12),
                 for (final line in controller.insights)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Text(line, style: type.bodyPrimary),
-                  ),
+                  Text(line, style: type.bodyPrimary),
               ],
             ),
           ),
-        ],
       ],
     );
   }

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/platform/haptics.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -27,7 +28,7 @@ class TagSheetRow extends StatelessWidget {
       button: true,
       selected: selected,
       child: InkWell(
-        onTap: onTap,
+        onTap: withHaptic(onTap),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: AppTheme.minRowHeight),
           child: Padding(

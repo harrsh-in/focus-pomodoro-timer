@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/platform/haptics.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/surface_card.dart';
 
@@ -24,8 +26,13 @@ class HistoryEmptyState extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             FilledButton(
-              onPressed: onStartFocusing,
-              child: const Text('Start focusing'),
+              onPressed: withHaptic(onStartFocusing),
+              child: Text(
+                'Start focusing',
+                style: type.bodyPrimary.copyWith(
+                  color: AppColors.of(context).onAccent,
+                ),
+              ),
             ),
           ],
         ),

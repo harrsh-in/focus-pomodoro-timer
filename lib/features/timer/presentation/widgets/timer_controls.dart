@@ -5,7 +5,7 @@ import '../../../../core/utils/time_formatter.dart';
 import '../../../../core/widgets/confirm_dialog.dart';
 import '../timer_controller.dart';
 import 'circle_button.dart';
-import 'primary_pill.dart';
+import 'primary_button.dart';
 
 // Reset, Start or Pause, and Skip.
 class TimerControls extends StatelessWidget {
@@ -38,7 +38,7 @@ class TimerControls extends StatelessWidget {
         const SizedBox(width: 16),
         // Shrinks below 148dp on narrow screens or large display sizes.
         Flexible(
-          child: PrimaryPill(
+          child: PrimaryButton(
             label: primaryLabel,
             isRunning: isRunning,
             onPressed: isRunning ? controller.pause : controller.startOrResume,

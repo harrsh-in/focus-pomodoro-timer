@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/domain/timer_models.dart';
+import '../../../../core/platform/haptics.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -26,11 +27,11 @@ class TagSelectorPill extends StatelessWidget {
           : 'Tag: ${tag?.name ?? 'None'}. Change tag',
       excludeSemantics: true,
       child: Material(
-        color: colors.bgSurface,
-        shape: StadiumBorder(side: BorderSide(color: colors.borderSubtle)),
+        color: colors.borderSubtle,
+        shape: const StadiumBorder(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: onTap,
+          onTap: withHaptic(onTap),
           child: ConstrainedBox(
             constraints: const BoxConstraints(
               minHeight: AppTheme.minTouchTarget,

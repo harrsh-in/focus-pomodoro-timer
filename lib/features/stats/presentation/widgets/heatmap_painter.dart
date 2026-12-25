@@ -68,22 +68,17 @@ class HeatmapPainter extends CustomPainter {
           radius,
         );
         final level = _level(day);
-        if (level == 0) {
+        canvas.drawRRect(rrect, fill..color = heatFill(colors, level));
+        if (heatOutline(colors, level) case final outline?) {
           canvas.drawRRect(
             rrect.deflate(0.5),
             line
-              ..color = colors.borderSubtle
+              ..color = outline
               ..strokeWidth = 1,
           );
-        } else {
-          canvas.drawRRect(rrect, fill..color = heatFill(colors, level));
-          if (level == 3) {
-            canvas.drawCircle(
-              rrect.center,
-              1.5,
-              fill..color = colors.bgSurface,
-            );
-          }
+        }
+        if (level == 3) {
+          canvas.drawCircle(rrect.center, 1.5, fill..color = colors.bgSurface);
         }
         // Outlines sit just outside the cell so they show on any fill.
         if (day == selected) {

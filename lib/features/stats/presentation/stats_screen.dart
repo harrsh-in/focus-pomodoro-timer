@@ -1,15 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/platform/haptics.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
-import '../../../core/widgets/segmented_bar.dart';
-import '../data/stats_repository.dart';
+import '../../../core/widgets/fade_on_change.dart';
+import '../../../core/widgets/tab_pages.dart';
 import 'stats_controller.dart';
-import 'widgets/history_day_section.dart';
-import 'widgets/history_empty_state.dart';
+import 'widgets/history_tab.dart';
 import 'widgets/overview_tab.dart';
 
-class StatsScreen extends StatefulWidget {
+// The recorded sessions in two tabs: Overview and History.
+class StatsScreen extends StatelessWidget {
   const StatsScreen({
     super.key,
     required this.controller,
@@ -24,66 +25,58 @@ class StatsScreen extends StatefulWidget {
   final VoidCallback onStartFocusing;
 
   @override
-  State<StatsScreen> createState() => _StatsScreenState();
-}
-
-enum _StatsTab { overview, history }
-
-class _StatsScreenState extends State<StatsScreen> {
-  static const _tabItems = [
-    SegmentedBarItem(value: _StatsTab.overview, label: 'Overview'),
-    SegmentedBarItem(value: _StatsTab.history, label: 'History'),
-  ];
-
-  var _tab = _StatsTab.overview;
-
-  @override
-  Widget build(BuildContext context) {
-    final type = AppTypography.of(context);
-    final controller = widget.controller;
-    return ListenableBuilder(
-      listenable: controller,
-      builder: (context, _) {
-        final summary = controller.summary;
-        return ListView(
-          padding: const EdgeInsets.all(AppTheme.screenPadding),
-          children: [
-            Semantics(
-              header: true,
-              child: Text('Stats', style: type.headingScreen),
+  Widget build(BuildContext context) => DefaultTabController(
+    length: 2,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppTheme.screenPadding,
+            20,
+            AppTheme.screenPadding,
+            8,
+          ),
+          child: Semantics(
+            header: true,
+            child: Text(
+              'Stats',
+              style: AppTypography.of(context).headingScreen,
             ),
-            const SizedBox(height: 16),
-            SegmentedBar<_StatsTab>(
-              items: _tabItems,
-              selected: _tab,
-              onSelected: (tab) => setState(() => _tab = tab),
-            ),
-            const SizedBox(height: 16),
-            if (summary == null)
-              const SizedBox.shrink()
-            else if (_tab == _StatsTab.overview)
-              OverviewTab(
-                controller: controller,
-                summary: summary,
-                dailyTarget: widget.dailyTarget,
-              )
-            else if (controller.historyDays.isEmpty)
-              HistoryEmptyState(onStartFocusing: widget.onStartFocusing)
-            else ...[
-              // One list item per day, so days off the screen are not built.
-              for (final day in controller.historyDays)
-                HistoryDaySection(controller: controller, day: day),
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                child: Text(
-                  'Showing the last ${StatsRepository.historyDays} days. Tap a day on the heatmap for older days.',
-                  style: type.bodySecondary,
-                ),
-              ),
-            ],
+          ),
+        ),
+        TabBar(
+          onTap: (_) => haptic(),
+          tabs: const [
+            Tab(text: 'Overview'),
+            Tab(text: 'History'),
           ],
-        );
-      },
-    );
-  }
+        ),
+        Expanded(
+          child: ListenableBuilder(
+            listenable: controller,
+            builder: (context, _) {
+              final summary = controller.summary;
+              return FadeOnChange(
+                value: summary == null,
+                child: summary == null
+                    ? const SizedBox.expand()
+                    : TabPages([
+                        OverviewTab(
+                          controller: controller,
+                          summary: summary,
+                          dailyTarget: dailyTarget,
+                        ),
+                        HistoryTab(
+                          controller: controller,
+                          onStartFocusing: onStartFocusing,
+                        ),
+                      ]),
+              );
+            },
+          ),
+        ),
+      ],
+    ),
+  );
 }

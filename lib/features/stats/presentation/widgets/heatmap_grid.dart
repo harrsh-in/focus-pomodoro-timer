@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/platform/haptics.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../domain/heatmap.dart';
@@ -54,7 +55,10 @@ class HeatmapGrid extends StatelessWidget {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           excludeFromSemantics: true,
-          onTapUp: (details) => onSelect(geometry.snap(details.localPosition)),
+          onTapUp: (details) {
+            haptic();
+            onSelect(geometry.snap(details.localPosition));
+          },
           child: CustomPaint(
             painter: HeatmapPainter(
               geometry: geometry,

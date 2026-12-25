@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/platform/haptics.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_motion.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/clock_format.dart';
 import '../../../../core/utils/time_formatter.dart';
@@ -31,9 +33,14 @@ class CycleCard extends StatelessWidget {
     return SurfaceCard(
       padding: EdgeInsets.zero,
       child: Theme(
-        // No divider lines above and below the open tile; the card has its own border.
+        // No divider lines above and below the open tile.
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
+          expansionAnimationStyle: const AnimationStyle(
+            duration: AppMotion.slide,
+            curve: AppMotion.curve,
+          ),
+          onExpansionChanged: (_) => haptic(),
           shape: const Border(),
           collapsedShape: const Border(),
           iconColor: colors.textSecondary,

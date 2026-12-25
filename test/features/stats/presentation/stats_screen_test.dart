@@ -134,6 +134,39 @@ void main() {
     expect(find.text('Yesterday · No focus'), findsOneWidget);
   });
 
+  testWidgets(
+    'a swipe opens the other tab, and on the day panel the day before',
+    (tester) async {
+      await pumpStats(
+        tester,
+        sessionDay: DateTime(2026, 12, 12),
+        today: DateTime(2026, 12, 13, 18),
+      );
+      await tester.fling(
+        find.text('Today · No focus'),
+        const Offset(200, 0),
+        800,
+      );
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Yesterday · 25m · 1 session'), findsOneWidget);
+
+      await tester.fling(find.text('Focus today'), const Offset(-200, 0), 800);
+      await tester.pumpAndSettle();
+      expect(find.text('Focus today'), findsNothing);
+      expect(find.textContaining('Showing the last 30 days.'), findsOneWidget);
+      await tester.fling(
+        find.textContaining('Showing the last'),
+        const Offset(200, 0),
+        800,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Focus today'), findsOneWidget);
+    },
+  );
+
   testWidgets('History groups intervals into a cycle card', (tester) async {
     int at(int hour, int minute) =>
         DateTime(2026, 12, 13, hour, minute).millisecondsSinceEpoch;
@@ -172,7 +205,7 @@ void main() {
       ],
     );
     await tester.tap(find.text('History'));
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     expect(find.text('Cycle · 1 of 4 rounds'), findsOneWidget);
     expect(find.text('28m focus'), findsOneWidget);
@@ -229,7 +262,7 @@ void main() {
       ],
     );
     await tester.tap(find.text('History'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     final node = tester.getSemantics(find.text('Cycle · 1 of 4 rounds'));
     expect(node.label, contains('Cycle · 1 of 4 rounds'));
     expect(node.label, contains('25m focus'));
@@ -243,14 +276,14 @@ void main() {
         {'id': 'last-week', 'local_day_key': '2026-12-02'},
       ],
     );
-    expect(find.text('INSIGHTS'), findsOneWidget);
+    expect(find.text('Insights'), findsOneWidget);
     expect(find.text('This week 25m vs last week 25m (+0%)'), findsOneWidget);
   });
 
   testWidgets('empty state offers a way to start focusing', (tester) async {
     await pumpStats(tester, withSession: false);
     await tester.tap(find.text('History'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('No focus sessions yet'), findsOneWidget);
     await tester.tap(find.text('Start focusing'));
     expect(startFocusingTaps, 1);
@@ -259,7 +292,7 @@ void main() {
   testWidgets('section titles are headings', (tester) async {
     final handle = tester.ensureSemantics();
     await pumpStats(tester);
-    for (final title in ['FOCUS DAYS', 'LAST 7 DAYS', 'BY TAG']) {
+    for (final title in ['Focus days', 'Last 7 days', 'By tag']) {
       expect(
         tester.getSemantics(find.text(title)),
         matchesSemantics(label: title, isHeader: true),
@@ -288,10 +321,10 @@ void main() {
     await pumpStats(tester);
     tester.view.physicalSize = const Size(960, 4200);
     await tester.pump();
-    // bodySecondary is 20dp per line; two lines would mean a mid-word break.
+    // bodySecondary is 18dp per line; two lines would mean a mid-word break.
     expect(
       tester.getSize(find.text('Sessions today')).height,
-      lessThan(20 * 1.35 * 1.5),
+      lessThan(18 * 1.35 * 1.5),
     );
     expect(tester.takeException(), isNull);
   });

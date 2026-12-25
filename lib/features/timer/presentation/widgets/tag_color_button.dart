@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/platform/haptics.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_motion.dart';
 import '../../../../core/theme/app_theme.dart';
 
 // One colour choice in the tag dialog.
@@ -28,12 +30,13 @@ class TagColorButton extends StatelessWidget {
       label: name,
       excludeSemantics: true,
       child: InkResponse(
-        onTap: onTap,
+        onTap: withHaptic(onTap),
         radius: 24,
         child: SizedBox.square(
           dimension: AppTheme.minTouchTarget,
           child: Center(
-            child: Container(
+            child: AnimatedContainer(
+              duration: AppMotion.of(context, AppMotion.fade),
               width: 28,
               height: 28,
               decoration: BoxDecoration(

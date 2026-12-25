@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_motion.dart';
 
 // Progress ring with centered content, sized by the caller between [minSize] and [maxSize]. Progress and color changes animate briefly, or snap when the platform disables animations.
 class CircularTimerRing extends StatelessWidget {
@@ -10,6 +10,7 @@ class CircularTimerRing extends StatelessWidget {
     super.key,
     required this.progress,
     required this.color,
+    required this.trackColor,
     required this.size,
     required this.child,
   });
@@ -18,36 +19,42 @@ class CircularTimerRing extends StatelessWidget {
   static const specSize = 260.0;
   static const minSize = 200.0;
   static const maxSize = 320.0;
-  static const _strokeWidth = 6.0;
+  static const _strokeWidth = 10.0;
 
   final double size;
   final double progress;
   final Color color;
+  final Color trackColor;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    final duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 250);
+    final duration = AppMotion.of(context, AppMotion.slide);
 
     return SizedBox.square(
       dimension: size,
-      child: TweenAnimationBuilder<Color?>(
-        tween: ColorTween(end: color),
+      child: TweenAnimationBuilder(
+        tween: ColorTween(end: trackColor),
         duration: duration,
-        builder: (context, animatedColor, _) => TweenAnimationBuilder<double>(
-          tween: Tween(end: progress),
+        curve: AppMotion.curve,
+        builder: (context, animatedTrack, _) => TweenAnimationBuilder(
+          tween: ColorTween(end: color),
           duration: duration,
-          builder: (context, animatedProgress, _) => CustomPaint(
-            painter: _RingPainter(
-              trackColor: AppColors.of(context).borderSubtle,
-              progress: animatedProgress,
-              color: animatedColor,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(32),
-              child: Center(child: child),
+          curve: AppMotion.curve,
+          builder: (context, animatedColor, _) => TweenAnimationBuilder(
+            tween: Tween(end: progress),
+            duration: duration,
+            curve: AppMotion.curve,
+            builder: (context, animatedProgress, _) => CustomPaint(
+              painter: _RingPainter(
+                trackColor: animatedTrack,
+                progress: animatedProgress,
+                color: animatedColor,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(32),
+                child: Center(child: child),
+              ),
             ),
           ),
         ),
@@ -63,10 +70,9 @@ class _RingPainter extends CustomPainter {
     required this.color,
   });
 
-  final Color trackColor;
+  // The colours are null only by the type of ColorTween.
+  final Color? trackColor;
   final double progress;
-
-  // Null only by the type of ColorTween.
   final Color? color;
 
   @override
@@ -82,7 +88,9 @@ class _RingPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke;
 
-    canvas.drawOval(rect, paint..color = trackColor);
+    if (trackColor case final trackColor?) {
+      canvas.drawOval(rect, paint..color = trackColor);
+    }
 
     final color = this.color;
     if (progress <= 0 || color == null) return;

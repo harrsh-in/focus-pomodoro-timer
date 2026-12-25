@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/platform/haptics.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -65,7 +66,7 @@ class EntryRow extends StatelessWidget {
           SizedBox.square(
             dimension: AppTheme.minTouchTarget,
             child: IconButton(
-              onPressed: onDelete,
+              onPressed: withHaptic(onDelete),
               tooltip: 'Delete',
               icon: const Icon(Icons.delete_outline, size: 20),
               color: colors.textSecondary,

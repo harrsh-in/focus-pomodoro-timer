@@ -55,6 +55,7 @@ void main() {
     expect(find.text('Alerts on Time'), findsNothing);
 
     await pumpSettings(tester, alertsOnTime: false);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Alerts on Time'));
     expect(notifications.allowAlertsRequests, 1);
   });

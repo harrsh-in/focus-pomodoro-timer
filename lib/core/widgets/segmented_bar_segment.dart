@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../platform/haptics.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_motion.dart';
 import '../theme/app_typography.dart';
 import 'segmented_bar_item.dart';
 
@@ -10,15 +12,11 @@ class SegmentedBarSegment extends StatelessWidget {
     super.key,
     required this.item,
     required this.selected,
-    required this.duration,
-    required this.curve,
     required this.onTap,
   });
 
   final SegmentedBarItem<Object?> item;
   final bool selected;
-  final Duration duration;
-  final Curve curve;
   final VoidCallback? onTap;
 
   @override
@@ -26,11 +24,10 @@ class SegmentedBarSegment extends StatelessWidget {
     final colors = AppColors.of(context);
     // Unselected labels dim when the bar is disabled, so it looks inactive.
     final color = selected
-        ? colors.textPrimary
+        ? colors.onAccent
         : onTap == null
-        ? colors.borderInteractive
+        ? colors.textMuted
         : colors.textSecondary;
-    final icon = item.icon;
     return Semantics(
       button: true,
       selected: selected,
@@ -38,7 +35,7 @@ class SegmentedBarSegment extends StatelessWidget {
       label: item.semanticLabel ?? item.label,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: onTap,
+        onTap: withHaptic(onTap),
         child: ExcludeSemantics(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -46,21 +43,24 @@ class SegmentedBarSegment extends StatelessWidget {
             child: Center(
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (icon != null) ...[
-                      Icon(icon, size: 18, color: color),
-                      const SizedBox(width: 6),
+                child: TweenAnimationBuilder(
+                  tween: ColorTween(end: color),
+                  duration: AppMotion.of(context, AppMotion.slide),
+                  curve: AppMotion.curve,
+                  builder: (context, tint, _) => Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 6,
+                    children: [
+                      if (item.icon case final icon?)
+                        Icon(icon, size: 18, color: tint),
+                      Text(
+                        item.label,
+                        maxLines: 1,
+                        style: AppTypography.of(context).labelPill
+                            .copyWith(color: tint),
+                      ),
                     ],
-                    AnimatedDefaultTextStyle(
-                      duration: duration,
-                      curve: curve,
-                      style: AppTypography.of(context).labelPill
-                          .copyWith(color: color),
-                      child: Text(item.label, maxLines: 1),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),

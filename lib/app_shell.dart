@@ -4,9 +4,12 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/platform/analytics_service.dart';
+import 'core/platform/haptics.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/confirm_dialog.dart';
+import 'core/widgets/fade_on_change.dart';
+import 'core/widgets/tab_destination.dart';
 import 'features/settings/presentation/settings_controller.dart';
 import 'features/settings/presentation/settings_screen.dart';
 import 'features/settings/presentation/widgets/sound_sheets.dart';
@@ -38,6 +41,19 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> with RestorationMixin {
   static const _timerTab = 0;
   static const _statsTab = 1;
+  static const _tabs = [
+    (label: 'Timer', icon: Icons.timer_outlined, selectedIcon: Icons.timer),
+    (
+      label: 'Stats',
+      icon: Icons.insert_chart_outlined,
+      selectedIcon: Icons.insert_chart,
+    ),
+    (
+      label: 'Settings',
+      icon: Icons.settings_outlined,
+      selectedIcon: Icons.settings,
+    ),
+  ];
 
   final _tabIndex = RestorableInt(_timerTab);
   late final StreamSubscription<void> _recorded;
@@ -104,57 +120,58 @@ class _AppShellState extends State<AppShell> with RestorationMixin {
       child: Scaffold(
         body: SafeArea(
           bottom: false,
-          child: IndexedStack(
-            index: _tabIndex.value,
-            children: [
-              // The goal comes from Settings, so both tabs follow it, not the tab rebuild.
-              ListenableBuilder(
-                listenable: widget.settingsController,
-                builder: (context, _) => TimerScreen(
-                  controller: widget.timerController,
-                  goalCaption: GoalCaption(
-                    stats: widget.statsController,
-                    goal: widget.settingsController.settings.dailyGoal,
+          child: FadeOnChange(
+            value: _tabIndex.value,
+            child: IndexedStack(
+              index: _tabIndex.value,
+              children: [
+                // The goal comes from Settings, so both tabs follow it, not the tab rebuild.
+                ListenableBuilder(
+                  listenable: widget.settingsController,
+                  builder: (context, _) => TimerScreen(
+                    controller: widget.timerController,
+                    goalCaption: GoalCaption(
+                      stats: widget.statsController,
+                      goal: widget.settingsController.settings.dailyGoal,
+                    ),
+                    onChooseSound: () =>
+                        showAmbientSheet(context, widget.settingsController),
                   ),
-                  onChooseSound: () =>
-                      showAmbientSheet(context, widget.settingsController),
                 ),
-              ),
-              ListenableBuilder(
-                listenable: widget.settingsController,
-                builder: (context, _) => StatsScreen(
-                  controller: widget.statsController,
-                  dailyTarget: widget.settingsController.settings.dailyGoal,
-                  onStartFocusing: () => _selectTab(_timerTab),
+                ListenableBuilder(
+                  listenable: widget.settingsController,
+                  builder: (context, _) => StatsScreen(
+                    controller: widget.statsController,
+                    dailyTarget: widget.settingsController.settings.dailyGoal,
+                    onStartFocusing: () => _selectTab(_timerTab),
+                  ),
                 ),
-              ),
-              SettingsScreen(controller: widget.settingsController),
-            ],
+                SettingsScreen(controller: widget.settingsController),
+              ],
+            ),
           ),
         ),
         bottomNavigationBar: DecoratedBox(
+          // Also colours the gesture area under the bar.
           decoration: BoxDecoration(
+            color: colors.bgSurface,
             border: Border(top: BorderSide(color: colors.borderSubtle)),
           ),
           child: NavigationBar(
             selectedIndex: _tabIndex.value,
-            onDestinationSelected: _selectTab,
-            destinations: const [
-              NavigationDestination(
-                icon: Icon(Icons.timer_outlined),
-                selectedIcon: Icon(Icons.timer),
-                label: 'Timer',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.insert_chart_outlined),
-                selectedIcon: Icon(Icons.insert_chart),
-                label: 'Stats',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.settings_outlined),
-                selectedIcon: Icon(Icons.settings),
-                label: 'Settings',
-              ),
+            animationDuration: Duration.zero,
+            onDestinationSelected: (index) {
+              haptic();
+              _selectTab(index);
+            },
+            destinations: [
+              for (final (index, tab) in _tabs.indexed)
+                TabDestination(
+                  icon: tab.icon,
+                  selectedIcon: tab.selectedIcon,
+                  label: tab.label,
+                  selected: index == _tabIndex.value,
+                ),
             ],
           ),
         ),

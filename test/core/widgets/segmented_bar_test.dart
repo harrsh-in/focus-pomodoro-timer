@@ -48,18 +48,9 @@ void main() {
 
   testWidgets('disabled bar dims unselected labels', (tester) async {
     await pumpBar(tester, null);
-    Color? colorOf(String text) => tester
-        .widget<AnimatedDefaultTextStyle>(
-          find
-              .ancestor(
-                of: find.text(text),
-                matching: find.byType(AnimatedDefaultTextStyle),
-              )
-              .first,
-        )
-        .style
-        .color;
-    expect(colorOf('Two'), AppColors.dark.borderInteractive);
-    expect(colorOf('One'), AppColors.dark.textPrimary);
+    Color? colorOf(String text) =>
+        tester.widget<Text>(find.text(text)).style?.color;
+    expect(colorOf('Two'), AppColors.dark.textMuted);
+    expect(colorOf('One'), AppColors.dark.onAccent);
   });
 }

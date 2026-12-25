@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/domain/timer_models.dart';
@@ -173,7 +172,6 @@ class TimerController extends ChangeNotifier {
     final wasPaused = _state.status == TimerStatus.paused;
     if (_state.status != TimerStatus.running) {
       _effects.onStart(() => _state);
-      _tapHaptic();
       _logTimer(wasPaused ? 'timer_resume' : 'timer_start');
     }
     final result = _machine.startOrResume(_state, atMs ?? _nowMs);
@@ -185,7 +183,6 @@ class TimerController extends ChangeNotifier {
   }
 
   Future<void> pause({int? atMs}) {
-    _tapHaptic();
     _logTimer('timer_pause');
     return _apply(
       _machine.pause(_state, atMs ?? _nowMs),
@@ -194,7 +191,6 @@ class TimerController extends ChangeNotifier {
   }
 
   Future<void> reset() {
-    _tapHaptic();
     _logTimer('timer_reset');
     final now = _clock();
     return _apply(
@@ -209,7 +205,6 @@ class TimerController extends ChangeNotifier {
   }
 
   Future<void> resetRounds() {
-    _tapHaptic();
     _analytics.log('rounds_reset');
     final now = _clock();
     return _apply(
@@ -235,7 +230,6 @@ class TimerController extends ChangeNotifier {
   }
 
   Future<void> skip() {
-    _tapHaptic();
     _logTimer('timer_skip');
     final now = _clock();
     final result = _machine.skip(
@@ -445,13 +439,6 @@ class TimerController extends ChangeNotifier {
   // Usage event for the current interval type. Never the tag.
   void _logTimer(String name) =>
       _analytics.log(name, {'type': _state.sessionType.name});
-
-  // Button feedback; Android drops it when system touch feedback is off.
-  void _tapHaptic() {
-    if (settings.hapticsEnabled && !_headless) {
-      unawaited(HapticFeedback.lightImpact());
-    }
-  }
 
   // Listeners are told only while the controller is alive: tag and settings calls finish after an await.
   void _notify() {

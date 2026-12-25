@@ -5,16 +5,23 @@ import 'app_colors.dart';
 import 'app_typography.dart';
 
 abstract final class AppTheme {
-  static const screenPadding = 20.0;
+  static const screenPadding = 16.0;
   static const cardPadding = 16.0;
-  static const cardRadius = 12.0;
   static const minTouchTarget = 48.0;
-  static const minRowHeight = 56.0;
+  static const minRowHeight = 52.0;
+  static const rowGap = 16.0;
+  static const rowIconSize = 22.0;
+  static const hairlineWidth = 0.5;
+
+  // The only corner of the app. Flutter makes it smaller on a shape that is too small for it.
+  static const _corner = Radius.circular(16);
+  static const corners = BorderRadius.all(_corner);
+  static const topCorners = BorderRadius.vertical(top: _corner);
 
   static final dark = _build(AppColors.dark, Brightness.dark);
   static final light = _build(AppColors.light, Brightness.light);
 
-  // Transparent status bar and a navigation bar matching the canvas, with icons readable on the active theme.
+  // Transparent status bar and a navigation bar matching the bottom bar, with icons readable on the active theme.
   static SystemUiOverlayStyle overlayStyle(
     AppColors colors,
     Brightness brightness,
@@ -26,48 +33,45 @@ abstract final class AppTheme {
       statusBarColor: Colors.transparent,
       statusBarIconBrightness: icons,
       statusBarBrightness: brightness,
-      systemNavigationBarColor: colors.bgCanvas,
+      systemNavigationBarColor: colors.bgSurface,
       systemNavigationBarIconBrightness: icons,
     );
   }
 
   static ThemeData _build(AppColors colors, Brightness brightness) {
     final type = AppTypography(colors);
-    final colorScheme = ColorScheme(
-      brightness: brightness,
-      primary: colors.accentFocus,
-      onPrimary: colors.accentFocusOnFill,
-      secondary: colors.accentBreak,
-      onSecondary: colors.accentBreakOnFill,
-      error: colors.statusDanger,
-      onError: colors.bgCanvas,
-      surface: colors.bgCanvas,
-      onSurface: colors.textPrimary,
-      onSurfaceVariant: colors.textSecondary,
-      surfaceContainerLow: colors.bgSurface,
-      surfaceContainer: colors.bgSurface,
-      surfaceContainerHigh: colors.bgSurfaceElevated,
-      surfaceContainerHighest: colors.bgSurfaceElevated,
-      outline: colors.borderInteractive,
-      outlineVariant: colors.borderSubtle,
-      surfaceTint: Colors.transparent,
+    final tabStyle = type.bodyPrimary.copyWith(
+      fontWeight: FontWeight.w500,
+      letterSpacing: 0.1,
     );
-
-    final cardShape = RoundedRectangleBorder(
-      borderRadius: const BorderRadius.all(Radius.circular(cardRadius)),
+    // A hairline outline, so a dialog stays visible on a surface of the same colour.
+    final dialogShape = RoundedRectangleBorder(
+      borderRadius: corners,
       side: BorderSide(color: colors.borderSubtle),
     );
-    const inputRadius = BorderRadius.all(Radius.circular(cardRadius));
-    Color selectedOr(Set<WidgetState> states, Color selected, Color other) =>
-        states.contains(WidgetState.selected) ? selected : other;
 
     return ThemeData(
-      useMaterial3: true,
       brightness: brightness,
-      colorScheme: colorScheme,
+      // Not fromSeed: it would add its own tints.
+      colorScheme: ColorScheme(
+        brightness: brightness,
+        primary: colors.accent,
+        onPrimary: colors.onAccent,
+        secondary: colors.accent,
+        onSecondary: colors.onAccent,
+        error: colors.statusDanger,
+        onError: colors.bgSurface,
+        surface: colors.bgCanvas,
+        onSurface: colors.textPrimary,
+        onSurfaceVariant: colors.textPrimary,
+        surfaceContainerLow: colors.bgSurface,
+        surfaceContainer: colors.bgSurface,
+        surfaceContainerHigh: colors.bgSurface,
+        outline: colors.borderInteractive,
+        outlineVariant: colors.borderSubtle,
+        surfaceTint: Colors.transparent,
+      ),
       extensions: [colors],
-      scaffoldBackgroundColor: colors.bgCanvas,
-      canvasColor: colors.bgCanvas,
       textTheme: TextTheme(
         displayLarge: type.displayTimer,
         titleLarge: type.headingScreen,
@@ -78,43 +82,49 @@ abstract final class AppTheme {
         labelSmall: type.captionMono,
       ),
       materialTapTargetSize: MaterialTapTargetSize.padded,
-      splashFactory: InkRipple.splashFactory,
-      appBarTheme: AppBarTheme(
-        backgroundColor: colors.bgCanvas,
-        foregroundColor: colors.textPrimary,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        centerTitle: false,
-        titleTextStyle: type.headingScreen,
-      ),
+      // No tap ripple anywhere in the app (user choice).
+      splashFactory: NoSplash.splashFactory,
+      splashColor: Colors.transparent,
+      highlightColor: Colors.transparent,
       navigationBarTheme: NavigationBarThemeData(
-        height: 64,
+        height: 60,
         elevation: 0,
-        backgroundColor: colors.bgCanvas,
+        backgroundColor: colors.bgSurface,
         surfaceTintColor: Colors.transparent,
         indicatorColor: Colors.transparent,
         overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-        labelTextStyle: WidgetStateProperty.resolveWith(
-          (states) => type.labelPill.copyWith(
-            color: selectedOr(states, colors.textPrimary, colors.textSecondary),
-          ),
-        ),
-        iconTheme: WidgetStateProperty.resolveWith(
-          (states) => IconThemeData(
-            color: selectedOr(states, colors.textPrimary, colors.textSecondary),
-          ),
-        ),
       ),
-      cardTheme: CardThemeData(
-        color: colors.bgSurface,
-        elevation: 0,
-        margin: EdgeInsets.zero,
-        shape: cardShape,
+      tabBarTheme: TabBarThemeData(
+        labelColor: colors.textPrimary,
+        unselectedLabelColor: colors.textSecondary,
+        labelStyle: tabStyle,
+        unselectedLabelStyle: tabStyle,
+        indicatorColor: colors.accent,
+        indicatorSize: TabBarIndicatorSize.label,
+        dividerColor: colors.borderSubtle,
+        dividerHeight: hairlineWidth,
+        overlayColor: const WidgetStatePropertyAll(Colors.transparent),
       ),
       dividerTheme: DividerThemeData(
         color: colors.borderSubtle,
-        thickness: 1,
-        space: 1,
+        thickness: hairlineWidth,
+        space: hairlineWidth,
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size.fromHeight(44),
+          shape: const RoundedRectangleBorder(borderRadius: corners),
+        ),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(
+          foregroundColor: colors.textPrimary,
+          disabledForegroundColor: colors.textMuted,
+          overlayColor: Colors.transparent,
+        ),
+      ),
+      switchTheme: const SwitchThemeData(
+        overlayColor: WidgetStatePropertyAll(Colors.transparent),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: colors.bgSurface,
@@ -123,58 +133,35 @@ abstract final class AppTheme {
         modalElevation: 0,
         showDragHandle: true,
         dragHandleColor: colors.borderInteractive,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-        ),
+        shape: const RoundedRectangleBorder(borderRadius: topCorners),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: colors.bgSurfaceElevated,
+        backgroundColor: colors.bgSurface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        shape: cardShape,
-        titleTextStyle: type.headingScreen,
-        contentTextStyle: type.bodySecondary,
+        shape: dialogShape,
       ),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: colors.bgSurfaceElevated,
+        backgroundColor: colors.bgSurface,
         contentTextStyle: type.bodyPrimary,
-        actionTextColor: colors.accentBreak,
         behavior: SnackBarBehavior.floating,
         elevation: 0,
-      ),
-      switchTheme: SwitchThemeData(
-        thumbColor: WidgetStateProperty.resolveWith(
-          (states) => selectedOr(
-            states,
-            colors.accentFocusOnFill,
-            colors.textSecondary,
-          ),
-        ),
-        trackColor: WidgetStateProperty.resolveWith(
-          (states) =>
-              selectedOr(states, colors.accentFocus, colors.bgSurfaceElevated),
-        ),
-        trackOutlineColor: WidgetStateProperty.resolveWith(
-          (states) =>
-              selectedOr(states, colors.accentFocus, colors.borderInteractive),
-        ),
+        shape: dialogShape,
       ),
       textSelectionTheme: TextSelectionThemeData(
-        cursorColor: colors.accentFocus,
-        selectionColor: colors.accentBreak.withValues(alpha: 0.3),
-        selectionHandleColor: colors.accentFocus,
+        selectionColor: colors.accent.withValues(alpha: 0.3),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: colors.bgCanvas,
         hintStyle: type.bodySecondary,
         enabledBorder: OutlineInputBorder(
-          borderRadius: inputRadius,
+          borderRadius: corners,
           borderSide: BorderSide(color: colors.borderInteractive),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: inputRadius,
-          borderSide: BorderSide(color: colors.accentFocus),
+          borderRadius: corners,
+          borderSide: BorderSide(color: colors.accent),
         ),
       ),
     );

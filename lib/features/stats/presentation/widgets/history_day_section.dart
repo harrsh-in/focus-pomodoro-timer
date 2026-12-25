@@ -23,7 +23,7 @@ class HistoryDaySection extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.all(8),
         child: Semantics(
           header: true,
           child: Text(

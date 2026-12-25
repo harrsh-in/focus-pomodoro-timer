@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pomodoro/core/theme/app_colors.dart';
 import 'package:pomodoro/core/theme/tag_palette.dart';
+import 'package:pomodoro/features/stats/presentation/widgets/heat_fill.dart';
 
 // WCAG 2.1 contrast ratio.
 double contrast(Color first, Color second) {
@@ -13,62 +14,34 @@ double contrast(Color first, Color second) {
       (math.min(firstLuminance, secondLuminance) + 0.05);
 }
 
-// Minimums from docs/ui-design.md §3. The light break accent is held to AA text contrast; the dark one keeps the spec's AAA target.
-List<(String, Color, Color, double)> pairs(
-  AppColors colors, {
-  required double breakMin,
-}) => [
-  (
-    'border.interactive on canvas',
-    colors.borderInteractive,
-    colors.bgCanvas,
-    3.0,
-  ),
-  (
-    'border.interactive on surface',
-    colors.borderInteractive,
-    colors.bgSurface,
-    3.0,
-  ),
-  ('text.primary on canvas', colors.textPrimary, colors.bgCanvas, 7.0),
-  ('text.primary on surface', colors.textPrimary, colors.bgSurface, 7.0),
-  (
-    'text.primary on surfaceElevated',
-    colors.textPrimary,
-    colors.bgSurfaceElevated,
-    7.0,
-  ),
-  ('text.secondary on canvas', colors.textSecondary, colors.bgCanvas, 7.0),
-  ('text.secondary on surface', colors.textSecondary, colors.bgSurface, 7.0),
-  ('text.muted on canvas (large text)', colors.textMuted, colors.bgCanvas, 3.0),
-  ('accent.focus on canvas', colors.accentFocus, colors.bgCanvas, 3.0),
-  (
-    'accent.focusOnFill on accent.focus',
-    colors.accentFocusOnFill,
-    colors.accentFocus,
-    7.0,
-  ),
-  ('accent.break on canvas', colors.accentBreak, colors.bgCanvas, breakMin),
-  ('accent.break on surface', colors.accentBreak, colors.bgSurface, breakMin),
-  (
-    'accent.breakOnFill on accent.break',
-    colors.accentBreakOnFill,
-    colors.accentBreak,
-    4.5,
-  ),
-  ('status.danger on canvas', colors.statusDanger, colors.bgCanvas, 4.5),
-  ('status.danger on surface', colors.statusDanger, colors.bgSurface, 4.5),
+// Minimums from docs/ui-design.md §3: 4.5:1 for text, disabled text included, and 3:1 for shapes and outlines.
+List<(String, Color, Color, double)> pairs(AppColors colors) => [
+  for (final (name, background) in [
+    ('canvas', colors.bgCanvas),
+    ('surface', colors.bgSurface),
+  ]) ...[
+    ('text.primary on $name', colors.textPrimary, background, 7),
+    ('text.secondary on $name', colors.textSecondary, background, 4.5),
+    ('text.muted on $name', colors.textMuted, background, 4.5),
+    ('status.danger on $name', colors.statusDanger, background, 4.5),
+    ('border.interactive on $name', colors.borderInteractive, background, 3),
+    ('accent on $name', colors.accent, background, 3),
+    ('accent.break on $name', colors.accentBreak, background, 3),
+  ],
+  ('text.primary on subtle', colors.textPrimary, colors.borderSubtle, 7),
+  ('text.muted on subtle', colors.textMuted, colors.borderSubtle, 4.5),
+  ('text.secondary on track', colors.textSecondary, colors.accentSoft, 4.5),
+  ('accent.onFill on accent', colors.onAccent, colors.accent, 4.5),
+  ('accent on its track', colors.accent, colors.accentSoft, 3),
+  ('accent.break on its track', colors.accentBreak, colors.accentBreakSoft, 3),
 ];
 
 void main() {
-  final palettes = {
-    'dark': pairs(AppColors.dark, breakMin: 7.0),
-    'light': pairs(AppColors.light, breakMin: 4.5),
-  };
+  const palettes = {'dark': AppColors.dark, 'light': AppColors.light};
 
-  palettes.forEach((theme, list) {
+  palettes.forEach((theme, colors) {
     group(theme, () {
-      for (final (name, foreground, background, minimum) in list) {
+      for (final (name, foreground, background, minimum) in pairs(colors)) {
         test('$name meets $minimum:1', () {
           expect(
             contrast(foreground, background),
@@ -81,23 +54,13 @@ void main() {
 
   // Heatmap steps sit next to each other, so each needs its own contrast against the step below it (docs/ui-design.md, heatmap).
   test('neighbouring heatmap steps differ by at least 2:1', () {
-    for (final colors in [AppColors.dark, AppColors.light]) {
-      final steps = [
-        colors.borderInteractive,
-        colors.textSecondary,
-        colors.textPrimary,
-      ];
-      for (var index = 0; index < steps.length - 1; index++) {
+    for (final colors in palettes.values) {
+      for (final level in [1, 2]) {
         expect(
-          contrast(steps[index], steps[index + 1]),
-          greaterThanOrEqualTo(2.0),
+          contrast(heatFill(colors, level), heatFill(colors, level + 1)),
+          greaterThanOrEqualTo(2),
         );
       }
-      // The empty step is an outline, not a fill: it only needs to be told apart from the first fill.
-      expect(
-        contrast(steps.first, colors.bgSurface),
-        greaterThanOrEqualTo(3.0),
-      );
     }
   });
 

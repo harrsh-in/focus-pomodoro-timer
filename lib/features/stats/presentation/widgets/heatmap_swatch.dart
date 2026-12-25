@@ -19,7 +19,10 @@ class HeatmapSwatch extends StatelessWidget {
       decoration: BoxDecoration(
         color: heatFill(colors, level),
         borderRadius: BorderRadius.circular(3),
-        border: level == 0 ? Border.all(color: colors.borderSubtle) : null,
+        border: switch (heatOutline(colors, level)) {
+          final outline? => Border.all(color: outline),
+          null => null,
+        },
       ),
       child: level == 3
           ? DecoratedBox(

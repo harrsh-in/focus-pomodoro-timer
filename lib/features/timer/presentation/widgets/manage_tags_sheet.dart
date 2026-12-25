@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/domain/timer_models.dart';
+import '../../../../core/platform/haptics.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -38,17 +39,19 @@ class ManageTagsSheet extends StatelessWidget {
                   const SizedBox(width: 16),
                   Expanded(child: Text(tag.name, style: type.bodyPrimary)),
                   IconButton(
-                    onPressed: () => showDialog<WorkTag>(
-                      context: context,
-                      builder: (_) =>
-                          TagDialog(controller: controller, tag: tag),
+                    onPressed: withHaptic(
+                      () => showDialog<WorkTag>(
+                        context: context,
+                        builder: (_) =>
+                            TagDialog(controller: controller, tag: tag),
+                      ),
                     ),
                     tooltip: 'Edit ${tag.name}',
                     icon: const Icon(Icons.edit_outlined, size: 20),
                     color: colors.textSecondary,
                   ),
                   IconButton(
-                    onPressed: () => _confirmDelete(context, tag),
+                    onPressed: withHaptic(() => _confirmDelete(context, tag)),
                     tooltip: 'Delete ${tag.name}',
                     icon: const Icon(Icons.delete_outline, size: 20),
                     color: colors.textSecondary,

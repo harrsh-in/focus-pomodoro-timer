@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Pause button: bg.surfaceElevated with border.interactive, dark. -->
+<!-- Pause button: bg.surface with border.interactive, dark. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
-    <solid android:color="#1E1E24" />
-    <stroke android:width="1dp" android:color="#63636B" />
+    <solid android:color="#242529" />
+    <stroke android:width="1dp" android:color="#858993" />
 </shape>

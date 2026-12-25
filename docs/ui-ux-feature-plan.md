@@ -1,6 +1,6 @@
 # UI/UX and Feature Plan
 
-Status: proposal from an Opus planning pass. Nothing here is built or approved yet. The colour scheme (black and white) stays unchanged.
+Status: proposal from an Opus planning pass. Nothing here is built or approved yet. Its colours are out of date: the current ones are in `docs/ui-design.md` §3.
 
 How this was made:
 
