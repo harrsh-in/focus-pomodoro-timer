@@ -1,0 +1,4 @@
+New look: a calm design with one blue accent, green breaks, smoother motion and a new app icon.
+Fixed: focus sounds (Rain, Stream, Forest and Wind) were silent in the app installed from Google Play. They play again.
+Improved: end alerts arrive on time on Android 14 and newer, with no extra setting to turn on.
+Changed: usage data and crash reports now go to PostHog in the EU, not Google Firebase. The app asks you again and sends nothing unless you agree.
