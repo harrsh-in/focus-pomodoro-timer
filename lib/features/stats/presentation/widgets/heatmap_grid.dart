@@ -67,7 +67,9 @@ class HeatmapGrid extends StatelessWidget {
               selected: selected,
               isYear: isYear,
               colors: AppColors.of(context),
-              labelStyle: AppTypography.of(context).captionMono,
+              // Painted text takes no font from the page on its own.
+              labelStyle: DefaultTextStyle.of(context).style
+                  .merge(AppTypography.of(context).captionMono),
             ),
           ),
         ),
