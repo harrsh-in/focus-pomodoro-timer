@@ -3,7 +3,7 @@
   "enabledPlugins": {
     "financial-analysis@claude-for-financial-services": false,
     "equity-research@claude-for-financial-services": false,
-    "frontend-design@anthropic-plugin-directory": false,
+    "frontend-design@anthropic-plugin-directory": true,
     "skill-creator@anthropic-plugin-directory": false,
     "code-simplifier@anthropic-plugin-directory": false,
     "security-guidance@anthropic-plugin-directory": false,
@@ -58,6 +58,15 @@
           {
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/block-grep.sh"
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__serena__serena_repl",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/guard-serena-repl.sh"
           }
         ]
       }

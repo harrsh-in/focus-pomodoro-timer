@@ -49,3 +49,11 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Secrets
+.env
+*.pem
+
+# Claude Code local overrides and task scratch files
+.claude/settings.local.json
+.claude/tasks/

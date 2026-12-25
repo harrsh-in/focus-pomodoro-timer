@@ -18,10 +18,10 @@ Offline-first, dark-mode Pomodoro & Focus Timer for Android in Flutter (v1). No 
 
 ## Commands
 
-- Full gate: `bash scripts/check.sh` (analyze, then test).
+- Full gate: `bash scripts/check.sh`. It formats the code, then runs the analyzer and tests, and lists every failed step. Every line in `lib/` must run in a test (100% line coverage). Never run two `flutter test` commands at the same time: they break each other's build files.
 - Analyze: `flutter analyze`
 - Test: `flutter test`
-- Run on Android: `flutter run`
+- Run on Android (release build): `bash scripts/dev.sh`. Hot reload (debug build): `bash scripts/dev.sh --hot`.
 - Release AAB: `flutter build appbundle --release`
 
 ## Every code change
@@ -36,15 +36,42 @@ Offline-first, dark-mode Pomodoro & Focus Timer for Android in Flutter (v1). No 
   - Tests are short too: shared fixtures, one case per rule.
 - **Package versions:** Ask before pinning or overriding a version (`dependency_overrides`, exact versions in `pubspec.yaml`), even to fix a warning.
 - **Scope:** Do not add tools, plugins, MCP servers, docs or READMEs unless asked.
+- **Format and lints:** `dart format` and `analysis_options.yaml` (flutter_lints plus stricter rules). Never hand-format.
+
+## Structure
+
+Each thing has one job and one home.
+
+- One job per file, one widget per file, named after what it holds. A file that does two jobs is split.
+- Screens only compose widgets. Queries, rules, mapping and formatting live in `data/`, `domain/` or a controller, never inside `build`. Prefer small widget classes over `_build*()` methods.
+- Code used by two or more features moves to `lib/core/` (shared widgets in `lib/core/widgets/`, shared models in `lib/core/domain/`). A feature never imports another feature, and `lib/core/` never imports a feature. `lib/app_shell.dart` wires them together.
+- One source of truth. Colors, text styles, sizes and theme values come from `lib/core/theme/`, dates and time formats from `lib/core/utils/`. Never repeat a literal or copy a mapping.
+- Before writing a literal, widget, style or helper, search for an existing one and reuse it. Repeated twice means it gets a named home.
+- Use the framework or library tool first. Write your own only when none fits.
+- Found a repeat or a misplaced file outside the change? List it.
+- Before "done": search the repo for each literal and helper you added, and report what you centralized.
+
+## Naming and code safety
+
+- Full words that state intent, loop indexes and lambda parameters included: `index`, `session`, `database`, not `i`, `s`, `db`.
+- Boolean locals and private fields start with `is`, `has`, `can` or `should`. Public widget parameters follow Flutter instead (`selected`, `enabled`).
+- Comment only the why: a user choice, a constraint, a platform quirk.
+- A one-paragraph comment is always `//`, also above a declaration. `///` only for a doc comment with several paragraphs.
+- Never hard-wrap a comment or a string. Each paragraph is one line. Same for comments in YAML and in `android/`.
+- No `!` on a nullable value. Use a pattern or a local copy. In tests use `present()` (`test/helpers/present.dart`).
+- After every `await` in a widget, check `mounted` or `context.mounted` before `setState` or `context`.
+- Dispose every controller, focus node and subscription in `dispose`.
+- No secrets in code. `android/key.properties` and `android/app/google-services.json` never go in git.
 
 ## Serena
 
-Serena MCP is set up (Dart language server, `.serena/project.yml`). Use it for code files instead of Read, Edit and search.
+Serena MCP is set up (Dart language server, `.serena/project.yml`). It needs version 2 or newer. Use it for code files instead of Read, Edit and search.
 
 - Serena tools are deferred. Load them with ToolSearch, then call `initial_instructions` once for the session id. All calls go through `serena_repl` as `s.<facade>.<method>`. Line numbers are 0-based.
 - Read code: `lsp.get_symbols_overview` first, then `lsp.find_symbol` and read only the bodies you need. Usages: `lsp.find_referencing_symbols`.
 - Edit code: `edit.replace_symbol_body` and `edit.insert_*_symbol` for whole symbols, `edit.replace_content` (`mode="literal"`) for a few lines. Rename or delete: `lsp.rename_symbol`, `lsp.safe_delete_symbol`. After an edit: `lsp.get_diagnostics_for_file`.
-- A hook (`.claude/hooks/block-grep.sh`) blocks the Grep tool and `grep`, `egrep`, `fgrep`, `rg`, `ag`, `ack`, `git grep`, `sed` in Bash. Use `fs.search_for_pattern` (text), `fs.find_file` (names), `fs.read_file` (read).
+- A hook (`.claude/hooks/block-grep.sh`) blocks the Grep tool and `grep`, `egrep`, `fgrep`, `rg`, `ag`, `ack`, `git grep`, `sed` in Bash. It also blocks `cat`, `bat`, `head`, `tail`, `less`, `more`, `nl` and `awk` on code files and memories. Use `fs.search_for_pattern` (text), `fs.find_file` (names), `fs.read_file` (whole file), `mem.read_memory` (memories).
+- A hook (`.claude/hooks/guard-serena-repl.sh`) blocks shell commands, direct file access, secret files and regex mode in `serena_repl`. Use only the facades of `s` in it.
 - Use the built-in tools for config, YAML, JSON, markdown, logs, git, build and test commands.
 - If Serena fails or returns nothing, fall back to the built-in tools and say so.
 

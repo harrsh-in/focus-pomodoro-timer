@@ -1,5 +1,6 @@
 # Product decisions
 
+- The Flutter app stays at the repo root (owner). No `mobile/` folder as in the owner's nudge project, because there is no API here. Only the config and Claude setup follow nudge.
 - Colour scheme (black and white) is final. Do not change colours.
 - Roadmap lives in docs/ui-ux-feature-plan.md (proposal; owner decisions are at its top).
 - Ambient focus sound must keep playing with the screen off (foreground service).
