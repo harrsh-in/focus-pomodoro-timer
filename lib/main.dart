@@ -68,11 +68,15 @@ _setUp(TimerWidgetService widget, {bool headless = false}) async {
 Future<void> timerAction(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   final widget = TimerWidgetService();
-  final (_, _, timerController, _) = await _setUp(widget, headless: true);
+  final (_, _, timerController, analytics) = await _setUp(
+    widget,
+    headless: true,
+  );
   final handled = await timerController.handleAction(
     args.first,
     atMs: int.parse(args.last),
   );
+  await analytics.flush();
   await widget.done(handled: handled);
 }
 
@@ -93,7 +97,10 @@ Future<void> main() async {
   settingsController.themeMode.addListener(sendTheme);
 
   // The Timer tab shows today's total, so Stats load before the first frame.
-  final statsController = StatsController(StatsRepository(database));
+  final statsController = StatsController(
+    StatsRepository(database),
+    analytics: analytics,
+  );
   await statsController.refresh();
 
   runApp(

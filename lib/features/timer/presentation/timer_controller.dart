@@ -282,6 +282,7 @@ class TimerController extends ChangeNotifier {
 
   // Saves the time run so far under the old tag and leaves a new full-length focus interval with [tagId], ready to start.
   Future<void> selectTagAndSplit(String? tagId) {
+    _analytics.log('session_split');
     final now = _clock();
     return _apply(
       _machine.splitForTag(
@@ -315,6 +316,7 @@ class TimerController extends ChangeNotifier {
   }) async {
     final tag = await _tagRepository.update(id, name: name, colorHex: colorHex);
     _tags = [for (final existing in _tags) existing.id == id ? tag : existing];
+    _analytics.log('tag_updated');
     _notify();
     return tag;
   }
@@ -322,6 +324,7 @@ class TimerController extends ChangeNotifier {
   // Deletes a tag. If it was the active one, the first remaining tag becomes active, or none when it was the last. This changes the tag of an interval that has time run, because the old tag no longer exists.
   Future<void> deleteTag(String id) async {
     await _tagRepository.delete(id);
+    _analytics.log('tag_deleted');
     _tags = [
       for (final tag in _tags)
         if (tag.id != id) tag,
@@ -408,7 +411,7 @@ class TimerController extends ChangeNotifier {
     );
     final completed = result.sessionToPersist;
     if (completed != null) {
-      _analytics.log('session_complete', {'type': completed.sessionType.name});
+      _logTimer('session_complete');
       // Completions older than the alarm backstop were signalled by the alarm (or happened while the app was closed), so they get no chime. A headless run starts at the end time, when the alarm rings itself.
       final isFresh =
           !_headless &&
@@ -436,9 +439,17 @@ class TimerController extends ChangeNotifier {
     _effects.sync(_state, _machine, visible: _isVisible);
   }
 
-  // Usage event for the current interval type. Never the tag.
-  void _logTimer(String name) =>
-      _analytics.log(name, {'type': _state.sessionType.name});
+  // Usage event for the current interval. Only whether it has a tag, never which one.
+  void _logTimer(String name) {
+    final plannedMs = _state.plannedDurationMs;
+    _analytics.log(name, {
+      'type': _state.sessionType.name,
+      'planned_minutes': Duration(milliseconds: plannedMs).inMinutes,
+      'elapsed_minutes': Duration(milliseconds: plannedMs - displayRemainingMs)
+          .inMinutes,
+      'has_tag': _state.activeTagId != null,
+    });
+  }
 
   // Listeners are told only while the controller is alive: tag and settings calls finish after an await.
   void _notify() {

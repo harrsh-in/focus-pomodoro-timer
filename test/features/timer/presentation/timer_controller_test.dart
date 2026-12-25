@@ -74,20 +74,25 @@ void main() {
     },
   );
 
-  test('usage events carry the interval type and never the tag', () async {
+  test('usage events carry the interval and never the tag', () async {
     await controller.init();
     await controller.startOrResume();
+    now = now.add(const Duration(minutes: 10));
     await controller.pause();
     await controller.startOrResume();
-    await controller.createTag(name: 'Secret Project', colorHex: 0xFF123456);
+    final tag = await controller.createTag(name: 'Secret', colorHex: 1);
+    await controller.updateTag(tag.id, name: 'Secret Project', colorHex: 1);
     now = now.add(const Duration(minutes: 26));
     await controller.handleAction('tick');
+    String focus(int elapsed) =>
+        '{type: focus, planned_minutes: 25, elapsed_minutes: $elapsed, has_tag: true}';
     expect(analytics.events, [
-      'timer_start {type: focus}',
-      'timer_pause {type: focus}',
-      'timer_resume {type: focus}',
+      'timer_start ${focus(0)}',
+      'timer_pause ${focus(10)}',
+      'timer_resume ${focus(10)}',
       'tag_created',
-      'session_complete {type: focus}',
+      'tag_updated',
+      'session_complete ${focus(25)}',
     ]);
   });
 

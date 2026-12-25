@@ -60,14 +60,19 @@ class SettingsController extends ChangeNotifier {
     if (!_isDisposed) alertsOnTime.value = canAlert;
   }
 
-  Future<void> allowAlertsOnTime() => _notifications.allowAlertsOnTime();
+  Future<void> allowAlertsOnTime() {
+    _analytics.log('alerts_on_time_requested');
+    return _notifications.allowAlertsOnTime();
+  }
 
-  // Anonymous usage data and crash reports. Null until the user is asked on first launch. Separate from [settings] for the same reason as [themeMode].
+  // Usage data and crash reports. Null until the user is asked. Separate from [settings] for the same reason as [themeMode].
   final ValueNotifier<bool?> shareUsage;
 
   Future<void> setShareUsage(bool on) async {
     shareUsage.value = on;
     await _analytics.setEnabled(on);
+    // Only a yes: a no must send nothing.
+    if (on) _analytics.log('usage_sharing_enabled');
     await _repository.saveShareUsage(on);
   }
 

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/platform/ambient_service.dart';
 import '../../../core/platform/audio_service.dart';
+import '../../../core/platform/privacy_policy.dart';
 import '../../../core/platform/sound_ids.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
@@ -187,10 +188,16 @@ class SettingsScreen extends StatelessWidget {
             const SectionHeader('PRIVACY'),
             SwitchRow(
               icon: Icons.shield_outlined,
-              title: 'Share Anonymous Usage Data',
-              subtitle: 'Feature use and crash reports. No personal data',
+              title: 'Share Usage Data',
+              subtitle: 'Feature use and crash reports, sent to PostHog',
               value: controller.shareUsage.value ?? false,
               onChanged: controller.setShareUsage,
+            ),
+            const ChoiceRow(
+              icon: Icons.policy_outlined,
+              title: 'Privacy Policy',
+              current: 'Open',
+              onTap: openPrivacyPolicy,
             ),
           ],
         );

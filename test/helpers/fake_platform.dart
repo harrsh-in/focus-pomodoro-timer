@@ -179,6 +179,12 @@ class FakeAnalyticsService implements AnalyticsService {
   @override
   void log(String name, [Map<String, Object>? parameters]) =>
       events.add(parameters == null ? name : '$name $parameters');
+
+  @override
+  void logScreen(String name) => events.add('screen $name');
+
+  @override
+  Future<void> flush() async {}
 }
 
 class FakeWakelockService implements WakelockService {

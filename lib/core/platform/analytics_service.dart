@@ -1,42 +1,83 @@
 import 'dart:async';
+import 'dart:developer' as developer;
 
-import 'package:firebase_analytics/firebase_analytics.dart';
-import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
+import 'package:posthog_flutter/posthog_flutter.dart';
 
-/// Anonymous usage events and crash reports through Firebase.
+/// Usage events and crash reports through PostHog (EU servers).
 ///
-/// Never pass personal data: no tag names, no free text, no user id. Event values are fixed names and numbers only. Nothing is collected in debug builds, or when the user turns sharing off in Settings. A build without google-services.json has no Firebase app and collects nothing.
+/// Never pass personal data: no tag names, no free text, no user id. Event values are fixed names and numbers only. Nothing is sent before the user says yes, after a no, in debug builds, or in a build without the PostHog token.
 class AnalyticsService {
-  // Starts Firebase and sends uncaught errors to Crashlytics.
-  Future<void> init({required bool enabled}) async {
-    try {
-      await Firebase.initializeApp();
-    } on Exception {
-      return; // no google-services.json: the app works without Firebase
+  // Set at build time with --dart-define-from-file=.env.
+  AnalyticsService({
+    this._token = const String.fromEnvironment('POSTHOG_PROJECT_TOKEN'),
+    this._isDebugBuild = kDebugMode,
+  });
+
+  final String _token;
+  final bool _isDebugBuild;
+  bool _isRunning = false;
+
+  Future<void> init({required bool enabled}) {
+    if (_isDebugBuild && _token.isEmpty) {
+      developer.log(
+        'POSTHOG_PROJECT_TOKEN variable required by PostHog is missing or un-configured, this causes events to be silently missed. This error stops appearing once POSTHOG_PROJECT_TOKEN is configured',
+        name: 'PostHog',
+        level: 1000,
+      );
     }
-    FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
-    PlatformDispatcher.instance.onError = (error, stack) {
-      FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
-      return true;
-    };
-    await setEnabled(enabled);
+    return setEnabled(enabled);
   }
 
-  // Turning off also clears the anonymous app instance id on the device.
   Future<void> setEnabled(bool enabled) async {
-    if (Firebase.apps.isEmpty) return;
-    final on = enabled && !kDebugMode;
-    await FirebaseAnalytics.instance.setAnalyticsCollectionEnabled(on);
-    await FirebaseCrashlytics.instance.setCrashlyticsCollectionEnabled(on);
-    if (!enabled) await FirebaseAnalytics.instance.resetAnalyticsData();
+    if (enabled == _isRunning) return;
+    if (!enabled) {
+      _isRunning = false;
+      // Reset replaces the random id. Close stops the SDK: an opt-out alone would keep its upload queue running.
+      await Posthog().reset();
+      return Posthog().close();
+    }
+    if (_isDebugBuild || _token.isEmpty) return;
+    final config = PostHogConfig(_token, beforeSend: [_removeErrorText])
+      // Fixed, because the SDK falls back to the US servers without it.
+      ..host = 'https://eu.i.posthog.com'
+      // Each event goes out at once, so almost nothing is left to send when the user turns sharing off.
+      ..flushAt = 1
+      // Not used, so no requests for them.
+      ..preloadFeatureFlags = false
+      ..surveys = false;
+    config.errorTrackingConfig
+      ..captureFlutterErrors = true
+      ..capturePlatformDispatcherErrors = true
+      ..captureIsolateErrors = true
+      ..captureNativeExceptions = true
+      ..captureNativeCrashes = true;
+    await Posthog().setup(config);
+    _isRunning = true;
   }
 
-  void log(String name, [Map<String, Object>? parameters]) {
-    if (Firebase.apps.isEmpty) return;
-    unawaited(
-      FirebaseAnalytics.instance.logEvent(name: name, parameters: parameters),
-    );
+  // An error text can hold what the user typed, such as the tag name in a failed save. The error type and the code trace are enough to find the bug.
+  static PostHogEvent _removeErrorText(PostHogEvent event) {
+    event.properties?.remove('flutter_error_details');
+    if (event.properties?[r'$exception_list'] case final List<Object?> errors) {
+      for (final error in errors.whereType<Map<Object?, Object?>>()) {
+        error['value'] = 'Removed for privacy';
+      }
+    }
+    return event;
+  }
+
+  // Sends what still waits. A headless run needs it before its engine stops.
+  Future<void> flush() async {
+    if (_isRunning) await Posthog().flush();
+  }
+
+  void log(String name, [Map<String, Object>? properties]) {
+    if (!_isRunning) return;
+    unawaited(Posthog().capture(eventName: name, properties: properties));
+  }
+
+  void logScreen(String name) {
+    if (_isRunning) unawaited(Posthog().screen(screenName: name));
   }
 }

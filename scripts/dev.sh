@@ -10,4 +10,7 @@ if [ "${1:-}" = "--hot" ]; then
   shift
 fi
 
-cd "$(dirname "$0")/.." && flutter run "$mode" "$@"
+cd "$(dirname "$0")/.." || exit
+# PostHog keys, see .env.example.
+[ -f .env ] && set -- --dart-define-from-file=.env "$@"
+flutter run "$mode" "$@"

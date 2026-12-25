@@ -10,6 +10,7 @@ import 'package:pomodoro/features/stats/presentation/stats_controller.dart';
 import 'package:pomodoro/features/timer/presentation/timer_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'helpers/fake_channels.dart';
 import 'helpers/fake_platform.dart';
 import 'helpers/present.dart';
 import 'helpers/test_app.dart';
@@ -22,6 +23,7 @@ void main() {
     WidgetTester tester, {
     DateTime Function()? clock,
     bool? shared = false,
+    Map<String, Object> older = const {},
   }) async {
     final (database, controller) = await createTimerController(
       tester,
@@ -30,7 +32,10 @@ void main() {
     addTearDown(() => tester.runAsync(database.close));
     addTearDown(controller.dispose);
 
-    SharedPreferences.setMockInitialValues({'settings.share_usage': ?shared});
+    SharedPreferences.setMockInitialValues({
+      'settings.share_usage_posthog': ?shared,
+      ...older,
+    });
     final preferences = present(
       await tester.runAsync(SharedPreferences.getInstance),
     );
@@ -76,12 +81,24 @@ void main() {
   ) async {
     await pumpApp(tester, shared: null);
     await tester.pumpAndSettle();
-    expect(find.text('Share anonymous usage data?'), findsOneWidget);
+    expect(find.text('Share usage data?'), findsOneWidget);
+
+    final opened = recordCalls('plugins.flutter.io/url_launcher', (_) => true);
+    await tester.tap(find.text('Privacy Policy'));
+    expect(
+      opened.single.arguments,
+      containsPair('url', endsWith('/privacy-policy')),
+    );
 
     await tester.tap(find.text('Share'));
     await tester.pumpAndSettle();
     expect(find.byType(Dialog), findsNothing);
     expect(analytics.enabled, isTrue);
+    expect(analytics.events, [
+      'screen timer',
+      'usage_sharing_enabled',
+      'screen timer',
+    ]);
   });
 
   testWidgets('first launch: No thanks keeps sharing off', (tester) async {
@@ -91,6 +108,13 @@ void main() {
     await tester.tap(find.text('No thanks'));
     await tester.pumpAndSettle();
     expect(analytics.enabled, isFalse);
+    expect(analytics.events, ['screen timer']);
+  });
+
+  testWidgets('a yes given for Firebase is asked again', (tester) async {
+    await pumpApp(tester, shared: null, older: {'settings.share_usage': true});
+    await tester.pumpAndSettle();
+    expect(find.text('Share usage data?'), findsOneWidget);
   });
 
   testWidgets('an answered question is not asked again', (tester) async {
@@ -152,6 +176,7 @@ void main() {
     await tester.pumpAndSettle();
     final bar = tester.widget<NavigationBar>(find.byType(NavigationBar));
     expect(bar.selectedIndex, 0);
+    expect(analytics.events, ['screen timer', 'screen stats', 'screen timer']);
   });
 
   testWidgets('the headphones button opens the focus sound sheet', (

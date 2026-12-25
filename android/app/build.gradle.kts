@@ -3,16 +3,10 @@ import java.util.Properties
 
 plugins {
     id("com.android.application")
+    // Uploads the R8 mapping of each release build with the hog CLI, so PostHog shows real names in Kotlin crashes. The project comes from posthog.json.
+    id("com.posthog.android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
-}
-
-// Firebase config is gitignored (see docs/play-store-release.md). A build without it has no Firebase and collects nothing.
-if (file("google-services.json").exists()) {
-    apply(plugin = "com.google.gms.google-services")
-    apply(plugin = "com.google.firebase.crashlytics")
-} else {
-    logger.warn("android/app/google-services.json not found: build has no Firebase")
 }
 
 // Upload-key credentials live outside version control (see docs/play-store-release.md). Without them, release builds fall back to the debug key, which Google Play rejects, so nothing debug-signed can ship.

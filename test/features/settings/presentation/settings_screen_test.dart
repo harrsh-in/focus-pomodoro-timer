@@ -66,12 +66,12 @@ void main() {
     final controller = await pumpSettings(tester);
     expect(controller.shareUsage.value, isNull);
 
-    await tester.tap(find.text('Share Anonymous Usage Data'));
+    await tester.tap(find.text('Share Usage Data'));
     await tester.pump();
     expect(controller.shareUsage.value, isTrue);
     expect(analytics.enabled, isTrue);
 
-    await tester.tap(find.text('Share Anonymous Usage Data'));
+    await tester.tap(find.text('Share Usage Data'));
     await tester.pump();
     expect(controller.shareUsage.value, isFalse);
     expect(analytics.enabled, isFalse);

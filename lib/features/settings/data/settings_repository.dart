@@ -25,7 +25,8 @@ class SettingsRepository {
   static const _dailyGoalMinutes = 'settings.daily_goal_minutes';
   static const _ambientId = 'settings.ambient_id';
   static const _ambientVolume = 'settings.ambient_volume';
-  static const _shareUsage = 'settings.share_usage';
+  // A yes counts only for the company it was given for, so a new one needs a new key. Older versions asked for Firebase under 'settings.share_usage'.
+  static const _shareUsage = 'settings.share_usage_posthog';
 
   TimerSettings load() => _saved = _read();
 
@@ -66,7 +67,7 @@ class SettingsRepository {
   Future<void> saveThemeMode(ThemeMode mode) =>
       _preferences.setString(_themeMode, mode.name);
 
-  // Anonymous usage data and crash reports. Null until the user is asked on first launch; nothing is sent until the answer is yes.
+  // Usage data and crash reports. Null until the user is asked; nothing is sent until the answer is yes.
   bool? loadShareUsage() => _preferences.getBool(_shareUsage);
 
   Future<void> saveShareUsage(bool on) => _preferences.setBool(_shareUsage, on);

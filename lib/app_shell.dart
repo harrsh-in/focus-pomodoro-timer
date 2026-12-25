@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/platform/analytics_service.dart';
 import 'core/platform/haptics.dart';
+import 'core/platform/privacy_policy.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/confirm_dialog.dart';
@@ -72,16 +73,29 @@ class _AppShellState extends State<AppShell> with RestorationMixin {
     }
   }
 
-  // First launch: nothing is sent until the user agrees. Closing the dialog counts as no. It is asked again only if the app is closed before an answer.
+  // Nothing is sent until the user agrees. Closing the dialog counts as no. It is asked again only if the app is closed before an answer.
   Future<void> _askShareUsage() async {
     final share = await confirmDialog(
       context,
-      title: 'Share anonymous usage data?',
-      message: 'Help improve Pomodoro. It sends which features are used and crash reports. No personal data, no tag names, no account. You can change this anytime in Settings.',
+      title: 'Share usage data?',
+      message: 'It helps fix bugs and improve Pomodoro. The app sends feature use, session lengths, crash reports, phone details, your country and city, and a random ID to PostHog, stored in the EU. Never your name or tag names. You can change this anytime in Settings.',
       cancelLabel: 'No thanks',
       confirmLabel: 'Share',
+      link: TextButton(
+        style: TextButton.styleFrom(
+          foregroundColor: AppColors.of(context).textPrimary,
+          minimumSize: const Size(0, AppTheme.minTouchTarget),
+          padding: EdgeInsets.zero,
+          textStyle: Theme.of(context).textTheme.bodyLarge
+              ?.copyWith(decoration: TextDecoration.underline),
+        ),
+        onPressed: withHaptic(openPrivacyPolicy),
+        child: const Text('Privacy Policy'),
+      ),
     );
     await widget.settingsController.setShareUsage(share);
+    // The one at launch was dropped: sharing was not on yet.
+    if (share && mounted) _logScreen();
   }
 
   @override
@@ -90,6 +104,7 @@ class _AppShellState extends State<AppShell> with RestorationMixin {
   @override
   void restoreState(RestorationBucket? oldBucket, bool initialRestore) {
     registerForRestoration(_tabIndex, 'tab_index');
+    if (initialRestore) _logScreen();
     if (_tabIndex.value == _statsTab) widget.statsController.refresh();
   }
 
@@ -101,15 +116,16 @@ class _AppShellState extends State<AppShell> with RestorationMixin {
     super.dispose();
   }
 
+  void _logScreen() => widget.analytics.logScreen(
+    const ['timer', 'stats', 'settings'][_tabIndex.value],
+  );
+
   void _selectTab(int index) {
-    if (index != _tabIndex.value) {
-      widget.analytics.log('screen_view', {
-        'screen_name': const ['timer', 'stats', 'settings'][index],
-      });
-    }
+    final hasChanged = index != _tabIndex.value;
     // Stats are a snapshot; reload whenever the tab is opened.
     if (index == _statsTab) widget.statsController.refresh();
     setState(() => _tabIndex.value = index);
+    if (hasChanged) _logScreen();
   }
 
   @override

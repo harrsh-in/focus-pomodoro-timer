@@ -1,59 +1,91 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pomodoro/core/platform/analytics_service.dart';
+import 'package:posthog_flutter/posthog_flutter.dart';
 
-import '../../helpers/fake_firebase.dart';
-import '../../helpers/present.dart';
+import '../../helpers/fake_channels.dart';
 
 void main() {
-  final flutterHandler = FlutterError.onError;
-  final platformHandler = PlatformDispatcher.instance.onError;
-  tearDown(() {
-    FlutterError.onError = flutterHandler;
-    PlatformDispatcher.instance.onError = platformHandler;
+  late List<MethodCall> calls;
+
+  // The native side builds each event and hands it back, so Dart can edit it.
+  setUp(() {
+    calls = recordCalls('posthog_flutter', (call) {
+      if (call.method != 'buildEvent') return null;
+      final event = call.arguments as Map<Object?, Object?>;
+      return {...event, 'event': event['eventName'], 'uuid': 'id'};
+    });
   });
 
-  test('without google-services.json nothing is sent', () async {
-    final sent = useFakeFirebase(hasConfig: false);
-    final service = AnalyticsService();
-    await service.init(enabled: true);
-    await service.setEnabled(true);
-    service.log('timer_start');
-    expect(sent, isEmpty);
-    expect(FlutterError.onError, flutterHandler);
-  });
+  AnalyticsService service({String token = 'phc_test', bool debug = false}) =>
+      AnalyticsService(token: token, isDebugBuild: debug);
 
-  test('a debug build collects nothing, and a no clears the id', () async {
-    final sent = useFakeFirebase();
-    final service = AnalyticsService();
-    await service.init(enabled: true);
-    expect(sent, ['analytics false', 'crashlytics false']);
+  Iterable<String> methods() => calls.map((call) => call.method);
 
-    sent.clear();
-    await service.setEnabled(false);
-    expect(sent, [
-      'analytics false',
-      'crashlytics false',
-      'reset analytics id',
-    ]);
-  });
+  List<Map<Object?, Object?>> sent() => [
+    for (final call in calls)
+      if (call.method == 'sendBuiltEvent')
+        call.arguments as Map<Object?, Object?>,
+  ];
 
-  test('events and uncaught errors go to Firebase', () async {
-    final sent = useFakeFirebase();
-    final service = AnalyticsService();
-    await service.init(enabled: true);
-    sent.clear();
-
-    service.log('timer_start', {'type': 'focus'});
-    final handled = present(PlatformDispatcher.instance.onError)(
-      StateError('broken'),
-      StackTrace.empty,
-    );
+  test('nothing reaches PostHog without a yes', () async {
+    final analytics = service();
+    await analytics.init(enabled: false);
+    analytics
+      ..log('timer_start')
+      ..logScreen('stats');
+    await analytics.flush();
     await pumpEventQueue();
-    expect(handled, isTrue);
-    expect(sent, [
-      'event timer_start {type: focus}',
-      'error Bad state: broken, fatal: true',
-    ]);
+    expect(calls, isEmpty);
+  });
+
+  test('a debug build or a build without the token sends nothing', () async {
+    for (final analytics in [
+      AnalyticsService(),
+      service(debug: true),
+      service(token: ''),
+    ]) {
+      await analytics.init(enabled: true);
+      analytics.log('timer_start');
+    }
+    await pumpEventQueue();
+    expect(calls, isEmpty);
+  });
+
+  test('a yes sends events; a no replaces the id and stops', () async {
+    final analytics = service();
+    addTearDown(() => analytics.setEnabled(false));
+    await analytics.init(enabled: true);
+    final config = calls.single.arguments as Map<Object?, Object?>;
+    expect(config, containsPair('host', 'https://eu.i.posthog.com'));
+    expect(config, containsPair('flushAt', 1));
+    expect(config, containsPair('sessionReplay', false));
+
+    analytics
+      ..log('timer_start', {'type': 'focus'})
+      ..logScreen('stats');
+    await analytics.flush();
+    expect(methods().last, 'flush');
+    expect(sent().map((event) => event['event']), ['timer_start', r'$screen']);
+
+    calls.clear();
+    await analytics.setEnabled(false);
+    analytics.log('timer_start');
+    await pumpEventQueue();
+    expect(methods(), ['reset', 'close']);
+  });
+
+  test('an error report carries the type but never the text', () async {
+    final analytics = service();
+    addTearDown(() => analytics.setEnabled(false));
+    await analytics.init(enabled: true);
+    await Posthog().captureException(
+      error: StateError('Secret'),
+      stackTrace: StackTrace.empty,
+      properties: {'flutter_error_details': 'Secret'},
+    );
+    final report = '${sent().single}';
+    expect(report, contains('StateError'));
+    expect(report, isNot(contains('Secret')));
   });
 }

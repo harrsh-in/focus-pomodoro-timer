@@ -2,7 +2,7 @@ Act as a senior tech lead and architect. Make minor decisions yourself and state
 
 ## Product
 
-Offline-first, dark-mode Pomodoro & Focus Timer for Android in Flutter (v1). No backend, accounts or ads. Sessions, tags and settings stay on the device. The only network use is anonymous Firebase Analytics and Crashlytics, only after the user says yes on first launch (off until then), changeable in Settings. Never send PII (tag names, free text, user ids) in events.
+Offline-first, dark-mode Pomodoro & Focus Timer for Android in Flutter (v1). No backend, accounts or ads. Sessions, tags and settings stay on the device. The only network use is PostHog (EU servers) for usage events and crash reports, only after the user says yes on first launch (off until then), changeable in Settings. The same GDPR rules apply to every user. Never send PII (tag names, free text, user ids) in events. When the data sent changes, update `docs/privacy-policy.md` in the same change.
 
 - **Structure:** feature-first (`lib/core/`, `lib/features/timer/`, `lib/features/stats/`, `lib/features/settings/`). Pure Dart domain logic, separate from Flutter widgets and platform services.
 - **Specs.** Read and follow before implementing or changing a feature:
@@ -22,7 +22,7 @@ Offline-first, dark-mode Pomodoro & Focus Timer for Android in Flutter (v1). No 
 - Analyze: `flutter analyze`
 - Test: `flutter test`
 - Run on Android (release build): `bash scripts/dev.sh`. Hot reload (debug build): `bash scripts/dev.sh --hot`.
-- Release AAB: `flutter build appbundle --release`
+- Release AAB: `flutter build appbundle --release --dart-define-from-file=.env`
 
 ## Every code change
 
@@ -61,7 +61,7 @@ Each thing has one job and one home.
 - No `!` on a nullable value. Use a pattern or a local copy. In tests use `present()` (`test/helpers/present.dart`).
 - After every `await` in a widget, check `mounted` or `context.mounted` before `setState` or `context`.
 - Dispose every controller, focus node and subscription in `dispose`.
-- No secrets in code. `android/key.properties` and `android/app/google-services.json` never go in git.
+- No secrets in code. `android/key.properties` and `.env` never go in git.
 
 ## Serena
 
@@ -100,3 +100,19 @@ When asked to create a new build or release:
 
 - Read only what the task needs. Do not re-read files you just edited.
 - Prefer small edits over rewriting whole files.
+
+<!-- posthog:setup:start -->
+## PostHog
+
+This folder sends data to PostHog project 417671 on https://eu.posthog.com, set in `posthog.json`. Start PostHog tasks with these commands:
+
+- Adding tracking for a new feature: `hog skills read instrument-product-analytics`
+- Feature flags and experiments: `hog skills read instrument-feature-flags`, `hog skills read instrument-experiments`
+- Debugging errors (error tracking): `hog skills read instrument-error-tracking`
+- Logs, metrics, and tracing (APM): `hog skills read instrument-logs`, `hog skills read instrument-metrics`, `hog skills read instrument-tracing`
+- Querying data from other tools (data warehouse): `hog skills read instrument-data-warehouse`
+- Tracking how agents use an MCP server (MCP analytics): `hog skills read instrument-mcp-analytics`
+- Checking metrics or answering product questions: pass the HogQL on stdin, as in `hog query run - < query.sql` (see `hog skills search query data` for how to write HogQL)
+- Sending PostHog's browser requests through the app's own domain (reverse proxy): `hog skills read instrument-reverse-proxy`
+- Anything else: `hog skills search <keywords>`
+<!-- posthog:setup:end -->
