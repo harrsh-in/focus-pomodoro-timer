@@ -7,8 +7,7 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-// Firebase config is gitignored (see docs/play-store-release.md). A build
-// without it has no Firebase and collects nothing.
+// Firebase config is gitignored (see docs/play-store-release.md). A build without it has no Firebase and collects nothing.
 if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
     apply(plugin = "com.google.firebase.crashlytics")
@@ -16,9 +15,7 @@ if (file("google-services.json").exists()) {
     logger.warn("android/app/google-services.json not found: build has no Firebase")
 }
 
-// Upload-key credentials live outside version control (see
-// docs/play-store-release.md). Without them, release builds fall back to the
-// debug key, which Google Play rejects, so nothing debug-signed can ship.
+// Upload-key credentials live outside version control (see docs/play-store-release.md). Without them, release builds fall back to the debug key, which Google Play rejects, so nothing debug-signed can ship.
 val keystorePropertiesFile = rootProject.file("key.properties")
 val keystoreProperties = Properties().apply {
     if (keystorePropertiesFile.exists()) load(FileInputStream(keystorePropertiesFile))
@@ -38,16 +35,11 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.harrsh.pomodoroapp"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
+        // You can update the following values to match your application needs. For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
-        // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
-        // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
-        // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
-        // flag during build.
+        // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions) You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true` flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }

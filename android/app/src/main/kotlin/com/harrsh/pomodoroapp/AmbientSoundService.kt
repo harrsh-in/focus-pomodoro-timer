@@ -20,16 +20,9 @@ import android.os.PowerManager
 import android.util.Log
 
 /**
- * Loops one ambient sound during a focus interval, also with the screen off
- * or the app swiped away. It stops itself at the interval's end time, so it
- * never outlives the timer, and on permanent audio focus loss or headphone
- * unplug. Its foreground notification is the progress notification, so the
- * shade shows one entry.
+ * Loops one ambient sound during a focus interval, also with the screen off or the app swiped away. It stops itself at the interval's end time, so it never outlives the timer, and on permanent audio focus loss or headphone unplug. Its foreground notification is the progress notification, so the shade shows one entry.
  *
- * Android 12+ refuses to start a foreground service while the app is in the
- * background. Dart syncs whenever the timer state or visibility changes, so
- * the sound starts the next time the app is visible; until then it stays
- * silent.
+ * Android 12+ refuses to start a foreground service while the app is in the background. Dart syncs whenever the timer state or visibility changes, so the sound starts the next time the app is visible; until then it stays silent.
  */
 class AmbientSoundService : Service() {
     private val handler = Handler(Looper.getMainLooper())
@@ -49,8 +42,7 @@ class AmbientSoundService : Service() {
 
     private val noisyReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            // Headphones unplugged: do not jump to the speaker, and do not
-            // come back on it when Dart syncs again.
+            // Headphones unplugged: do not jump to the speaker, and do not come back on it when Dart syncs again.
             Log.i(TAG, "Stopped: audio became noisy (headphones or Bluetooth off)")
             shutdown(suppress = true)
         }
@@ -58,9 +50,7 @@ class AmbientSoundService : Service() {
 
     private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
         when (change) {
-            // Another app took audio for good (YouTube Music). Stop; Dart asks
-            // again when the user returns to this app, and the sound restarts
-            // only if nothing else is playing then.
+            // Another app took audio for good (YouTube Music). Stop; Dart asks again when the user returns to this app, and the sound restarts only if nothing else is playing then.
             AudioManager.AUDIOFOCUS_LOSS -> {
                 Log.i(TAG, "Stopped: another app took audio")
                 focusLostEndsAt = endsAtEpochMs
@@ -91,16 +81,13 @@ class AmbientSoundService : Service() {
         instance = this
         startPending = false
         if (intent == null) {
-            // Not sticky, so this should not happen; never leave a bare
-            // foreground service behind.
+            // Not sticky, so this should not happen; never leave a bare foreground service behind.
             stopSelf()
             return START_NOT_STICKY
         }
         title = intent.getStringExtra(EXTRA_TITLE) ?: ""
         endsAtEpochMs = intent.getLongExtra(EXTRA_ENDS_AT, 0L)
-        // startForegroundService promises a startForeground call, so the
-        // notification must exist even if the end time has just passed; the
-        // end task then removes it at once.
+        // startForegroundService promises a startForeground call, so the notification must exist even if the end time has just passed; the end task then removes it at once.
         val shownEndsAt = maxOf(endsAtEpochMs, System.currentTimeMillis() + 1000)
         val notification = ProgressNotification.build(this, title, shownEndsAt, null)
         if (notification == null) {
@@ -109,8 +96,7 @@ class AmbientSoundService : Service() {
         }
         startForegroundCompat(notification)
         if (stopAfterStart) {
-            // Paused or stopped while this start was on its way. Its
-            // notification replaced the one Dart showed, so show that again.
+            // Paused or stopped while this start was on its way. Its notification replaced the one Dart showed, so show that again.
             stopAfterStart = false
             shutdown(removeNotification = true)
             ProgressNotification.repost(this)
@@ -136,7 +122,7 @@ class AmbientSoundService : Service() {
         }
     }
 
-    /** Applies a new sound, volume or end time to the running service. */
+    // Applies a new sound, volume or end time to the running service.
     private fun applySettings(sound: String, newVolume: Int, endsAt: Long) {
         volume = newVolume
         applyVolume()
@@ -151,8 +137,7 @@ class AmbientSoundService : Service() {
 
     private fun startPlayer() {
         stopPlayer()
-        // Sounds are res/raw files named ambient_<id>. A missing file ends
-        // the service quietly instead of crashing.
+        // Sounds are res/raw files named ambient_<id>. A missing file ends the service quietly instead of crashing.
         val resId = resources.getIdentifier("ambient_$soundId", "raw", packageName)
         if (resId == 0 || !requestFocus()) {
             Log.w(TAG, "Not started: sound $soundId missing or audio focus refused")
@@ -174,8 +159,7 @@ class AmbientSoundService : Service() {
                 newPlayer.setDataSource(it.fileDescriptor, it.startOffset, it.length)
             }
             newPlayer.isLooping = true
-            // Prepared off the main thread; a newer player may have replaced
-            // this one by then.
+            // Prepared off the main thread; a newer player may have replaced this one by then.
             newPlayer.setOnPreparedListener {
                 if (player === it) {
                     applyVolume()
@@ -244,15 +228,9 @@ class AmbientSoundService : Service() {
         pausedByFocus = false
     }
 
-    /**
-     * Stops sound and service. The notification stays (it is the paused or
-     * running progress notification) unless the interval is over. Runs on the
-     * main thread, so a Dart cancel of the notification right after is
-     * handled after this.
-     */
+    // Stops sound and service. The notification stays (it is the paused or running progress notification) unless the interval is over. Runs on the main thread, so a Dart cancel of the notification right after is handled after this.
     fun shutdown(removeNotification: Boolean = false, suppress: Boolean = false) {
-        // Headphones unplugged: stay stopped for this interval instead of
-        // restarting on the next sync.
+        // Headphones unplugged: stay stopped for this interval instead of restarting on the next sync.
         if (suppress) suppressedEndsAt = endsAtEpochMs
         if (instance === this) instance = null
         handler.removeCallbacks(endTask)
@@ -266,8 +244,7 @@ class AmbientSoundService : Service() {
             stopForeground(STOP_FOREGROUND_REMOVE)
         } else {
             stopForeground(STOP_FOREGROUND_DETACH)
-            // A detached notification keeps no timeout, so post it again as a
-            // normal one that Android removes at the interval's end.
+            // A detached notification keeps no timeout, so post it again as a normal one that Android removes at the interval's end.
             ProgressNotification.build(this, title, endsAtEpochMs, null)?.let {
                 (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
                     .notify(ProgressNotification.NOTIFICATION_ID, it)
@@ -297,26 +274,19 @@ class AmbientSoundService : Service() {
 
         private var instance: AmbientSoundService? = null
 
-        // End time of an interval whose sound was stopped by a headphone
-        // unplug; syncs for it are ignored, so it never jumps to the speaker.
-        // Reset when Dart stops the sound (pause, end, reset).
+        // End time of an interval whose sound was stopped by a headphone unplug; syncs for it are ignored, so it never jumps to the speaker. Reset when Dart stops the sound (pause, end, reset).
         private var suppressedEndsAt = 0L
 
-        // Interval whose sound stopped because another app took audio; it
-        // restarts only when nothing else plays.
+        // Interval whose sound stopped because another app took audio; it restarts only when nothing else plays.
         private var focusLostEndsAt = 0L
 
-        // A start intent is on its way to onStartCommand, and a stop came in
-        // meanwhile: the new service must end at once instead of playing.
+        // A start intent is on its way to onStartCommand, and a stop came in meanwhile: the new service must end at once instead of playing.
         private var startPending = false
         private var stopAfterStart = false
 
         val isRunning: Boolean get() = instance != null
 
-        /**
-         * Plays [sound] until [endsAtEpochMs], or stops when either is null.
-         * Safe to call with the same values again.
-         */
+        // Plays [sound] until [endsAtEpochMs], or stops when either is null. Safe to call with the same values again.
         fun sync(context: Context, sound: String?, volume: Int, endsAtEpochMs: Long?, title: String) {
             val running = instance
             if (sound == null || endsAtEpochMs == null || endsAtEpochMs <= System.currentTimeMillis()) {

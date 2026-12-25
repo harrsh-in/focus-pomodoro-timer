@@ -16,13 +16,7 @@ import android.widget.RemoteViews
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 
-/**
- * The home screen widget. Dart sends the timer state over a channel (see
- * TimerWidgetService); it is kept here and drawn with a system-ticked
- * Chronometer, so the widget counts down with the app closed. Buttons send
- * actions to [TimerActions]. The end alarm set here wakes Dart at the end of
- * a running interval, so auto-start works with no screen.
- */
+// The home screen widget. Dart sends the timer state over a channel (see TimerWidgetService); it is kept here and drawn with a system-ticked Chronometer, so the widget counts down with the app closed. Buttons send actions to [TimerActions]. The end alarm set here wakes Dart at the end of a running interval, so auto-start works with no screen.
 class TimerWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) =
         render(context, manager, ids)
@@ -30,8 +24,7 @@ class TimerWidget : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         when (intent.action) {
-            // The clock base of a Chronometer and the alarm are lost at reboot,
-            // and a changed clock moves the end time.
+            // The clock base of a Chronometer and the alarm are lost at reboot, and a changed clock moves the end time.
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED,
             Intent.ACTION_TIME_CHANGED -> resync(context, runIfEnded = true)
@@ -72,10 +65,7 @@ class TimerWidget : AppWidgetProvider() {
             0xFF0369A1.toInt(),
         )
 
-        /**
-         * Registers the channel on [messenger]. [onDone] is for the headless
-         * engine: Dart calls it when the action is applied.
-         */
+        // Registers the channel on [messenger]. [onDone] is for the headless engine: Dart calls it when the action is applied.
         fun register(
             context: Context,
             messenger: BinaryMessenger,
@@ -111,11 +101,7 @@ class TimerWidget : AppWidgetProvider() {
             }
         }
 
-        /**
-         * Shows the result of `pause` or `resume` before Dart has applied it,
-         * on the widget and the notification. Dart is the source of truth and
-         * sends the real state a moment later.
-         */
+        // Shows the result of `pause` or `resume` before Dart has applied it, on the widget and the notification. Dart is the source of truth and sends the real state a moment later.
         fun preview(context: Context, action: String, now: Long) {
             val p = prefs(context)
             val status = p.getString("status", null)
@@ -147,11 +133,7 @@ class TimerWidget : AppWidgetProvider() {
             render(context)
         }
 
-        /**
-         * Wakes Dart at the end of the running interval (action `tick`). With
-         * [runIfEnded] an end that has passed (a reboot) runs at once; a state
-         * Dart sends itself never does, because Dart is busy with it.
-         */
+        // Wakes Dart at the end of the running interval (action `tick`). With [runIfEnded] an end that has passed (a reboot) runs at once; a state Dart sends itself never does, because Dart is busy with it.
         private fun scheduleEnd(context: Context, runIfEnded: Boolean) {
             val p = prefs(context)
             val endsAt = p.getLong("endsAt", -1L)

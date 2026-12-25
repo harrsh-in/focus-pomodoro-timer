@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 3x1 by default, as small as 2x1. The countdown ticks by itself (a
-     Chronometer), so there is no periodic update. -->
+<!-- 3x1 by default, as small as 2x1. The countdown ticks by itself (a Chronometer), so there is no periodic update. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:description="@string/widget_description"

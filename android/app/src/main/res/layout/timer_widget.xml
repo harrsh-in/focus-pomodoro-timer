@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Home screen widget. The colours here are the dark tokens, for the picker
-     preview; TimerWidget.kt sets the real ones from the app theme. The small
-     line carries the state ("Paused", "Up next") so the time can stay big. -->
+<!-- Home screen widget. The colours here are the dark tokens, for the picker preview; TimerWidget.kt sets the real ones from the app theme. The small line carries the state ("Paused", "Up next") so the time can stay big. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@android:id/background"

@@ -15,26 +15,16 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 import java.util.Date
 
-/**
- * The ongoing "interval in progress" notification. The standard template
- * only shows a chronometer as small header text, so this uses custom views
- * with a system-ticked Chronometer: the countdown stays large and live
- * without the app reposting every second, even after the app is killed.
- */
+// The ongoing "interval in progress" notification. The standard template only shows a chronometer as small header text, so this uses custom views with a system-ticked Chronometer: the countdown stays large and live without the app reposting every second, even after the app is killed.
 object ProgressNotification {
     private const val CHANNEL = "com.harrsh.pomodoroapp/progress_notification"
-    // Id 2 is this class (progress). Ids 1 and 3 belong to
-    // flutter_local_notifications (completion alarms); keep in step with
-    // NotificationService. Not prefixed "timer_": NotificationService
-    // deletes those channels.
+    // Id 2 is this class (progress). Ids 1 and 3 belong to flutter_local_notifications (completion alarms); keep in step with NotificationService. Not prefixed "timer_": NotificationService deletes those channels.
     private const val CHANNEL_ID = "ongoing_timer"
-    // Created at IMPORTANCE_LOW by an earlier build. Android never raises an
-    // existing channel's importance, so it is replaced, not updated.
+    // Created at IMPORTANCE_LOW by an earlier build. Android never raises an existing channel's importance, so it is replaced, not updated.
     private const val LEGACY_CHANNEL_ID = "progress"
     const val NOTIFICATION_ID = 2
 
-    // Last state Dart showed, as (title, endsAtEpochMs, pausedRemainingMs);
-    // null when none is shown.
+    // Last state Dart showed, as (title, endsAtEpochMs, pausedRemainingMs); null when none is shown.
     private var last: Triple<String, Long?, Long?>? = null
 
     fun register(context: Context, messenger: BinaryMessenger) {
@@ -60,10 +50,7 @@ object ProgressNotification {
         }
     }
 
-    /**
-     * Shows again what Dart last showed. For the ambient sound service when
-     * it ends right after starting, because its own notification replaced it.
-     */
+    // Shows again what Dart last showed. For the ambient sound service when it ends right after starting, because its own notification replaced it.
     fun repost(context: Context) {
         last?.let { (title, endsAt, remaining) -> show(context, title, endsAt, remaining) }
     }
@@ -83,12 +70,7 @@ object ProgressNotification {
         }
     }
 
-    /**
-     * The notification itself, also used by the ambient sound service as its
-     * foreground notification so the shade shows one entry. Running when
-     * [endsAtEpochMs] is set, otherwise paused with [pausedRemainingMs] left.
-     * Null when no time is left.
-     */
+    // The notification itself, also used by the ambient sound service as its foreground notification so the shade shows one entry. Running when [endsAtEpochMs] is set, otherwise paused with [pausedRemainingMs] left. Null when no time is left.
     fun build(
         context: Context,
         title: String,
@@ -142,24 +124,17 @@ object ProgressNotification {
             .setOngoing(true)
             .setAutoCancel(false)
         if (running && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            // Removed at the end even if the app is dead, so it never counts
-            // into negative time; the completion alert takes over.
+            // Removed at the end even if the app is dead, so it never counts into negative time; the completion alert takes over.
             builder.setTimeoutAfter(remainingMs)
         }
         return builder.build()
     }
 
-    /**
-     * How far past now a countdown Chronometer's base must be. It truncates to
-     * whole seconds; +999 rounds up so it shows the same digits as the in-app
-     * timer (25:00 at start, 00:00 at end). A stopped one is read by the
-     * launcher a little later, so it gets whole seconds plus half a second of
-     * room, and the digits cannot drop by one.
-     */
+    // How far past now a countdown Chronometer's base must be. It truncates to whole seconds; +999 rounds up so it shows the same digits as the in-app timer (25:00 at start, 00:00 at end). A stopped one is read by the launcher a little later, so it gets whole seconds plus half a second of room, and the digits cannot drop by one.
     fun chronometerMs(remainingMs: Long, running: Boolean): Long =
         if (running) remainingMs + 999 else (remainingMs + 999) / 1000 * 1000 + 500
 
-    /** Pause while running, Resume while paused. A broadcast, so no activity opens. */
+    // Pause while running, Resume while paused. A broadcast, so no activity opens.
     private fun toggleAction(context: Context, running: Boolean): Notification.Action {
         val (icon, label, action) = if (running) {
             Triple(R.drawable.ic_pause, R.string.action_pause, "pause")
@@ -176,8 +151,7 @@ object ProgressNotification {
     private fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         manager(context).deleteNotificationChannel(LEGACY_CHANNEL_ID)
-        // DEFAULT, not LOW: LOW is filed under "Silent" in the shade. It still
-        // never alerts: no sound or vibration, and setOnlyAlertOnce.
+        // DEFAULT, not LOW: LOW is filed under "Silent" in the shade. It still never alerts: no sound or vibration, and setOnlyAlertOnce.
         val channel = NotificationChannel(
             CHANNEL_ID,
             context.getString(R.string.progress_channel_name),

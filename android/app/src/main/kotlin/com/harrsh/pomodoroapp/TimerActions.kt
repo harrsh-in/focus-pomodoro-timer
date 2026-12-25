@@ -11,7 +11,7 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.dart.DartExecutor
 import io.flutter.plugin.common.MethodChannel
 
-/** Receives taps from the widget and the notification buttons, and the end alarm. */
+// Receives taps from the widget and the notification buttons, and the end alarm.
 class TimerActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.getStringExtra(TimerActions.EXTRA_ACTION) ?: return
@@ -20,19 +20,14 @@ class TimerActionReceiver : BroadcastReceiver() {
     }
 }
 
-/**
- * Applies `pause`, `resume`, `start` and `tick` (an interval ended) through
- * the Dart state machine, so there is one source of truth. With the app's
- * engine alive the action goes to it; otherwise a headless engine runs the
- * Dart entry point `timerAction`, applies it and shuts down.
- */
+// Applies `pause`, `resume`, `start` and `tick` (an interval ended) through the Dart state machine, so there is one source of truth. With the app's engine alive the action goes to it; otherwise a headless engine runs the Dart entry point `timerAction`, applies it and shuts down.
 object TimerActions {
     const val EXTRA_ACTION = "action"
     private const val ENTRY_POINT = "timerAction"
     // goAsync() allows about 10 seconds.
     private const val TIMEOUT_MS = 9_000L
 
-    /** Channel of the running activity's engine; null when there is no screen. */
+    // Channel of the running activity's engine; null when there is no screen.
     var live: MethodChannel? = null
 
     private var headless: FlutterEngine? = null
@@ -55,7 +50,7 @@ object TimerActions {
     private fun launchIntent(context: Context) = Intent(context, MainActivity::class.java)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
-    /** Runs [action]; [onFinished] is called once it is applied. */
+    // Runs [action]; [onFinished] is called once it is applied.
     fun run(context: Context, action: String, onFinished: () -> Unit) {
         val channel = live
         // One headless run at a time; a tap during it is dropped.
@@ -63,9 +58,7 @@ object TimerActions {
             onFinished()
             return
         }
-        // Starting a cold engine takes a second or more, so the widget and the
-        // notification show the result at once. Dart then sends the real state,
-        // worked out from the same tap time, so the two agree to the second.
+        // Starting a cold engine takes a second or more, so the widget and the notification show the result at once. Dart then sends the real state, worked out from the same tap time, so the two agree to the second.
         val at = System.currentTimeMillis()
         TimerWidget.preview(context, action, at)
         if (channel != null) {

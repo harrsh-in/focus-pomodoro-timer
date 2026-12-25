@@ -8,10 +8,7 @@ import android.os.Looper
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 
-/**
- * Method channel for the ambient focus sound: `sync` drives
- * [AmbientSoundService]; `preview` plays a few seconds in the settings sheet.
- */
+// Method channel for the ambient focus sound: `sync` drives [AmbientSoundService]; `preview` plays a few seconds in the settings sheet.
 object AmbientSound {
     private const val CHANNEL = "com.harrsh.pomodoroapp/ambient"
     private const val PREVIEW_MS = 5000L
@@ -35,8 +32,7 @@ object AmbientSound {
                     result.success(null)
                 }
                 "preview" -> {
-                    // While the service plays, a sound change is already
-                    // audible there; a second player would double it.
+                    // While the service plays, a sound change is already audible there; a second player would double it.
                     if (!AmbientSoundService.isRunning) {
                         play(
                             appContext,

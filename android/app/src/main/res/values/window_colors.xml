@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- bg.canvas for the light theme. The launch window matches the
-         theme Flutter will draw, so there is no flash at startup. -->
+    <!-- bg.canvas for the light theme. The launch window matches the theme Flutter will draw, so there is no flash at startup. -->
     <color name="window_background">#FFFFFF</color>
 </resources>
