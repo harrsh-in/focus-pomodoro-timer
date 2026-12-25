@@ -2,8 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_colors.dart';
 
-/// Two-button confirmation. Returns true only when the user taps
-/// [confirmLabel]; a [destructive] confirm button uses the danger colour.
+// Two-button confirmation. Returns true only when the user taps [confirmLabel]; a [destructive] confirm button uses the danger colour.
 Future<bool> confirmDialog(
   BuildContext context, {
   required String title,

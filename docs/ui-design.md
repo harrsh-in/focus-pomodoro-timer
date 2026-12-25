@@ -11,11 +11,16 @@
 ## 2. Flutter Architecture & Folder Structure
 Follow **Feature-First Clean Architecture** with strict separation between pure Dart domain logic, local persistence/platform adapters, and Flutter presentation widgets:
 
+The main files:
+
 ```text
 lib/
 ├── main.dart
 ├── app.dart
+├── app_shell.dart                     # The three tabs; wires the features together
 ├── core/
+│   ├── domain/
+│   │   └── timer_models.dart          # SessionType, TimerStatus, WorkTag, FocusSessionRecord, TimerSettings
 │   ├── theme/
 │   │   ├── app_colors.dart            # Verified WCAG color tokens (dark + light ThemeExtension)
 │   │   ├── app_typography.dart        # Text styles with tabular numerals
@@ -32,7 +37,6 @@ lib/
 ├── features/
 │   ├── timer/
 │   │   ├── domain/
-│   │   │   ├── timer_models.dart          # SessionType, TimerStatus, WorkTag, FocusSessionRecord, TimerSettings
 │   │   │   └── pomodoro_state_machine.dart # Pure Dart deterministic state machine
 │   │   ├── data/
 │   │   │   ├── timer_snapshot_repository.dart
@@ -42,7 +46,6 @@ lib/
 │   │       ├── timer_screen.dart
 │   │       └── widgets/
 │   │           ├── circular_timer_ring.dart # CustomPainter adaptive 200–320dp ring
-│   │           ├── mode_segmented_bar.dart
 │   │           └── tag_selector_sheet.dart
 │   ├── stats/
 │   │   ├── data/
@@ -67,7 +70,7 @@ test/
 ```
 
 ### Layer Boundaries
-- **Domain (`features/*/domain/`):** Pure Dart only—no `package:flutter/...` or platform plugins. All time inputs (`nowEpochMs`, `DateTime localNow`) are passed explicitly for deterministic testing.
+- **Domain (`features/*/domain/` & `core/domain/`):** Pure Dart only—no `package:flutter/...` or platform plugins. All time inputs (`nowEpochMs`, `DateTime localNow`) are passed explicitly for deterministic testing.
 - **Data & Platform (`features/*/data/` & `core/platform/`):** Handles SQLite queries, preference storage, notifications/alarms, chimes, and wake locks.
 - **Presentation (`features/*/presentation/`):** Renders UI from state snapshots and delegates actions to controllers/state machine.
 

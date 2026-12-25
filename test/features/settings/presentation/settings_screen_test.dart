@@ -7,6 +7,7 @@ import 'package:pomodoro/features/settings/presentation/settings_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../helpers/fake_platform.dart';
+import '../../../helpers/present.dart';
 
 void main() {
   late FakeAudioService audio;
@@ -20,18 +21,21 @@ void main() {
     bool alertsOnTime = true,
   }) async {
     SharedPreferences.setMockInitialValues({});
-    final prefs = (await tester.runAsync(SharedPreferences.getInstance))!;
+    final preferences = present(
+      await tester.runAsync(SharedPreferences.getInstance),
+    );
     audio = FakeAudioService();
     ambient = FakeAmbientService();
     notifications = FakeNotificationService()..alertsOnTime = alertsOnTime;
     analytics = FakeAnalyticsService();
     final controller = SettingsController(
-      SettingsRepository(prefs),
+      SettingsRepository(preferences),
       audio,
       ambient,
       notifications,
       analytics,
     );
+    addTearDown(controller.dispose);
     tester.view.physicalSize = const Size(1080, 4800);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -90,7 +94,7 @@ void main() {
     expect(controller.settings.focusDuration, const Duration(minutes: 30));
     expect(find.text('30m'), findsOneWidget);
 
-    for (var i = 0; i < 10; i++) {
+    for (var taps = 0; taps < 10; taps++) {
       await tester.tap(find.byTooltip('Decrease Short Break'));
       await tester.pump();
     }
@@ -144,6 +148,13 @@ void main() {
     await tester.tap(find.text('Keep Screen Awake'));
     await tester.pump();
     expect(controller.settings.keepScreenAwake, isFalse);
+
+    await tester.tap(find.text('Auto-start Focus'));
+    await tester.pump();
+    await tester.tap(find.text('Haptic Feedback'));
+    await tester.pump();
+    expect(controller.settings.autoStartFocus, isTrue);
+    expect(controller.settings.hapticsEnabled, isFalse);
   });
 
   testWidgets('choosing a chime selects and previews it', (tester) async {
@@ -189,6 +200,9 @@ void main() {
     tester.semantics.increase(find.semantics.byLabel('Rounds per Cycle'));
     await tester.pump();
     expect(controller.settings.roundsBeforeLongBreak, 5);
+    tester.semantics.decrease(find.semantics.byLabel('Long Break'));
+    await tester.pump();
+    expect(controller.settings.longBreakDuration, const Duration(minutes: 10));
     handle.dispose();
   });
 

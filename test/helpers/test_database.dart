@@ -1,7 +1,7 @@
 import 'package:pomodoro/core/database/app_database.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// Fresh in-memory app database with the production schema and seed data.
+// Fresh in-memory app database with the production schema and seed data.
 Future<Database> openTestDatabase() {
   sqfliteFfiInit();
   return AppDatabase.open(
@@ -12,8 +12,8 @@ Future<Database> openTestDatabase() {
 
 /// Inserts a `focus_sessions` row: a completed 25 minute focus in round 1 of
 /// 4. [row] overrides any column; the cycle defaults to its own end time.
-Future<void> insertSession(Database db, Map<String, Object?> row) =>
-    db.insert('focus_sessions', {
+Future<void> insertSession(Database database, Map<String, Object?> row) =>
+    database.insert('focus_sessions', {
       'session_type': 'focus',
       'planned_duration_sec': 1500,
       'actual_duration_sec': 1500,

@@ -1,16 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/domain/timer_models.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/confirm_dialog.dart';
 import '../../../../core/widgets/list_sheet.dart';
 import '../../../../core/widgets/tag_dot.dart';
-import '../../domain/timer_models.dart';
 import '../timer_controller.dart';
 import 'tag_dialog.dart';
 
-/// Rename and recolour sheet: one row per tag with edit and delete.
+// Rename and recolour sheet: one row per tag with edit and delete.
 class ManageTagsSheet extends StatelessWidget {
   const ManageTagsSheet({super.key, required this.controller});
 
@@ -26,7 +26,7 @@ class ManageTagsSheet extends StatelessWidget {
       rows: (context) => [
         for (final tag in controller.tags)
           ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 56),
+            constraints: const BoxConstraints(minHeight: AppTheme.minRowHeight),
             child: Padding(
               padding: const EdgeInsets.only(
                 left: AppTheme.screenPadding,

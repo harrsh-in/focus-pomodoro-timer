@@ -3,9 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 
-/// Card on the surface colour with a hairline border. It is a Material, so
-/// list tiles and ink effects inside it draw on the card and are clipped to
-/// its corners.
+// Card on the surface colour with a hairline border. It is a Material, so list tiles and ink effects inside it draw on the card and are clipped to its corners.
 class SurfaceCard extends StatelessWidget {
   const SurfaceCard({
     super.key,

@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pomodoro/core/platform/notification_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../helpers/fake_channels.dart';
+
 void main() {
   test('chime channels play the bundled raw sound', () {
     final channel = NotificationService.channelFor(
@@ -13,7 +15,7 @@ void main() {
     expect(channel.id, 'timer_woodblock_vibrate');
     expect(channel.playSound, isTrue);
     expect(channel.sound, isA<RawResourceAndroidNotificationSound>());
-    expect(channel.sound!.sound, 'woodblock');
+    expect(channel.sound?.sound, 'woodblock');
     expect(channel.enableVibration, isTrue);
   });
 
@@ -48,27 +50,14 @@ void main() {
   });
 
   test('progress notification is sent to the native side', () async {
-    TestWidgetsFlutterBinding.ensureInitialized();
     SharedPreferences.setMockInitialValues({});
-    const channel = MethodChannel(
-      'com.harrsh.pomodoroapp/progress_notification',
-    );
-    final calls = <MethodCall>[];
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, (call) async {
-          calls.add(call);
-          return null;
-        });
-    addTearDown(
-      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, null),
-    );
+    final calls = recordCalls('com.harrsh.pomodoroapp/progress_notification');
     final service = NotificationService(await SharedPreferences.getInstance());
 
     await service.showProgress(title: 'Focus · Round 1 of 4', remainingMs: 5);
     await service.cancelProgress();
 
-    expect(calls.map((c) => c.method), ['show', 'cancel']);
+    expect(calls.map((call) => call.method), ['show', 'cancel']);
     expect(calls.first.arguments, {
       'title': 'Focus · Round 1 of 4',
       'endsAtEpochMs': null,
@@ -76,50 +65,114 @@ void main() {
     });
   });
 
-  /// A service on a fake plugin channel. Records every call; the alerts
-  /// channel [channelImportance] is what the system reports for it.
+  // A service on a fake plugin channel, with the method names it called. [answers] replaces what the system reports.
   Future<(NotificationService, List<String>)> pumpService({
     int channelImportance = 4,
+    Map<String, Object? Function()> answers = const {},
   }) async {
-    TestWidgetsFlutterBinding.ensureInitialized();
     SharedPreferences.setMockInitialValues({});
     AndroidFlutterLocalNotificationsPlugin.registerWith();
-    const channel = MethodChannel('dexterous.com/flutter/local_notifications');
     final calls = <String>[];
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, (call) async {
-          final args = call.arguments;
-          calls.add(
-            call.method == 'cancel'
-                ? 'cancel ${(args as Map)['id']}'
-                : call.method,
-          );
-          return switch (call.method) {
-            'canScheduleExactNotifications' => true,
-            'areNotificationsEnabled' => true,
-            'getNotificationChannels' => [
-              {
-                'id': 'timer_soft_bell_vibrate',
-                'name': 'Timer alerts',
-                'description': '',
-                'showBadge': true,
-                'importance': channelImportance,
-                'bypassDnd': false,
-                'playSound': true,
-                'enableLights': false,
-                'enableVibration': true,
-                'ledColor': 0,
-              },
-            ],
-            _ => null,
-          };
-        });
-    addTearDown(
-      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, null),
-    );
+    recordCalls('dexterous.com/flutter/local_notifications', (call) {
+      final arguments = call.arguments;
+      calls.add(switch (call.method) {
+        'cancel' => 'cancel ${(arguments as Map)['id']}',
+        'deleteNotificationChannel' => 'delete $arguments',
+        final method => method,
+      });
+      final answer = answers[call.method];
+      if (answer != null) return answer();
+      return switch (call.method) {
+        'initialize' ||
+        'canScheduleExactNotifications' ||
+        'areNotificationsEnabled' => true,
+        'getNotificationChannels' => [
+          {
+            'id': 'timer_soft_bell_vibrate',
+            'name': 'Timer alerts',
+            'description': '',
+            'showBadge': true,
+            'importance': channelImportance,
+            'bypassDnd': false,
+            'playSound': true,
+            'enableLights': false,
+            'enableVibration': true,
+            'ledColor': 0,
+          },
+        ],
+        _ => null,
+      };
+    });
     return (NotificationService(await SharedPreferences.getInstance()), calls);
   }
+
+  test('permissions are asked once, exact alarms only when needed', () async {
+    final (service, calls) = await pumpService(
+      answers: {
+        'requestNotificationsPermission': () => true,
+        'canScheduleExactNotifications': () => false,
+      },
+    );
+    await service.init();
+    expect(service.permissionAsked, isFalse);
+    await service.requestPermissionOnce();
+    await service.requestPermissionOnce();
+    expect(service.permissionAsked, isTrue);
+    expect(calls, [
+      'initialize',
+      'requestNotificationsPermission',
+      'canScheduleExactNotifications',
+      'requestExactAlarmsPermission',
+    ]);
+  });
+
+  test('exact alarms can be checked and allowed later', () async {
+    final (service, calls) = await pumpService(
+      answers: {'canScheduleExactNotifications': () => false},
+    );
+    expect(await service.canAlertOnTime(), isFalse);
+    await service.allowAlertsOnTime();
+    expect(calls.last, 'requestExactAlarmsPermission');
+  });
+
+  test('blocked notifications send the caller to the in-app chime', () async {
+    final (service, calls) = await pumpService(
+      answers: {'areNotificationsEnabled': () => false},
+    );
+    final shown = await service.showCompletion(
+      title: 'Done',
+      body: 'Next',
+      chimeId: 'soft_bell',
+      vibrate: true,
+    );
+    expect(shown, isFalse);
+    expect(calls, isNot(contains('show')));
+  });
+
+  test('a failed channel setup is tried again, and old channels go', () async {
+    var isBroken = true;
+    final (service, calls) = await pumpService(
+      answers: {
+        'createNotificationChannel': () =>
+            isBroken ? throw PlatformException(code: 'busy') : null,
+      },
+    );
+    Future<bool> schedule() => service.scheduleCompletion(
+      atEpochMs: DateTime.now().millisecondsSinceEpoch + 300000,
+      title: 'Done',
+      body: 'Next',
+      chimeId: 'woodblock',
+      vibrate: true,
+      chained: true,
+    );
+    await expectLater(schedule(), throwsA(isA<PlatformException>()));
+    isBroken = false;
+    expect(await schedule(), isTrue);
+    expect(calls, contains('delete timer_soft_bell_vibrate'));
+
+    await service.cancelChained();
+    expect(calls.last, 'cancel 3');
+  });
 
   test(
     'a blocked alerts channel sends the caller to the in-app chime',
@@ -155,11 +208,16 @@ void main() {
       service.cancelAlarms(),
     ]);
 
-    expect(calls.where((c) => c.startsWith('cancel') || c == 'zonedSchedule'), [
-      'cancel 1',
-      'cancel 3',
-      'zonedSchedule',
-      'cancelAllPendingNotifications',
-    ]);
+    expect(
+      calls.where(
+        (call) => call.startsWith('cancel') || call == 'zonedSchedule',
+      ),
+      [
+        'cancel 1',
+        'cancel 3',
+        'zonedSchedule',
+        'cancelAllPendingNotifications',
+      ],
+    );
   });
 }

@@ -1,6 +1,32 @@
+# Flutter lints plus stricter rules. Run with `flutter analyze`; format with `dart format`.
 include: package:flutter_lints/flutter.yaml
 
 analyzer:
   exclude:
     - build/**
     - android/**
+  language:
+    strict-casts: true
+    strict-inference: true
+    strict-raw-types: true
+  errors:
+    missing_required_param: error
+    missing_return: error
+
+linter:
+  rules:
+    - always_declare_return_types
+    - avoid_dynamic_calls
+    - avoid_print
+    - cancel_subscriptions
+    - close_sinks
+    - prefer_single_quotes
+    - require_trailing_commas
+    - unawaited_futures
+    - use_build_context_synchronously
+    - prefer_final_locals
+    - prefer_const_constructors
+    - prefer_const_declarations
+    - sort_constructors_first
+    - directives_ordering
+    - avoid_relative_lib_imports

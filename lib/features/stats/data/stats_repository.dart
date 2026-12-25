@@ -1,71 +1,61 @@
 import 'package:sqflite/sqflite.dart';
 
-import '../../timer/domain/timer_models.dart';
+import '../../../core/domain/timer_models.dart';
+import '../../../core/utils/date_only.dart';
 import '../domain/stats_models.dart';
 
-/// Read model over focus time. Breaks and intervals with no time run are
-/// excluded from every total.
+// Read model over focus time. Breaks and intervals with no time run are excluded from every total.
 class StatsRepository {
-  final Database _db;
+  const StatsRepository(this._database);
 
-  const StatsRepository(this._db);
+  final Database _database;
 
   static const historyDays = 30;
 
-  /// Every total, streak and list in the app must use this filter: the table
-  /// also holds breaks and intervals that never ran. Time run counts whether
-  /// the interval finished, was stopped or was skipped: the user worked it.
+  // Every total, streak and list in the app must use this filter: the table also holds breaks and intervals that never ran. Time run counts whether the interval finished, was stopped or was skipped: the user worked it.
   static const _focus = "session_type = 'focus' AND actual_duration_sec > 0";
 
   Future<StatsSummary> load(DateTime localNow) async {
-    final today = DateTime(localNow.year, localNow.month, localNow.day);
+    final today = dateOnly(localNow);
     final todayKey = FocusSessionRecord.formatDayKey(today);
     final weekDays = [
-      for (var i = 6; i >= 0; i--)
-        DateTime(today.year, today.month, today.day - i),
+      for (var daysAgo = 6; daysAgo >= 0; daysAgo--)
+        DateTime(today.year, today.month, today.day - daysAgo),
     ];
 
-    final dayRows = await _db.rawQuery(
-      'SELECT local_day_key, SUM(actual_duration_sec) AS sec, COUNT(*) AS n '
-      'FROM focus_sessions WHERE $_focus GROUP BY local_day_key',
+    final dayRows = await _database.rawQuery(
+      'SELECT local_day_key, SUM(actual_duration_sec) AS sec, COUNT(*) AS sessions FROM focus_sessions WHERE $_focus GROUP BY local_day_key',
     );
     final dayTotals = {
-      for (final r in dayRows)
-        r['local_day_key']! as String: (
-          sec: r['sec']! as int,
-          n: r['n']! as int,
+      for (final row in dayRows)
+        row['local_day_key'] as String: (
+          sec: row['sec'] as int,
+          sessions: row['sessions'] as int,
         ),
     };
     final secByDay = {
       for (final MapEntry(:key, :value) in dayTotals.entries) key: value.sec,
     };
 
-    final tagRows = await _db.rawQuery(
-      'SELECT f.tag_id, t.name, t.color_hex, '
-      'SUM(f.actual_duration_sec) AS sec '
-      'FROM focus_sessions f LEFT JOIN tags t ON t.id = f.tag_id '
-      'WHERE f.$_focus AND f.local_day_key >= ? '
-      'GROUP BY f.tag_id ORDER BY sec DESC',
+    final tagRows = await _database.rawQuery(
+      'SELECT f.tag_id, t.name, t.color_hex, SUM(f.actual_duration_sec) AS sec FROM focus_sessions f LEFT JOIN tags t ON t.id = f.tag_id WHERE f.$_focus AND f.local_day_key >= ? GROUP BY f.tag_id ORDER BY sec DESC',
       [FocusSessionRecord.formatDayKey(weekDays.first)],
     );
 
-    // The one query without the _focus filter: History lists breaks and
-    // intervals with no time too. Nothing here may feed a total. Whole
-    // cycles only: one that began before the window is left out, not cut.
+    // The one query without the _focus filter: History lists breaks and intervals with no time too. Nothing here may feed a total. Whole cycles only: one that began before the window is left out, not cut.
     final since = DateTime(
       today.year,
       today.month,
       today.day - historyDays + 1,
     );
-    final historyRows = await _db.rawQuery(
-      '$_entrySelect WHERE f.cycle_start_ms >= ? '
-      'ORDER BY f.completed_at_ms DESC',
+    final historyRows = await _database.rawQuery(
+      '$_entrySelect WHERE f.cycle_start_ms >= ? ORDER BY f.completed_at_ms DESC',
       [since.millisecondsSinceEpoch],
     );
 
     return StatsSummary(
       todayFocusSec: secByDay[todayKey] ?? 0,
-      todaySessions: dayTotals[todayKey]?.n ?? 0,
+      todaySessions: dayTotals[todayKey]?.sessions ?? 0,
       streakDays: _streak(today, secByDay.keys.toSet()),
       lastSevenDays: [
         for (final day in weekDays)
@@ -75,12 +65,12 @@ class StatsRepository {
           ),
       ],
       tagBreakdown: [
-        for (final r in tagRows)
+        for (final row in tagRows)
           TagTotal(
-            tagId: r['tag_id'] as String?,
-            name: (r['name'] as String?) ?? 'No tag',
-            colorHex: r['color_hex'] as int?,
-            focusSec: r['sec']! as int,
+            tagId: row['tag_id'] as String?,
+            name: (row['name'] as String?) ?? 'No tag',
+            colorHex: row['color_hex'] as int?,
+            focusSec: row['sec'] as int,
           ),
       ],
       intervals: historyRows.map(_entry).toList(),
@@ -88,44 +78,38 @@ class StatsRepository {
     );
   }
 
-  /// One day's focus sessions that ran, newest first.
+  // One day's focus sessions that ran, newest first.
   Future<List<HistoryEntry>> dayDetail(String dayKey) async {
-    final rows = await _db.rawQuery(
-      '$_entrySelect WHERE f.$_focus AND f.local_day_key = ? '
-      'ORDER BY f.completed_at_ms DESC',
+    final rows = await _database.rawQuery(
+      '$_entrySelect WHERE f.$_focus AND f.local_day_key = ? ORDER BY f.completed_at_ms DESC',
       [dayKey],
     );
     return rows.map(_entry).toList();
   }
 
   static const _entrySelect =
-      'SELECT f.id, f.session_type, f.outcome, f.planned_duration_sec, '
-      'f.actual_duration_sec, f.completed_at_ms, f.local_day_key, '
-      'f.started_at_ms, f.cycle_start_ms, f.round_number, f.total_rounds, '
-      't.name, t.color_hex '
-      'FROM focus_sessions f LEFT JOIN tags t ON t.id = f.tag_id';
+      'SELECT f.id, f.session_type, f.outcome, f.planned_duration_sec, f.actual_duration_sec, f.completed_at_ms, f.local_day_key, f.started_at_ms, f.cycle_start_ms, f.round_number, f.total_rounds, t.name, t.color_hex FROM focus_sessions f LEFT JOIN tags t ON t.id = f.tag_id';
 
-  static HistoryEntry _entry(Map<String, Object?> r) => HistoryEntry(
-    id: r['id']! as String,
-    sessionType: SessionType.values.byName(r['session_type']! as String),
-    outcome: SessionOutcome.values.byName(r['outcome']! as String),
-    tagName: r['name'] as String?,
-    tagColorHex: r['color_hex'] as int?,
-    durationSec: r['actual_duration_sec']! as int,
-    plannedSec: r['planned_duration_sec']! as int,
-    completedAtMs: r['completed_at_ms']! as int,
-    localDayKey: r['local_day_key']! as String,
-    startedAtMs: r['started_at_ms'] as int?,
-    cycleStartMs: r['cycle_start_ms']! as int,
-    roundNumber: r['round_number']! as int,
-    totalRounds: r['total_rounds']! as int,
+  static HistoryEntry _entry(Map<String, Object?> row) => HistoryEntry(
+    id: row['id'] as String,
+    sessionType: SessionType.values.byName(row['session_type'] as String),
+    outcome: SessionOutcome.values.byName(row['outcome'] as String),
+    tagName: row['name'] as String?,
+    tagColorHex: row['color_hex'] as int?,
+    durationSec: row['actual_duration_sec'] as int,
+    plannedSec: row['planned_duration_sec'] as int,
+    completedAtMs: row['completed_at_ms'] as int,
+    localDayKey: row['local_day_key'] as String,
+    startedAtMs: row['started_at_ms'] as int?,
+    cycleStartMs: row['cycle_start_ms'] as int,
+    roundNumber: row['round_number'] as int,
+    totalRounds: row['total_rounds'] as int,
   );
 
   Future<void> deleteSession(String id) =>
-      _db.delete('focus_sessions', where: 'id = ?', whereArgs: [id]);
+      _database.delete('focus_sessions', where: 'id = ?', whereArgs: [id]);
 
-  /// Consecutive days with focus, ending today. A day without focus yet
-  /// today does not break a streak that ran through yesterday.
+  // Consecutive days with focus, ending today. A day without focus yet today does not break a streak that ran through yesterday.
   static int _streak(DateTime today, Set<String> activeDays) {
     var day = today;
     if (!activeDays.contains(FocusSessionRecord.formatDayKey(day))) {

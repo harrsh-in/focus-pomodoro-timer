@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 
@@ -6,7 +8,7 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/time_formatter.dart';
 import '../../domain/stats_models.dart';
 
-/// Seven vertical bars, oldest first, with a dashed daily target line.
+// Seven vertical bars, oldest first, with a dashed daily target line.
 class WeeklyFocusChart extends StatelessWidget {
   const WeeklyFocusChart({
     super.key,
@@ -23,16 +25,14 @@ class WeeklyFocusChart extends StatelessWidget {
     final type = AppTypography.of(context);
     final spoken = days
         .map(
-          (d) =>
-              '${weekdayShort(d.day)} '
-              '${spokenDuration(Duration(seconds: d.focusSec))}',
+          (day) =>
+              '${weekdayShort(day.day)} ${spokenDuration(Duration(seconds: day.focusSec))}',
         )
         .join(', ');
 
     return Semantics(
       label:
-          'Focus time, last 7 days: $spoken. '
-          'Daily target ${spokenDuration(Duration(seconds: targetSec))}',
+          'Focus time, last 7 days: $spoken. Daily target ${spokenDuration(Duration(seconds: targetSec))}',
       excludeSemantics: true,
       child: Column(
         children: [
@@ -41,7 +41,7 @@ class WeeklyFocusChart extends StatelessWidget {
               size: Size.infinite,
               painter: _BarsPainter(
                 colors: colors,
-                values: [for (final d in days) d.focusSec],
+                values: [for (final day in days) day.focusSec],
                 targetSec: targetSec,
               ),
             ),
@@ -49,19 +49,21 @@ class WeeklyFocusChart extends StatelessWidget {
           const SizedBox(height: 8),
           Row(
             children: [
-              for (var i = 0; i < days.length; i++)
+              for (var index = 0; index < days.length; index++)
                 Expanded(
                   child: Text(
-                    weekdayShort(days[i].day),
+                    weekdayShort(days[index].day),
                     textAlign: TextAlign.center,
                     maxLines: 1,
                     overflow: TextOverflow.clip,
                     // Weight as well as colour marks today.
                     style: type.captionMono.copyWith(
-                      color: i == days.length - 1
+                      color: index == days.length - 1
                           ? colors.textPrimary
                           : colors.textSecondary,
-                      fontWeight: i == days.length - 1 ? FontWeight.w600 : null,
+                      fontWeight: index == days.length - 1
+                          ? FontWeight.w600
+                          : null,
                     ),
                   ),
                 ),
@@ -89,19 +91,19 @@ class _BarsPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final maxValue = [targetSec, ...values].reduce((a, b) => a > b ? a : b);
+    final maxValue = [targetSec, ...values].reduce(math.max);
     if (maxValue <= 0) return;
     // Headroom keeps the tallest bar and the target line off the top edge.
     final scale = size.height / (maxValue * 1.1);
     final slot = size.width / values.length;
     final paint = Paint();
 
-    for (var i = 0; i < values.length; i++) {
-      paint.color = i == values.length - 1
+    for (var index = 0; index < values.length; index++) {
+      paint.color = index == values.length - 1
           ? colors.accentFocus
           : colors.borderInteractive;
-      final centerX = slot * (i + 0.5);
-      final value = values[i];
+      final centerX = slot * (index + 0.5);
+      final value = values[index];
       if (value <= 0) {
         canvas.drawCircle(
           Offset(centerX, size.height - _dotSize / 2),
@@ -127,18 +129,22 @@ class _BarsPainter extends CustomPainter {
     }
 
     if (targetSec <= 0) return;
-    final y = size.height - targetSec * scale;
+    final targetY = size.height - targetSec * scale;
     final dash = Paint()
       ..color = colors.textMuted
       ..strokeWidth = 1;
-    for (double x = 0; x < size.width; x += 8) {
-      canvas.drawLine(Offset(x, y), Offset(x + 4, y), dash);
+    for (double dashStart = 0; dashStart < size.width; dashStart += 8) {
+      canvas.drawLine(
+        Offset(dashStart, targetY),
+        Offset(dashStart + 4, targetY),
+        dash,
+      );
     }
   }
 
   @override
-  bool shouldRepaint(_BarsPainter old) =>
-      old.colors != colors ||
-      old.targetSec != targetSec ||
-      !listEquals(old.values, values);
+  bool shouldRepaint(_BarsPainter oldDelegate) =>
+      oldDelegate.colors != colors ||
+      oldDelegate.targetSec != targetSec ||
+      !listEquals(oldDelegate.values, values);
 }

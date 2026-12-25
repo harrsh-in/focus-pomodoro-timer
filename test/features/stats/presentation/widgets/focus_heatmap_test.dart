@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pomodoro/core/theme/app_theme.dart';
 import 'package:pomodoro/features/stats/presentation/widgets/focus_heatmap.dart';
 
+import '../../../../helpers/present.dart';
+
 void main() {
   // A Wednesday, so Thursday to Sunday of the last column lie in the future.
   final today = DateTime(2026, 12, 9);
@@ -19,8 +21,8 @@ void main() {
             width: 320,
             child: FocusHeatmap(
               days: const {
-                '2026-12-08': (sec: 6000, n: 4),
-                '2026-12-02': (sec: 600, n: 1),
+                '2026-12-08': (sec: 6000, sessions: 4),
+                '2026-12-02': (sec: 600, sessions: 1),
               },
               today: today,
               goal: const Duration(minutes: 100),
@@ -34,17 +36,18 @@ void main() {
   );
 
   Finder grid() => find.byWidgetPredicate(
-    (w) => w is CustomPaint && '${w.painter.runtimeType}' == '_HeatmapPainter',
+    (widget) =>
+        widget is CustomPaint &&
+        '${widget.painter.runtimeType}' == 'HeatmapPainter',
   );
 
-  /// Centre of the cell at [col] and [row], from the painted size: 12 weeks
-  /// span 2 * 2dp padding, 11 gaps of 3dp and a 16dp month row.
-  Offset center(WidgetTester tester, int col, int row) {
+  // Centre of the cell at [col] and [row], from the painted size: 12 weeks span 2 * 2dp padding, 11 gaps of 3dp and a 16dp month row.
+  Offset center(WidgetTester tester, int column, int row) {
     final box = tester.getRect(grid());
     final cell = (box.width - 4 - 33) / 12;
     return box.topLeft +
         Offset(
-          2 + col * (cell + 3) + cell / 2,
+          2 + column * (cell + 3) + cell / 2,
           18 + row * (cell + 3) + cell / 2,
         );
   }
@@ -63,6 +66,17 @@ void main() {
       DateTime(2026, 12, 4),
       DateTime(2026, 12, 9),
     ]);
+  });
+
+  testWidgets('a rebuild with the same data does not paint again', (
+    tester,
+  ) async {
+    CustomPainter painter() =>
+        present(tester.widget<CustomPaint>(grid()).painter);
+    await pumpHeatmap(tester);
+    final before = painter();
+    await pumpHeatmap(tester);
+    expect(painter().shouldRepaint(before), isFalse);
   });
 
   testWidgets('cells have spoken labels and the goal is named', (tester) async {

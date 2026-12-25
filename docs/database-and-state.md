@@ -71,7 +71,7 @@ CREATE TABLE timer_snapshot (
 ---
 
 ## 3. Dart Domain Models
-The models are in code, not here, so they cannot drift: `lib/features/timer/domain/timer_models.dart` (`SessionType`, `TimerStatus`, `SessionOutcome`, `WorkTag`, `FocusSessionRecord`, `TimerSettings`) and `lib/features/stats/domain/stats_models.dart` (read models).
+The models are in code, not here, so they cannot drift: `lib/core/domain/timer_models.dart` (`SessionType`, `TimerStatus`, `SessionOutcome`, `WorkTag`, `FocusSessionRecord`, `TimerSettings`) and `lib/features/stats/domain/stats_models.dart` (read models).
 
 ---
 

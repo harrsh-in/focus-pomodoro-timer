@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pomodoro/core/domain/timer_models.dart';
 import 'package:pomodoro/features/stats/domain/cycle.dart';
 import 'package:pomodoro/features/stats/domain/history_grouping.dart';
 import 'package:pomodoro/features/stats/domain/insights.dart';
 import 'package:pomodoro/features/stats/domain/stats_models.dart';
-import 'package:pomodoro/features/timer/domain/timer_models.dart';
 
 const _min = 60 * 1000;
 
@@ -42,20 +42,30 @@ void main() {
     );
   }
 
-  /// Four rounds, 25m focus, 5m breaks, a 15m long break; no gaps.
+  // Four rounds, 25m focus, 5m breaks, a 15m long break; no gaps.
   List<HistoryEntry> fullCycle({int from = 0, int? long}) {
-    HistoryEntry f(int r, int s) =>
-        entry(SessionType.focus, r, from + s, from + s + 25, cycle: from);
-    HistoryEntry b(int r, int s) =>
-        entry(SessionType.shortBreak, r, from + s, from + s + 5, cycle: from);
+    HistoryEntry focus(int round, int start) => entry(
+      SessionType.focus,
+      round,
+      from + start,
+      from + start + 25,
+      cycle: from,
+    );
+    HistoryEntry shortBreak(int round, int start) => entry(
+      SessionType.shortBreak,
+      round,
+      from + start,
+      from + start + 5,
+      cycle: from,
+    );
     return [
-      f(1, 0),
-      b(1, 25),
-      f(2, 30),
-      b(2, 55),
-      f(3, 60),
-      b(3, 85),
-      f(4, 90),
+      focus(1, 0),
+      shortBreak(1, 25),
+      focus(2, 30),
+      shortBreak(2, 55),
+      focus(3, 60),
+      shortBreak(3, 85),
+      focus(4, 90),
       entry(SessionType.longBreak, 4, from + 115, from + 130, cycle: from),
     ];
   }
@@ -64,19 +74,19 @@ void main() {
 
   group('cycles', () {
     test('a full cycle adds up and is complete', () {
-      final c = cycleOf(fullCycle());
-      expect(c.isComplete, isTrue);
-      expect(c.completedRounds, {1, 2, 3, 4});
-      expect(c.focusSec, 100 * 60);
-      expect(c.breakSec, 30 * 60);
-      expect(c.wallSec, 130 * 60);
-      expect(c.plannedSec, 130 * 60);
+      final cycle = cycleOf(fullCycle());
+      expect(cycle.isComplete, isTrue);
+      expect(cycle.completedRounds, {1, 2, 3, 4});
+      expect(cycle.focusSec, 100 * 60);
+      expect(cycle.breakSec, 30 * 60);
+      expect(cycle.wallSec, 130 * 60);
+      expect(cycle.plannedSec, 130 * 60);
     });
 
     test('a cycle with rounds missing is partial', () {
-      final c = cycleOf(fullCycle().take(4).toList());
-      expect(c.isComplete, isFalse);
-      expect(c.completedRounds, {1, 2});
+      final cycle = cycleOf(fullCycle().take(4).toList());
+      expect(cycle.isComplete, isFalse);
+      expect(cycle.completedRounds, {1, 2});
     });
 
     test('a skipped long break still ends a cycle, a stopped one does not', () {
@@ -108,19 +118,19 @@ void main() {
         outcome: SessionOutcome.skipped,
         planned: 25,
       );
-      final c = cycleOf(rows);
-      expect(c.isComplete, isFalse);
-      expect(c.completedRounds, {1, 3, 4});
+      final cycle = cycleOf(rows);
+      expect(cycle.isComplete, isFalse);
+      expect(cycle.completedRounds, {1, 3, 4});
       // The 3 minutes it ran still count as focus time.
-      expect(c.focusSec, (25 + 3 + 25 + 25) * 60);
+      expect(cycle.focusSec, (25 + 3 + 25 + 25) * 60);
     });
 
     test('the span runs from the first start to the last end', () {
-      final c = cycleOf([
+      final cycle = cycleOf([
         entry(SessionType.focus, 1, 0, 30, cycle: 0, run: 25, planned: 25),
         entry(SessionType.shortBreak, 1, 32, 37, cycle: 0),
       ]);
-      expect(c.wallSec, 37 * 60);
+      expect(cycle.wallSec, 37 * 60);
     });
   });
 
@@ -149,7 +159,7 @@ void main() {
         row(50, DateTime(2026, 12, 11), SessionType.focus),
       ];
       final days = groupHistory(groupCycles(rows));
-      expect(days.map((d) => d.day), [DateTime(2026, 12, 10)]);
+      expect(days.map((day) => day.day), [DateTime(2026, 12, 10)]);
       expect(days.single.cycles, hasLength(1));
     });
 
@@ -160,11 +170,14 @@ void main() {
         ...fullCycle(from: 24 * 60),
       ];
       final days = groupHistory(groupCycles(rows));
-      expect(days.map((d) => d.day), [
+      expect(days.map((day) => day.day), [
         DateTime(2026, 12, 11),
         DateTime(2026, 12, 10),
       ]);
-      expect(days.last.cycles.map((c) => c.startMs), [t0 + 200 * _min, t0]);
+      expect(days.last.cycles.map((cycle) => cycle.startMs), [
+        t0 + 200 * _min,
+        t0,
+      ]);
     });
   });
 
@@ -179,19 +192,19 @@ void main() {
       now: DateTime(2026, 12, 10, 18),
     );
 
-    /// [n] one-row cycles, one per day, each starting at [hour].
+    // [n] one-row cycles, one per day, each starting at [hour].
     List<HistoryEntry> focusRows(
-      int n, {
+      int count, {
       SessionOutcome outcome = SessionOutcome.completed,
       int hour = 9,
     }) => [
-      for (var i = 0; i < n; i++)
+      for (var index = 0; index < count; index++)
         entry(
           SessionType.focus,
           1,
-          i * 1440 + (hour - 9) * 60,
-          i * 1440 + (hour - 9) * 60 + 25,
-          cycle: i * 1440,
+          index * 1440 + (hour - 9) * 60,
+          index * 1440 + (hour - 9) * 60 + 25,
+          cycle: index * 1440,
           outcome: outcome,
         ),
     ];
@@ -202,7 +215,10 @@ void main() {
 
     test('cycle length needs 3 complete cycles', () {
       final two = [...fullCycle(), ...fullCycle(from: 200)];
-      expect(insights(two).where((l) => l.startsWith('Cycles take')), isEmpty);
+      expect(
+        insights(two).where((line) => line.startsWith('Cycles take')),
+        isEmpty,
+      );
       final three = [...two, ...fullCycle(from: 400)];
       expect(
         insights(three),
@@ -211,21 +227,21 @@ void main() {
     });
 
     test('finish rate needs 10 started focus rounds', () {
-      List<HistoryEntry> rows(int n) => [
-        ...focusRows(n - 2),
+      List<HistoryEntry> rows(int count) => [
+        ...focusRows(count - 2),
         ...focusRows(2, outcome: SessionOutcome.stopped).map(
-          (e) => entry(
+          (row) => entry(
             SessionType.focus,
             1,
-            5000 + e.completedAtMs ~/ _min,
-            5025 + e.completedAtMs ~/ _min,
-            cycle: 5000 + e.completedAtMs ~/ _min,
+            5000 + row.completedAtMs ~/ _min,
+            5025 + row.completedAtMs ~/ _min,
+            cycle: 5000 + row.completedAtMs ~/ _min,
             outcome: SessionOutcome.stopped,
           ),
         ),
       ];
       expect(
-        insights(rows(9)).where((l) => l.startsWith('You finished')),
+        insights(rows(9)).where((line) => line.startsWith('You finished')),
         isEmpty,
       );
       expect(
@@ -236,7 +252,8 @@ void main() {
 
     test('busiest hours need 10 finished sessions', () {
       expect(
-        insights(focusRows(9, hour: 10)).where((l) => l.startsWith('Most of')),
+        insights(focusRows(9, hour: 10))
+            .where((line) => line.startsWith('Most of')),
         isEmpty,
       );
       expect(
@@ -250,33 +267,42 @@ void main() {
     });
 
     test('skipped breaks need 10 breaks and at least one skip', () {
-      List<HistoryEntry> breaks(int n, int skipped) => [
-        for (var i = 0; i < n; i++)
+      List<HistoryEntry> breaks(int count, int skipped) => [
+        for (var index = 0; index < count; index++)
           entry(
             SessionType.shortBreak,
             1,
-            i * 60,
-            i * 60 + 5,
-            cycle: i * 60,
-            outcome: i < skipped
+            index * 60,
+            index * 60 + 5,
+            cycle: index * 60,
+            outcome: index < skipped
                 ? SessionOutcome.skipped
                 : SessionOutcome.completed,
           ),
       ];
-      expect(insights(breaks(9, 4)).where((l) => l.contains('skip')), isEmpty);
-      expect(insights(breaks(10, 0)).where((l) => l.contains('skip')), isEmpty);
+      expect(
+        insights(breaks(9, 4)).where((line) => line.contains('skip')),
+        isEmpty,
+      );
+      expect(
+        insights(breaks(10, 0)).where((line) => line.contains('skip')),
+        isEmpty,
+      );
       expect(insights(breaks(10, 4)), contains('You skip 40% of breaks'));
     });
 
     test('week against week needs a non-empty last week', () {
       // Now is Thursday 10 Dec: this week starts Mon 7, last week Mon 30 Nov.
-      expect(insights([], days: {'2026-12-08': (sec: 3600, n: 1)}), isEmpty);
+      expect(
+        insights([], days: {'2026-12-08': (sec: 3600, sessions: 1)}),
+        isEmpty,
+      );
       expect(
         insights(
           [],
           days: {
-            '2026-12-08': (sec: 6 * 3600 + 20 * 60, n: 5),
-            '2026-12-02': (sec: 5 * 3600 + 10 * 60, n: 4),
+            '2026-12-08': (sec: 6 * 3600 + 20 * 60, sessions: 5),
+            '2026-12-02': (sec: 5 * 3600 + 10 * 60, sessions: 4),
           },
         ),
         ['This week 6h 20m vs last week 5h 10m (+23%)'],
@@ -286,42 +312,77 @@ void main() {
     test('best weekday needs 14 days of history', () {
       // Tuesdays 17 and 24 Nov carry the focus, before the last two weeks.
       final days = {
-        '2026-11-17': (sec: 7200, n: 3),
-        '2026-11-24': (sec: 7200, n: 3),
-        '2026-11-19': (sec: 1800, n: 1),
+        '2026-11-17': (sec: 7200, sessions: 3),
+        '2026-11-24': (sec: 7200, sessions: 3),
+        '2026-11-19': (sec: 1800, sessions: 1),
       };
       expect(insights([], days: days), ['Best weekday: Tue']);
       // Only 13 days since the first focus day.
-      expect(insights([], days: {'2026-11-28': (sec: 7200, n: 3)}), isEmpty);
+      expect(
+        insights([], days: {'2026-11-28': (sec: 7200, sessions: 3)}),
+        isEmpty,
+      );
     });
 
     test('paused time needs 10 started focus rounds', () {
-      List<HistoryEntry> rows(int n) => [
-        for (var i = 0; i < n; i++)
+      List<HistoryEntry> rows(int count) => [
+        for (var index = 0; index < count; index++)
           entry(
             SessionType.focus,
             1,
-            i * 120,
-            i * 120 + 29,
-            cycle: i * 120,
+            index * 120,
+            index * 120 + 29,
+            cycle: index * 120,
             run: 25,
             planned: 25,
           ),
       ];
-      expect(insights(rows(9)).where((l) => l.contains('paused')), isEmpty);
+      expect(
+        insights(rows(9)).where((line) => line.contains('paused')),
+        isEmpty,
+      );
       expect(insights(rows(10)), contains('About 4m paused per focus session'));
+    });
+
+    test('waiting before focus needs 10 breaks and a minute on average', () {
+      // Each cycle has one 5m break, then focus after [waitMin].
+      List<HistoryEntry> rows(int count, {int waitMin = 3}) => [
+        for (var index = 0; index < count; index++) ...[
+          entry(
+            SessionType.shortBreak,
+            1,
+            index * 60,
+            index * 60 + 5,
+            cycle: index * 60,
+          ),
+          entry(
+            SessionType.focus,
+            2,
+            index * 60 + 5 + waitMin,
+            index * 60 + 30 + waitMin,
+            cycle: index * 60,
+          ),
+        ],
+      ];
+      Iterable<String> waits(List<HistoryEntry> rows) =>
+          insights(rows).where((line) => line.startsWith('You wait'));
+      expect(waits(rows(9)), isEmpty);
+      expect(waits(rows(10, waitMin: 0)), isEmpty);
+      expect(waits(rows(10)), [
+        'You wait 3m on average before starting focus after a break',
+      ]);
     });
 
     test('a usual round count needs 60% of 3 or more cycles', () {
       List<HistoryEntry> cycles(List<int> rounds) => [
-        for (var i = 0; i < rounds.length; i++)
-          for (var r = 1; r <= rounds[i]; r++)
+        for (var index = 0; index < rounds.length; index++)
+          for (var round = 1; round <= rounds[index]; round++)
             entry(
               SessionType.focus,
-              r,
-              i * 500 + r * 30,
-              i * 500 + r * 30 + 25,
-              cycle: i * 500,
+              round,
+              index * 500 + round * 30,
+              index * 500 + round * 30 + 25,
+              cycle: index * 500,
             ),
       ];
       expect(
@@ -329,11 +390,11 @@ void main() {
         contains('You usually finish 3 rounds'),
       );
       expect(
-        insights(cycles([3, 2, 1])).where((l) => l.contains('usually')),
+        insights(cycles([3, 2, 1])).where((line) => line.contains('usually')),
         isEmpty,
       );
       expect(
-        insights(cycles([3, 3])).where((l) => l.contains('usually')),
+        insights(cycles([3, 3])).where((line) => line.contains('usually')),
         isEmpty,
       );
     });
@@ -348,8 +409,8 @@ void main() {
         insights(
           rows,
           days: {
-            '2026-12-08': (sec: 7200, n: 4),
-            '2026-12-02': (sec: 3600, n: 2),
+            '2026-12-08': (sec: 7200, sessions: 4),
+            '2026-12-02': (sec: 3600, sessions: 2),
           },
         ),
         hasLength(3),
@@ -358,5 +419,5 @@ void main() {
   });
 }
 
-String _key(DateTime d) =>
-    '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+String _key(DateTime day) =>
+    '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';

@@ -1,31 +1,42 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pomodoro/core/domain/timer_models.dart';
 import 'package:pomodoro/core/theme/app_theme.dart';
+import 'package:pomodoro/core/theme/tag_palette.dart';
 import 'package:pomodoro/features/settings/data/settings_repository.dart';
 import 'package:pomodoro/features/settings/presentation/settings_controller.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:pomodoro/features/settings/presentation/widgets/sound_sheets.dart';
 import 'package:pomodoro/features/stats/data/stats_repository.dart';
 import 'package:pomodoro/features/stats/presentation/stats_controller.dart';
-import 'package:pomodoro/features/timer/domain/timer_models.dart';
+import 'package:pomodoro/features/stats/presentation/widgets/goal_caption.dart';
 import 'package:pomodoro/features/timer/presentation/timer_controller.dart';
 import 'package:pomodoro/features/timer/presentation/timer_screen.dart';
 import 'package:pomodoro/features/timer/presentation/widgets/circular_timer_ring.dart';
 import 'package:pomodoro/features/timer/presentation/widgets/tag_selector_pill.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart'
+    show Database, DatabaseException;
 
 import '../../../helpers/fake_platform.dart';
+import '../../../helpers/present.dart';
 import '../../../helpers/test_app.dart';
 import '../../../helpers/test_database.dart';
 
 void main() {
   late FakeAmbientService ambient;
   late SettingsController settings;
+  late Database database;
 
   Future<SettingsController> makeSettings(WidgetTester tester) async {
     SharedPreferences.setMockInitialValues({});
-    final prefs = (await tester.runAsync(SharedPreferences.getInstance))!;
+    final preferences = present(
+      await tester.runAsync(SharedPreferences.getInstance),
+    );
     ambient = FakeAmbientService();
     return settings = SettingsController(
-      SettingsRepository(prefs),
+      SettingsRepository(preferences),
       FakeAudioService(),
       ambient,
       FakeNotificationService(),
@@ -33,24 +44,41 @@ void main() {
     );
   }
 
+  // [sessions] are rows already in the database.
   Future<TimerController> pumpScreen(
     WidgetTester tester, {
     ThemeData? theme,
     DateTime Function()? clock,
+    List<Map<String, Object?>> sessions = const [],
   }) async {
-    final (db, controller) = await createTimerController(tester, clock: clock);
-    addTearDown(() => tester.runAsync(db.close));
+    final (opened, controller) = await createTimerController(
+      tester,
+      clock: clock,
+    );
+    database = opened;
+    addTearDown(() => tester.runAsync(database.close));
     addTearDown(controller.dispose);
-    final stats = StatsController(StatsRepository(db), clock: clock);
-    await tester.runAsync(stats.refresh);
+    final stats = StatsController(StatsRepository(database), clock: clock);
+    await tester.runAsync(() async {
+      for (final session in sessions) {
+        await insertSession(database, session);
+      }
+      await stats.refresh();
+    });
+    final settings = await makeSettings(tester);
     await tester.pumpWidget(
       MaterialApp(
         theme: theme ?? AppTheme.dark,
         home: Scaffold(
-          body: TimerScreen(
-            controller: controller,
-            statsController: stats,
-            settingsController: await makeSettings(tester),
+          body: Builder(
+            builder: (context) => TimerScreen(
+              controller: controller,
+              goalCaption: GoalCaption(
+                stats: stats,
+                goal: controller.settings.dailyGoal,
+              ),
+              onChooseSound: () => showAmbientSheet(context, settings),
+            ),
           ),
         ),
       ),
@@ -115,8 +143,7 @@ void main() {
       expect(find.text('Switch to Coding?'), findsOneWidget);
       expect(
         find.textContaining(
-          'Your 10m session will be saved with Deep Work. '
-          'A new session is ready with Coding.',
+          'Your 10m session will be saved with Deep Work. A new session is ready with Coding.',
         ),
         findsOneWidget,
       );
@@ -135,35 +162,17 @@ void main() {
 
   testWidgets('the goal caption says when the goal is met', (tester) async {
     final now = DateTime(2026, 12, 13, 18);
-    final (db, controller) = await createTimerController(
+    await pumpScreen(
       tester,
       clock: () => now,
-    );
-    addTearDown(() => tester.runAsync(db.close));
-    addTearDown(controller.dispose);
-    await tester.runAsync(
-      () => insertSession(db, {
-        'id': 's1',
-        'session_type': 'focus',
-        'planned_duration_sec': 6000,
-        'actual_duration_sec': 6000,
-        'completed_at_ms': now.millisecondsSinceEpoch,
-        'local_day_key': '2026-12-13',
-      }),
-    );
-    final stats = StatsController(StatsRepository(db), clock: () => now);
-    await tester.runAsync(stats.refresh);
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.dark,
-        home: Scaffold(
-          body: TimerScreen(
-            controller: controller,
-            statsController: stats,
-            settingsController: await makeSettings(tester),
-          ),
-        ),
-      ),
+      sessions: [
+        {
+          'id': 's1',
+          'planned_duration_sec': 6000,
+          'actual_duration_sec': 6000,
+          'completed_at_ms': now.millisecondsSinceEpoch,
+        },
+      ],
     );
     expect(find.text('Today 1h 40m of 1h 40m · Goal met'), findsOneWidget);
   });
@@ -232,7 +241,7 @@ void main() {
     await settle(tester);
     expect(find.text('NEXT: ROUND 2 OF 4'), findsOneWidget);
 
-    for (var i = 0; i < 6; i++) {
+    for (var skips = 0; skips < 6; skips++) {
       await controller.skip();
     }
     await settle(tester);
@@ -287,7 +296,7 @@ void main() {
 
   testWidgets('the headphones button picks a focus sound', (tester) async {
     final handle = tester.ensureSemantics();
-    await pumpScreen(tester);
+    final controller = await pumpScreen(tester);
     expect(find.bySemanticsLabel('Focus sound: None. Change'), findsOneWidget);
 
     await tester.tap(find.bySemanticsLabel('Focus sound: None. Change'));
@@ -298,6 +307,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(settings.settings.ambientId, 'rain');
     expect(ambient.previews, ['rain']);
+
+    // Close the sheet by tapping outside it.
+    await tester.tapAt(const Offset(10, 10));
+    await controller.updateSettings(settings.settings);
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Focus sound: Rain. Change'), findsOneWidget);
     handle.dispose();
   });
 
@@ -327,6 +342,64 @@ void main() {
     expect(controller.activeTag?.name, 'Coding');
   });
 
+  Future<void> openNewTag(WidgetTester tester) async {
+    await tester.tap(find.byType(TagSelectorPill));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New Tag'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('New Tag checks the name, then selects the tag', (tester) async {
+    final controller = await pumpScreen(tester);
+    await openNewTag(tester);
+    await tester.tap(find.text('Create'));
+    await tester.pump();
+    expect(find.text('Enter a name'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'coding');
+    await tester.pump();
+    expect(find.text('Enter a name'), findsNothing);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await settle(tester);
+    expect(find.text('A tag with this name already exists'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'Reviews');
+    await tester.tap(find.bySemanticsLabel(TagPalette.choices.last.name));
+    await tester.pump();
+    await tester.tap(find.text('Create'));
+    await settle(tester);
+    await tester.pumpAndSettle();
+    expect(controller.activeTag?.name, 'Reviews');
+    expect(controller.activeTag?.colorHex, TagPalette.choices.last.hex);
+  });
+
+  testWidgets('a cancelled New Tag changes nothing', (tester) async {
+    final controller = await pumpScreen(tester);
+    await openNewTag(tester);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(controller.activeTag?.name, 'Deep Work');
+    expect(controller.tags, hasLength(4));
+  });
+
+  testWidgets('a failed save keeps the dialog usable', (tester) async {
+    await pumpScreen(tester);
+    await openNewTag(tester);
+    await tester.enterText(find.byType(TextField), 'Reviews');
+    await tester.runAsync(database.close);
+    TextButton create() =>
+        tester.widget(find.widgetWithText(TextButton, 'Create'));
+    final errors = <Object>[];
+    // Called here and not tapped, so the error it lets through can be caught.
+    runZonedGuarded(
+      () => create().onPressed?.call(),
+      (error, _) => errors.add(error),
+    );
+    await settle(tester);
+    expect(errors.single, isA<DatabaseException>());
+    expect(create().onPressed, isNotNull);
+  });
+
   testWidgets('tag sheet clears the tag with No tag', (tester) async {
     final controller = await pumpScreen(tester);
     await tester.tap(find.text('Deep Work'));
@@ -348,28 +421,30 @@ void main() {
   const textScales = [1.0, 1.35, 2.0];
   for (final screen in screens) {
     for (final textScale in textScales) {
-      testWidgets('fits ${screen.width.toInt()}x${screen.height.toInt()} '
-          'at ${textScale}x text', (tester) async {
-        tester.view.physicalSize = screen * 3;
-        tester.view.devicePixelRatio = 3;
-        tester.platformDispatcher.textScaleFactorTestValue = textScale;
-        addTearDown(tester.view.reset);
-        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      testWidgets(
+        'fits ${screen.width.toInt()}x${screen.height.toInt()} at ${textScale}x text',
+        (tester) async {
+          tester.view.physicalSize = screen * 3;
+          tester.view.devicePixelRatio = 3;
+          tester.platformDispatcher.textScaleFactorTestValue = textScale;
+          addTearDown(tester.view.reset);
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
-        await pumpScreen(tester);
-        expect(tester.takeException(), isNull);
+          await pumpScreen(tester);
+          expect(tester.takeException(), isNull);
 
-        final ring = tester.getSize(find.byType(CircularTimerRing));
-        expect(ring.width, lessThanOrEqualTo(screen.width - 40));
-        expect(
-          ring.width,
-          inInclusiveRange(
-            CircularTimerRing.minSize,
-            CircularTimerRing.maxSize,
-          ),
-        );
-        expect(find.text('Short Break'), findsOneWidget);
-      });
+          final ring = tester.getSize(find.byType(CircularTimerRing));
+          expect(ring.width, lessThanOrEqualTo(screen.width - 40));
+          expect(
+            ring.width,
+            inInclusiveRange(
+              CircularTimerRing.minSize,
+              CircularTimerRing.maxSize,
+            ),
+          );
+          expect(find.text('Short Break'), findsOneWidget);
+        },
+      );
     }
   }
 

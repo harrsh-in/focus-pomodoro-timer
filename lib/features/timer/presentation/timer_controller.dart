@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/domain/timer_models.dart';
 import '../../../core/platform/ambient_service.dart';
 import '../../../core/platform/analytics_service.dart';
 import '../../../core/platform/audio_service.dart';
@@ -13,12 +14,9 @@ import '../../../core/utils/id_generator.dart';
 import '../data/tag_repository.dart';
 import '../data/timer_snapshot_repository.dart';
 import '../domain/pomodoro_state_machine.dart';
-import '../domain/timer_models.dart';
 import 'timer_effects.dart';
 
-/// Coordinates the state machine with persistence and the UI ticker.
-/// Platform effects (alarms, notifications, sound, wakelock) are in
-/// [TimerEffects].
+// Coordinates the state machine with persistence and the UI ticker. Platform effects (alarms, notifications, sound, wakelock) are in [TimerEffects].
 class TimerController extends ChangeNotifier {
   TimerController({
     required this._snapshotRepository,
@@ -60,22 +58,20 @@ class TimerController extends ChangeNotifier {
   bool _headless = false;
   bool _disposed = false;
 
-  /// Whole seconds left, updated when the displayed second changes. Only the
-  /// ring listens to it, so the rest of the screen is not rebuilt each second.
+  // Whole seconds left, updated when the displayed second changes. Only the ring listens to it, so the rest of the screen is not rebuilt each second.
   final _seconds = ValueNotifier<int>(0);
 
   TimerState get state => _state;
   List<WorkTag> get tags => _tags;
   TimerSettings get settings => _machine.settings;
 
-  /// State-change messages for screen readers. Never emitted per tick.
+  // State-change messages for screen readers. Never emitted per tick.
   Stream<String> get announcements => _announcements.stream;
 
-  /// Fires once a finished interval is saved, so readers can reload.
+  // Fires once a finished interval is saved, so readers can reload.
   Stream<void> get sessionRecorded => _sessionRecorded.stream;
 
-  /// Changes once per displayed second while the timer runs. [notifyListeners]
-  /// is for everything else.
+  // Changes once per displayed second while the timer runs. [notifyListeners] is for everything else.
   Listenable get secondTicks => _seconds;
 
   WorkTag? get activeTag {
@@ -85,8 +81,7 @@ class TimerController extends ChangeNotifier {
     return null;
   }
 
-  /// A completed state already holds the next interval, so it displays that
-  /// interval at full length, ready to start.
+  // A completed state already holds the next interval, so it displays that interval at full length, ready to start.
   int get displayRemainingMs => _state.status == TimerStatus.completed
       ? _state.plannedDurationMs
       : _state.remainingMsAt(_nowMs);
@@ -94,8 +89,7 @@ class TimerController extends ChangeNotifier {
   double get displayProgress =>
       _state.status == TimerStatus.completed ? 0 : _state.progressAt(_nowMs);
 
-  /// True when the current interval shows its full length (nothing used
-  /// yet), so Reset means starting the rounds over instead.
+  // True when the current interval shows its full length (nothing used yet), so Reset means starting the rounds over instead.
   bool get isAtIntervalStart =>
       _state.status == TimerStatus.idle ||
       _state.status == TimerStatus.completed;
@@ -107,9 +101,7 @@ class TimerController extends ChangeNotifier {
 
   int get _nowMs => _clock().millisecondsSinceEpoch;
 
-  /// With [headless] there is no screen: a widget or notification tap started
-  /// the app only to apply an action. Nothing is shown, no ticker runs, and
-  /// the alarms and notifications of the running process are kept.
+  // With [headless] there is no screen: a widget or notification tap started the app only to apply an action. Nothing is shown, no ticker runs, and the alarms and notifications of the running process are kept.
   Future<void> init({bool headless = false}) async {
     _headless = headless;
     _tags = await _tagRepository.getAll();
@@ -124,7 +116,7 @@ class TimerController extends ChangeNotifier {
       // A tag deleted since the snapshot was saved is no longer active.
       final tagGone =
           saved.activeTagId != null &&
-          !_tags.any((t) => t.id == saved.activeTagId);
+          !_tags.any((tag) => tag.id == saved.activeTagId);
       _state = tagGone
           ? saved.copyWith(
               activeTagId: _tags.isEmpty ? null : _tags.first.id,
@@ -132,8 +124,7 @@ class TimerController extends ChangeNotifier {
             )
           : saved;
     }
-    // Alarms and notifications left by a previous process are stale; the
-    // ones that still apply are recreated below from the restored state.
+    // Alarms and notifications left by a previous process are stale; the ones that still apply are recreated below from the restored state.
     if (!headless) _effects.clearStale();
     // Records and advances intervals that finished while the app was dead.
     await _catchUp();
@@ -146,8 +137,7 @@ class TimerController extends ChangeNotifier {
           AppLifecycleState.detached => false,
           _ => true,
         };
-    // A headless run changes things only when it applies an action: syncing
-    // the saved state first would flash the old state on the widget.
+    // A headless run changes things only when it applies an action: syncing the saved state first would flash the old state on the widget.
     if (headless) return;
     _syncRuntime();
     _lifecycleListener = AppLifecycleListener(
@@ -164,14 +154,7 @@ class TimerController extends ChangeNotifier {
     );
   }
 
-  /// Applies a tap from the widget or the notification: `pause`, `resume`,
-  /// `start`, or `tick` (an interval ended). An action that does not fit the
-  /// state does nothing, so a stale widget or a double tap is harmless.
-  /// [atMs] is when the user tapped. A run with no screen needs a second or
-  /// more to start, and the time lost must not count: the widget showed the
-  /// result at the tap time already.
-  /// Returns false when the app must open instead: Start before the
-  /// notification permission was asked, which only a screen can do.
+  // Applies a tap from the widget or the notification: `pause`, `resume`, `start`, or `tick` (an interval ended). An action that does not fit the state does nothing, so a stale widget or a double tap is harmless. [atMs] is when the user tapped. A run with no screen needs a second or more to start, and the time lost must not count: the widget showed the result at the tap time already. Returns false when the app must open instead: Start before the notification permission was asked, which only a screen can do.
   Future<bool> handleAction(String action, {int? atMs}) async {
     await _catchUp();
     switch (action) {
@@ -240,8 +223,7 @@ class TimerController extends ChangeNotifier {
     );
   }
 
-  /// Time run in the current interval if it is a started focus, else null.
-  /// A skip saves this time, so the screen tells the user.
+  // Time run in the current interval if it is a started focus, else null. A skip saves this time, so the screen tells the user.
   Duration? get startedFocusTime {
     final started =
         _state.status == TimerStatus.running ||
@@ -288,13 +270,10 @@ class TimerController extends ChangeNotifier {
     );
   }
 
-  /// The tag cannot change while the timer runs. Pause first.
+  // The tag cannot change while the timer runs. Pause first.
   bool get isTagLocked => _state.status == TimerStatus.running;
 
-  /// True when switching to [tagId] saves the session so far under the old
-  /// tag and leaves a new one with [tagId]: a focus interval that has time
-  /// run and is paused (see [selectTagAndSplit]). The caller asks first.
-  /// Any other tag change just sets the tag with [selectTag].
+  // True when switching to [tagId] saves the session so far under the old tag and leaves a new one with [tagId]: a focus interval that has time run and is paused (see [selectTagAndSplit]). The caller asks first. Any other tag change just sets the tag with [selectTag].
   bool tagChangeSavesSession(String? tagId) =>
       tagId != _state.activeTagId &&
       _state.status == TimerStatus.paused &&
@@ -307,8 +286,7 @@ class TimerController extends ChangeNotifier {
   Future<void> _setTag(String? tagId) =>
       _apply(_machine.selectTag(_state, tagId));
 
-  /// Saves the time run so far under the old tag and leaves a new full-length
-  /// focus interval with [tagId], ready to start.
+  // Saves the time run so far under the old tag and leaves a new full-length focus interval with [tagId], ready to start.
   Future<void> selectTagAndSplit(String? tagId) {
     final now = _clock();
     return _apply(
@@ -323,9 +301,7 @@ class TimerController extends ChangeNotifier {
     );
   }
 
-  /// Creates a custom tag. It is not selected: the caller does that through
-  /// [selectTag], or asks first when [tagChangeSavesSession]. Throws
-  /// [DuplicateTagNameException] when the name is taken.
+  // Creates a custom tag. It is not selected: the caller does that through [selectTag], or asks first when [tagChangeSavesSession]. Throws [DuplicateTagNameException] when the name is taken.
   Future<WorkTag> createTag({
     required String name,
     required int colorHex,
@@ -337,27 +313,24 @@ class TimerController extends ChangeNotifier {
     return tag;
   }
 
-  /// Renames and recolours a tag. Throws [DuplicateTagNameException] when
-  /// another tag has the name.
+  // Renames and recolours a tag. Throws [DuplicateTagNameException] when another tag has the name.
   Future<WorkTag> updateTag(
     String id, {
     required String name,
     required int colorHex,
   }) async {
     final tag = await _tagRepository.update(id, name: name, colorHex: colorHex);
-    _tags = [for (final t in _tags) t.id == id ? tag : t];
+    _tags = [for (final existing in _tags) existing.id == id ? tag : existing];
     _notify();
     return tag;
   }
 
-  /// Deletes a tag. If it was the active one, the first remaining tag
-  /// becomes active, or none when it was the last. This changes the tag of
-  /// an interval that has time run, because the old tag no longer exists.
+  // Deletes a tag. If it was the active one, the first remaining tag becomes active, or none when it was the last. This changes the tag of an interval that has time run, because the old tag no longer exists.
   Future<void> deleteTag(String id) async {
     await _tagRepository.delete(id);
     _tags = [
-      for (final t in _tags)
-        if (t.id != id) t,
+      for (final tag in _tags)
+        if (tag.id != id) tag,
     ];
     if (_state.activeTagId == id) {
       await _setTag(_tags.isEmpty ? null : _tags.first.id);
@@ -366,14 +339,11 @@ class TimerController extends ChangeNotifier {
     }
   }
 
-  /// Applies new settings. Idle and completed states show a full interval,
-  /// so they pick up new durations now; a running or paused interval keeps
-  /// its length and the next interval uses the new settings.
+  // Applies new settings. Idle and completed states show a full interval, so they pick up new durations now; a running or paused interval keeps its length and the next interval uses the new settings.
   Future<void> updateSettings(TimerSettings next) {
     final previous = settings;
     _machine = PomodoroStateMachine(next);
-    // Only lengths and rounds change what an idle interval shows. Other
-    // settings (sound, haptics, goal) must not rewrite the saved state.
+    // Only lengths and rounds change what an idle interval shows. Other settings (sound, haptics, goal) must not rewrite the saved state.
     final shapeChanged =
         next.focusDuration != previous.focusDuration ||
         next.shortBreakDuration != previous.shortBreakDuration ||
@@ -425,9 +395,7 @@ class TimerController extends ChangeNotifier {
     });
   }
 
-  /// Ticks until no interval has run out. [_apply] sets the state at once, so
-  /// the loop ends when a tick changes nothing. Auto-start stops at the end of
-  /// a cycle, so it is short.
+  // Ticks until no interval has run out. [_apply] sets the state at once, so the loop ends when a tick changes nothing. Auto-start stops at the end of a cycle, so it is short.
   Future<void> _catchUp() async {
     TimerState before;
     do {
@@ -447,9 +415,7 @@ class TimerController extends ChangeNotifier {
     final completed = result.sessionToPersist;
     if (completed != null) {
       _analytics.log('session_complete', {'type': completed.sessionType.name});
-      // Completions older than the alarm backstop were signalled by the alarm
-      // (or happened while the app was closed), so they get no chime. A
-      // headless run starts at the end time, when the alarm rings itself.
+      // Completions older than the alarm backstop were signalled by the alarm (or happened while the app was closed), so they get no chime. A headless run starts at the end time, when the alarm rings itself.
       final isFresh =
           !_headless &&
           now.millisecondsSinceEpoch - completed.completedAtMs <
@@ -464,8 +430,7 @@ class TimerController extends ChangeNotifier {
     return Future.value();
   }
 
-  /// Starts or stops the ticker, and lets the platform effects follow the
-  /// state. The ticker runs only while the app is visible and the timer runs.
+  // Starts or stops the ticker, and lets the platform effects follow the state. The ticker runs only while the app is visible and the timer runs.
   void _syncRuntime() {
     final shouldTick = _isVisible && _state.status == TimerStatus.running;
     if (shouldTick && _ticker == null) {
@@ -477,19 +442,18 @@ class TimerController extends ChangeNotifier {
     _effects.sync(_state, _machine, visible: _isVisible);
   }
 
-  /// Usage event for the current interval type. Never the tag.
+  // Usage event for the current interval type. Never the tag.
   void _logTimer(String name) =>
       _analytics.log(name, {'type': _state.sessionType.name});
 
-  /// Button feedback; Android drops it when system touch feedback is off.
+  // Button feedback; Android drops it when system touch feedback is off.
   void _tapHaptic() {
     if (settings.hapticsEnabled && !_headless) {
       unawaited(HapticFeedback.lightImpact());
     }
   }
 
-  /// Listeners are told only while the controller is alive: tag and settings
-  /// calls finish after an await.
+  // Listeners are told only while the controller is alive: tag and settings calls finish after an await.
   void _notify() {
     if (!_disposed) notifyListeners();
   }

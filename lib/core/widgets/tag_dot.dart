@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Small filled circle in a tag's colour.
+// Small filled circle in a tag's colour.
 class TagDot extends StatelessWidget {
   const TagDot({super.key, required this.color});
 

@@ -1,9 +1,9 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pomodoro/core/domain/timer_models.dart';
 import 'package:pomodoro/features/timer/data/tag_repository.dart';
 import 'package:pomodoro/features/timer/data/timer_snapshot_repository.dart';
 import 'package:pomodoro/features/timer/domain/pomodoro_state_machine.dart';
-import 'package:pomodoro/features/timer/domain/timer_models.dart';
 import 'package:pomodoro/features/timer/presentation/timer_controller.dart';
 import 'package:pomodoro/features/timer/presentation/timer_effects.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -14,7 +14,7 @@ import '../../../helpers/test_database.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late Database db;
+  late Database database;
   late DateTime now;
   late TimerController controller;
   late List<String> announced;
@@ -26,8 +26,8 @@ void main() {
   late FakeAnalyticsService analytics;
 
   TimerController buildController() => TimerController(
-    snapshotRepository: TimerSnapshotRepository(db),
-    tagRepository: TagRepository(db),
+    snapshotRepository: TimerSnapshotRepository(database),
+    tagRepository: TagRepository(database),
     notifications: notifications,
     audio: audio,
     ambient: ambient,
@@ -41,7 +41,7 @@ void main() {
       WidgetsBinding.instance.handleAppLifecycleStateChanged(state);
 
   setUp(() async {
-    db = await openTestDatabase();
+    database = await openTestDatabase();
     now = DateTime(2026, 12, 13, 9);
     notifications = FakeNotificationService();
     audio = FakeAudioService();
@@ -57,10 +57,11 @@ void main() {
 
   tearDown(() async {
     controller.dispose();
-    await db.close();
+    await database.close();
   });
 
-  Future<TimerState?> savedSnapshot() => TimerSnapshotRepository(db).load();
+  Future<TimerState?> savedSnapshot() =>
+      TimerSnapshotRepository(database).load();
 
   test(
     'first launch starts idle on the first preset tag and persists',
@@ -69,7 +70,7 @@ void main() {
       expect(controller.state.status, TimerStatus.idle);
       expect(controller.activeTag?.name, 'Deep Work');
       expect(controller.displayRemainingMs, 25 * 60 * 1000);
-      expect((await savedSnapshot())!.status, TimerStatus.idle);
+      expect((await savedSnapshot())?.status, TimerStatus.idle);
     },
   );
 
@@ -95,7 +96,7 @@ void main() {
 
     await controller.startOrResume();
     expect(
-      (await savedSnapshot())!.targetEndEpochMs,
+      (await savedSnapshot())?.targetEndEpochMs,
       now.millisecondsSinceEpoch + 25 * 60 * 1000,
     );
 
@@ -103,7 +104,7 @@ void main() {
     expect(controller.displayRemainingMs, 15 * 60 * 1000);
 
     await controller.pause();
-    expect((await savedSnapshot())!.remainingMsWhenPaused, 15 * 60 * 1000);
+    expect((await savedSnapshot())?.remainingMsWhenPaused, 15 * 60 * 1000);
 
     await controller.startOrResume();
     await Future<void>.delayed(Duration.zero);
@@ -118,7 +119,7 @@ void main() {
     var recorded = 0;
     controller.sessionRecorded.listen((_) => recorded++);
     final end = now.subtract(const Duration(hours: 1));
-    await TimerSnapshotRepository(db).save(
+    await TimerSnapshotRepository(database).save(
       TimerState(
         status: TimerStatus.running,
         sessionType: SessionType.focus,
@@ -139,10 +140,10 @@ void main() {
     expect(controller.displayRemainingMs, 5 * 60 * 1000);
     expect(controller.displayProgress, 0);
 
-    final sessions = await db.query('focus_sessions');
+    final sessions = await database.query('focus_sessions');
     expect(sessions.single['tag_id'], 'coding');
     expect(sessions.single['completed_at_ms'], end.millisecondsSinceEpoch);
-    expect((await savedSnapshot())!.status, TimerStatus.completed);
+    expect((await savedSnapshot())?.status, TimerStatus.completed);
 
     await Future<void>.delayed(Duration.zero);
     expect(recorded, 1);
@@ -160,7 +161,7 @@ void main() {
     reopened.dispose();
     again.dispose();
 
-    expect(await db.query('focus_sessions'), hasLength(1));
+    expect(await database.query('focus_sessions'), hasLength(1));
   });
 
   test('creating a tag adds it without selecting it', () async {
@@ -172,7 +173,7 @@ void main() {
     expect(controller.tags.last.id, tag.id);
     expect(controller.activeTag?.name, 'Deep Work');
     await controller.selectTag(tag.id);
-    expect((await savedSnapshot())!.activeTagId, tag.id);
+    expect((await savedSnapshot())?.activeTagId, tag.id);
   });
 
   test('the focus sound is asked for again when the app is shown', () async {
@@ -183,8 +184,7 @@ void main() {
     await controller.startOrResume();
     expect(ambient.last?.$1, 'rain');
 
-    // The native service stops by itself when another app takes audio, so
-    // nothing changes in Dart; returning to the app must send the call again.
+    // The native service stops by itself when another app takes audio, so nothing changes in Dart; returning to the app must send the call again.
     setLifecycle(AppLifecycleState.inactive);
     setLifecycle(AppLifecycleState.hidden);
     final before = ambient.syncs.length;
@@ -233,7 +233,7 @@ void main() {
     expect(controller.activeTag?.id, 'coding');
     expect(controller.state.currentRound, 1);
     expect(controller.displayRemainingMs, 25 * 60 * 1000);
-    final saved = (await db.query('focus_sessions')).single;
+    final saved = (await database.query('focus_sessions')).single;
     expect(saved['tag_id'], 'deep-work');
     expect(saved['outcome'], 'completed');
     expect(saved['actual_duration_sec'], 10 * 60);
@@ -245,37 +245,40 @@ void main() {
     controller.dispose();
     controller = buildController();
     await controller.init();
-    final rows = await db.query('focus_sessions', orderBy: 'completed_at_ms');
-    expect(rows.map((r) => (r['tag_id'], r['actual_duration_sec'])), [
+    final rows = await database.query(
+      'focus_sessions',
+      orderBy: 'completed_at_ms',
+    );
+    expect(rows.map((row) => (row['tag_id'], row['actual_duration_sec'])), [
       ('deep-work', 600),
       ('coding', 1500),
     ]);
     // Both parts belong to the same cycle and round.
-    expect(rows.map((r) => r['round_number']).toSet(), {1});
-    expect(rows.map((r) => r['cycle_start_ms']).toSet(), hasLength(1));
+    expect(rows.map((row) => row['round_number']).toSet(), {1});
+    expect(rows.map((row) => row['cycle_start_ms']).toSet(), hasLength(1));
   });
 
   test(
     'a setting that does not change lengths leaves the snapshot alone',
     () async {
       await controller.init();
-      await db.update('timer_snapshot', {'current_round': 3});
+      await database.update('timer_snapshot', {'current_round': 3});
       await controller.updateSettings(
         controller.settings.copyWith(hapticsEnabled: false),
       );
-      expect((await savedSnapshot())!.currentRound, 3);
+      expect((await savedSnapshot())?.currentRound, 3);
 
       await controller.updateSettings(
         controller.settings.copyWith(
           focusDuration: const Duration(minutes: 30),
         ),
       );
-      expect((await savedSnapshot())!.plannedDurationMs, 30 * 60 * 1000);
+      expect((await savedSnapshot())?.plannedDurationMs, 30 * 60 * 1000);
     },
   );
 
   test('a snapshot with a deleted tag falls back to the first tag', () async {
-    await TimerSnapshotRepository(db).save(
+    await TimerSnapshotRepository(database).save(
       TimerState.initial(settings: const TimerSettings(), defaultTagId: 'gone'),
     );
     await controller.init();
@@ -305,8 +308,8 @@ void main() {
 
     await controller.deleteTag('study');
     expect(controller.activeTag?.id, 'deep-work');
-    expect((await savedSnapshot())!.activeTagId, 'deep-work');
-    expect(controller.tags.map((t) => t.id), ['deep-work', 'coding']);
+    expect((await savedSnapshot())?.activeTagId, 'deep-work');
+    expect(controller.tags.map((tag) => tag.id), ['deep-work', 'coding']);
   });
 
   test('deleting the last tag leaves no active tag', () async {
@@ -316,7 +319,19 @@ void main() {
     }
     expect(controller.tags, isEmpty);
     expect(controller.activeTag, isNull);
-    expect((await savedSnapshot())!.activeTagId, isNull);
+    expect((await savedSnapshot())?.activeTagId, isNull);
+  });
+
+  test('an alarm that could not be set is set at the next change', () async {
+    notifications.scheduleFails = true;
+    await controller.init();
+    await controller.startOrResume();
+    await pumpEventQueue();
+    expect(notifications.scheduledAtMs, isNull);
+
+    notifications.scheduleFails = false;
+    await controller.updateSettings(controller.settings);
+    expect(notifications.scheduledAtMs, isNotNull);
   });
 
   test('skip announces the next interval', () async {
@@ -383,7 +398,7 @@ void main() {
     test('None never plays', () async {
       await controller.init();
       await controller.startOrResume();
-      expect(ambient.syncs.map((s) => s.$1), everyElement(isNull));
+      expect(ambient.syncs.map((sync) => sync.$1), everyElement(isNull));
     });
   });
 
@@ -447,7 +462,7 @@ void main() {
       await controller.handleAction('pause');
       expect(controller.state.status, TimerStatus.paused);
       expect(controller.state.remainingMsWhenPaused, 15 * 60 * 1000);
-      expect((await savedSnapshot())!.status, TimerStatus.paused);
+      expect((await savedSnapshot())?.status, TimerStatus.paused);
 
       await controller.handleAction('resume');
       expect(
@@ -496,7 +511,9 @@ void main() {
       expect(notifications.progressPosts, posts);
 
       await controller.handleAction('pause');
-      expect(widget.updates.skip(updates).map((u) => u.$1), ['paused']);
+      expect(widget.updates.skip(updates).map((update) => update.$1), [
+        'paused',
+      ]);
     });
 
     test('a run with no screen keeps alarms exact and stays silent', () async {
@@ -511,7 +528,10 @@ void main() {
       await controller.handleAction('tick');
       expect(controller.state.status, TimerStatus.completed);
       expect(notifications.shown, isEmpty);
-      expect((await db.query('focus_sessions')).single['completed_at_ms'], end);
+      expect(
+        (await database.query('focus_sessions')).single['completed_at_ms'],
+        end,
+      );
 
       await controller.handleAction('start');
       expect(
@@ -533,8 +553,8 @@ void main() {
   test('auto-start schedules a second alarm for the next interval', () async {
     controller.dispose();
     controller = TimerController(
-      snapshotRepository: TimerSnapshotRepository(db),
-      tagRepository: TagRepository(db),
+      snapshotRepository: TimerSnapshotRepository(database),
+      tagRepository: TagRepository(database),
       notifications: notifications,
       audio: audio,
       ambient: ambient,
@@ -565,8 +585,8 @@ void main() {
   test('after a long lock, catch-up finishes the announced interval', () async {
     controller.dispose();
     controller = TimerController(
-      snapshotRepository: TimerSnapshotRepository(db),
-      tagRepository: TagRepository(db),
+      snapshotRepository: TimerSnapshotRepository(database),
+      tagRepository: TagRepository(database),
       notifications: notifications,
       audio: audio,
       ambient: ambient,
@@ -589,8 +609,11 @@ void main() {
     expect(controller.state.status, TimerStatus.completed);
     expect(controller.state.sessionType, SessionType.focus);
     expect(controller.state.currentRound, 2);
-    final rows = await db.query('focus_sessions', orderBy: 'completed_at_ms');
-    expect(rows.map((r) => r['session_type']), ['focus', 'shortBreak']);
+    final rows = await database.query(
+      'focus_sessions',
+      orderBy: 'completed_at_ms',
+    );
+    expect(rows.map((row) => row['session_type']), ['focus', 'shortBreak']);
   });
 
   test(
@@ -609,22 +632,27 @@ void main() {
   );
 
   for (final exact in [true, false]) {
-    test('a completion the hidden alarm rang is signalled again only if '
-        'the alarm was not exact (exact: $exact)', () async {
-      notifications.exactAlarms = exact;
-      await controller.init();
-      await controller.startOrResume();
-      final end = now.millisecondsSinceEpoch + 25 * 60 * 1000;
-      setLifecycle(AppLifecycleState.inactive);
-      setLifecycle(AppLifecycleState.hidden);
-      await Future<void>.delayed(Duration.zero);
+    test(
+      'a completion the hidden alarm rang is signalled again only if the alarm was not exact (exact: $exact)',
+      () async {
+        notifications.exactAlarms = exact;
+        await controller.init();
+        await controller.startOrResume();
+        final end = now.millisecondsSinceEpoch + 25 * 60 * 1000;
+        setLifecycle(AppLifecycleState.inactive);
+        setLifecycle(AppLifecycleState.hidden);
+        await Future<void>.delayed(Duration.zero);
 
-      now = DateTime.fromMillisecondsSinceEpoch(end + 1000);
-      setLifecycle(AppLifecycleState.inactive);
-      setLifecycle(AppLifecycleState.resumed);
-      await Future<void>.delayed(Duration.zero);
-      expect(notifications.shown, exact ? isEmpty : ['Focus session complete']);
-    });
+        now = DateTime.fromMillisecondsSinceEpoch(end + 1000);
+        setLifecycle(AppLifecycleState.inactive);
+        setLifecycle(AppLifecycleState.resumed);
+        await Future<void>.delayed(Duration.zero);
+        expect(
+          notifications.shown,
+          exact ? isEmpty : ['Focus session complete'],
+        );
+      },
+    );
   }
 
   test('skip and reset record the time run without counting it', () async {
@@ -639,8 +667,11 @@ void main() {
     now = now.add(const Duration(minutes: 1));
     await controller.reset();
 
-    final rows = await db.query('focus_sessions', orderBy: 'completed_at_ms');
-    expect(rows.map((r) => (r['outcome'], r['actual_duration_sec'])), [
+    final rows = await database.query(
+      'focus_sessions',
+      orderBy: 'completed_at_ms',
+    );
+    expect(rows.map((row) => (row['outcome'], row['actual_duration_sec'])), [
       ('skipped', 180),
       ('stopped', 60),
     ]);
@@ -723,7 +754,7 @@ void main() {
       const TimerSettings(focusDuration: Duration(minutes: 50)),
     );
     expect(controller.displayRemainingMs, 50 * 60 * 1000);
-    expect((await savedSnapshot())!.plannedDurationMs, 50 * 60 * 1000);
+    expect((await savedSnapshot())?.plannedDurationMs, 50 * 60 * 1000);
 
     await controller.startOrResume();
     await controller.updateSettings(

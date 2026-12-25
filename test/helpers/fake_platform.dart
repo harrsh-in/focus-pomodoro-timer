@@ -14,6 +14,7 @@ class FakeNotificationService implements NotificationService {
   bool alertsOnTime = true;
   int allowAlertsRequests = 0;
   bool exactAlarms = true;
+  bool scheduleFails = false;
   int? scheduledAtMs;
   String? scheduledTitle;
   String? scheduledChimeId;
@@ -46,6 +47,7 @@ class FakeNotificationService implements NotificationService {
     required bool vibrate,
     bool chained = false,
   }) async {
+    if (scheduleFails) throw StateError('no alarm');
     if (chained) {
       chainedAtMs = atEpochMs;
       chainedTitle = title;
@@ -119,7 +121,7 @@ class FakeAudioService implements AudioService {
 }
 
 class FakeAmbientService implements AmbientService {
-  /// Every sync as (sound, volume, ends at); the last one is the state.
+  // Every sync as (sound, volume, ends at); the last one is the state.
   final syncs = <(String?, int, int?)>[];
   final previews = <String>[];
 
@@ -139,7 +141,7 @@ class FakeAmbientService implements AmbientService {
 }
 
 class FakeTimerWidgetService implements TimerWidgetService {
-  /// Every update as (status, ends at, remaining); the last one is the state.
+  // Every update as (status, ends at, remaining); the last one is the state.
   final updates = <(String, int?, int?)>[];
 
   (String, int?, int?)? get last => updates.isEmpty ? null : updates.last;
@@ -164,7 +166,7 @@ class FakeTimerWidgetService implements TimerWidgetService {
 }
 
 class FakeAnalyticsService implements AnalyticsService {
-  /// Every event as its name, then its parameters when it has any.
+  // Every event as its name, then its parameters when it has any.
   final events = <String>[];
   bool? enabled;
 

@@ -7,29 +7,32 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import '../../helpers/test_database.dart';
 
 void main() {
-  late Database db;
+  late Database database;
 
-  setUp(() async => db = await openTestDatabase());
-  tearDown(() => db.close());
+  setUp(() async => database = await openTestDatabase());
+  tearDown(() => database.close());
 
   test('enables foreign keys', () async {
-    final rows = await db.rawQuery('PRAGMA foreign_keys');
+    final rows = await database.rawQuery('PRAGMA foreign_keys');
     expect(rows.single.values.single, 1);
   });
 
   test('seeds the four preset tags in order', () async {
-    final rows = await db.query('tags', orderBy: 'sort_order');
-    expect(rows.map((r) => (r['name'], r['color_hex'], r['is_custom'])), [
-      ('Deep Work', 0xFFF4F4F5, 0),
-      ('Coding', 0xFF38BDF8, 0),
-      ('Study', 0xFFA78BFA, 0),
-      ('Reading', 0xFF34D399, 0),
-    ]);
+    final rows = await database.query('tags', orderBy: 'sort_order');
+    expect(
+      rows.map((row) => (row['name'], row['color_hex'], row['is_custom'])),
+      [
+        ('Deep Work', 0xFFF4F4F5, 0),
+        ('Coding', 0xFF38BDF8, 0),
+        ('Study', 0xFFA78BFA, 0),
+        ('Reading', 0xFF34D399, 0),
+      ],
+    );
   });
 
   test('rejects sessions referencing a missing tag', () async {
     expect(
-      insertSession(db, {'id': 's1', 'tag_id': 'missing'}),
+      insertSession(database, {'id': 's1', 'tag_id': 'missing'}),
       throwsA(isA<DatabaseException>()),
     );
   });
@@ -41,7 +44,7 @@ void main() {
       'total_rounds',
     ]) {
       expect(
-        db.insert('focus_sessions', {
+        database.insert('focus_sessions', {
           'id': 's1',
           'session_type': 'focus',
           'planned_duration_sec': 1500,
@@ -59,15 +62,15 @@ void main() {
       );
     }
     expect(
-      insertSession(db, {'id': 's2', 'outcome': 'paused'}),
+      insertSession(database, {'id': 's2', 'outcome': 'paused'}),
       throwsA(isA<DatabaseException>()),
     );
   });
 
   test('deleting a tag keeps its sessions untagged', () async {
-    await insertSession(db, {'id': 's1', 'tag_id': 'coding'});
-    await db.delete('tags', where: 'id = ?', whereArgs: ['coding']);
-    final session = (await db.query('focus_sessions')).single;
+    await insertSession(database, {'id': 's1', 'tag_id': 'coding'});
+    await database.delete('tags', where: 'id = ?', whereArgs: ['coding']);
+    final session = (await database.query('focus_sessions')).single;
     expect(session['tag_id'], isNull);
   });
 
@@ -81,19 +84,19 @@ void main() {
       path,
       options: OpenDatabaseOptions(
         version: 2,
-        onCreate: (db, _) async {
-          await db.execute(
+        onCreate: (database, _) async {
+          await database.execute(
             'CREATE TABLE tags (id TEXT PRIMARY KEY, name TEXT NOT NULL)',
           );
-          await db.execute(
+          await database.execute(
             'CREATE TABLE focus_sessions (id TEXT PRIMARY KEY, extra TEXT)',
           );
-          await db.execute(
+          await database.execute(
             'CREATE TABLE timer_snapshot (id INTEGER PRIMARY KEY)',
           );
-          await db.insert('tags', {'id': 'mine', 'name': 'Mine'});
-          await db.insert('focus_sessions', {'id': 's1'});
-          await db.insert('timer_snapshot', {'id': 1});
+          await database.insert('tags', {'id': 'mine', 'name': 'Mine'});
+          await database.insert('focus_sessions', {'id': 's1'});
+          await database.insert('timer_snapshot', {'id': 1});
         },
       ),
     );
@@ -108,20 +111,23 @@ void main() {
     expect(await upgraded.query('focus_sessions'), isEmpty);
     expect(await upgraded.query('timer_snapshot'), isEmpty);
     expect(
-      (await upgraded.query('tags', orderBy: 'sort_order')).map((r) => r['id']),
+      (await upgraded.query(
+        'tags',
+        orderBy: 'sort_order',
+      )).map((row) => row['id']),
       ['deep-work', 'coding', 'study', 'reading'],
     );
     for (final table in const ['tags', 'focus_sessions', 'timer_snapshot']) {
       expect(
         await upgraded.rawQuery('PRAGMA table_info($table)'),
-        await db.rawQuery('PRAGMA table_info($table)'),
+        await database.rawQuery('PRAGMA table_info($table)'),
       );
     }
   });
 
   test('allows only one timer snapshot row', () async {
     expect(
-      db.insert('timer_snapshot', {
+      database.insert('timer_snapshot', {
         'id': 2,
         'status': 'idle',
         'session_type': 'focus',

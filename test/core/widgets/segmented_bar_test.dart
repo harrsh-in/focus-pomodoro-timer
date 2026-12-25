@@ -27,7 +27,7 @@ void main() {
   testWidgets('reports selection and taps through', (tester) async {
     final handle = tester.ensureSemantics();
     int? tapped;
-    await pumpBar(tester, (v) => tapped = v);
+    await pumpBar(tester, (value) => tapped = value);
     expect(
       tester.getSemantics(find.bySemanticsLabel('One')),
       matchesSemantics(

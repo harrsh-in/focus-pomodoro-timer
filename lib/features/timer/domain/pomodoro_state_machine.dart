@@ -1,23 +1,8 @@
 import 'dart:math' as math;
 
-import 'timer_models.dart';
+import '../../../core/domain/timer_models.dart';
 
 class TimerState {
-  final TimerStatus status;
-  final SessionType sessionType;
-  final String? activeTagId;
-  final int currentRound;
-  final int totalRounds;
-  final int plannedDurationMs;
-  final int remainingMsWhenPaused;
-  final int? targetEndEpochMs;
-
-  /// First Start of the current interval; null until it starts.
-  final int? intervalStartMs;
-
-  /// Start of the first interval of the current cycle; null until it starts.
-  final int? cycleStartMs;
-
   const TimerState({
     required this.status,
     required this.sessionType,
@@ -48,6 +33,21 @@ class TimerState {
     );
   }
 
+  final TimerStatus status;
+  final SessionType sessionType;
+  final String? activeTagId;
+  final int currentRound;
+  final int totalRounds;
+  final int plannedDurationMs;
+  final int remainingMsWhenPaused;
+  final int? targetEndEpochMs;
+
+  // First Start of the current interval; null until it starts.
+  final int? intervalStartMs;
+
+  // Start of the first interval of the current cycle; null until it starts.
+  final int? cycleStartMs;
+
   int remainingMsAt(int nowEpochMs) {
     switch (status) {
       case TimerStatus.idle:
@@ -65,8 +65,11 @@ class TimerState {
 
   double progressAt(int nowEpochMs) {
     if (plannedDurationMs <= 0) return 0;
-    final rem = remainingMsAt(nowEpochMs);
-    return ((plannedDurationMs - rem) / plannedDurationMs).clamp(0.0, 1.0);
+    final remainingMs = remainingMsAt(nowEpochMs);
+    return ((plannedDurationMs - remainingMs) / plannedDurationMs).clamp(
+      0.0,
+      1.0,
+    );
   }
 
   TimerState copyWith({
@@ -108,24 +111,23 @@ class TimerState {
 }
 
 class PomodoroMachineResult {
+  const PomodoroMachineResult({required this.nextState, this.sessionToPersist});
+
   final TimerState nextState;
   final FocusSessionRecord? sessionToPersist;
-
-  const PomodoroMachineResult({required this.nextState, this.sessionToPersist});
 }
 
 class PomodoroStateMachine {
-  final TimerSettings settings;
-
   const PomodoroStateMachine(this.settings);
+
+  final TimerSettings settings;
 
   PomodoroMachineResult startOrResume(TimerState state, int nowEpochMs) {
     if (state.status == TimerStatus.running) {
       return PomodoroMachineResult(nextState: state);
     }
 
-    // A completed state already holds the prepared next interval (see
-    // onTickOrAlarm), so it starts at full duration exactly like idle.
+    // A completed state already holds the prepared next interval (see onTickOrAlarm), so it starts at full duration exactly like idle.
     final durationToRun = state.status == TimerStatus.paused
         ? math.max(1000, state.remainingMsWhenPaused)
         : state.plannedDurationMs;
@@ -136,21 +138,20 @@ class PomodoroStateMachine {
   }
 
   PomodoroMachineResult pause(TimerState state, int nowEpochMs) {
-    if (state.status != TimerStatus.running || state.targetEndEpochMs == null) {
+    final endMs = state.targetEndEpochMs;
+    if (state.status != TimerStatus.running || endMs == null) {
       return PomodoroMachineResult(nextState: state);
     }
-    final rem = math.max(0, state.targetEndEpochMs! - nowEpochMs);
     return PomodoroMachineResult(
       nextState: state.copyWith(
         status: TimerStatus.paused,
-        remainingMsWhenPaused: rem,
+        remainingMsWhenPaused: math.max(0, endMs - nowEpochMs),
         clearTargetEnd: true,
       ),
     );
   }
 
-  /// Throws the running interval away and opens a new cycle: the next Start
-  /// stamps a new cycle key, so a reset never joins the cycle before it.
+  // Throws the running interval away and opens a new cycle: the next Start stamps a new cycle key, so a reset never joins the cycle before it.
   PomodoroMachineResult reset(
     TimerState state,
     int nowEpochMs,
@@ -172,7 +173,7 @@ class PomodoroStateMachine {
     );
   }
 
-  /// Starts the cycle over: an idle focus interval in round 1.
+  // Starts the cycle over: an idle focus interval in round 1.
   PomodoroMachineResult resetRounds(
     TimerState state,
     int nowEpochMs,
@@ -202,8 +203,7 @@ class PomodoroStateMachine {
     DateTime localNow, {
     required String Function() idGenerator,
   }) {
-    // A skipped interval is recorded even if it never started, so the cycle
-    // shows it. Stamping the cycle first keeps later rows in the same one.
+    // A skipped interval is recorded even if it never started, so the cycle shows it. Stamping the cycle first keeps later rows in the same one.
     final cycleStartMs = state.cycleStartMs ?? nowEpochMs;
     final record = _record(
       state.copyWith(cycleStartMs: cycleStartMs),
@@ -233,27 +233,21 @@ class PomodoroStateMachine {
     );
   }
 
-  /// Records the interval that ended. With auto-start the next one starts at
-  /// the true end time, even if it has run out too: call again until the
-  /// state stops changing. The end of a cycle (a long break) never
-  /// auto-starts, so that chain is at most one cycle long.
+  // Records the interval that ended. With auto-start the next one starts at the true end time, even if it has run out too: call again until the state stops changing. The end of a cycle (a long break) never auto-starts, so that chain is at most one cycle long.
   PomodoroMachineResult onTickOrAlarm(
     TimerState state,
     int nowEpochMs,
     DateTime localNow, {
     required String Function() idGenerator,
   }) {
-    if (state.status != TimerStatus.running || state.targetEndEpochMs == null) {
+    final completedAtMs = state.targetEndEpochMs;
+    if (state.status != TimerStatus.running ||
+        completedAtMs == null ||
+        nowEpochMs < completedAtMs) {
       return PomodoroMachineResult(nextState: state);
     }
 
-    if (nowEpochMs < state.targetEndEpochMs!) {
-      return PomodoroMachineResult(nextState: state);
-    }
-
-    final completedAtMs = state.targetEndEpochMs!;
-    // On cold start the interval may have ended long before now (even on a
-    // previous day), so the day key comes from the completion instant.
+    // On cold start the interval may have ended long before now (even on a previous day), so the day key comes from the completion instant.
     final completedLocal = localNow.subtract(
       Duration(milliseconds: nowEpochMs - completedAtMs),
     );
@@ -267,8 +261,7 @@ class PomodoroStateMachine {
 
     final next = _prepareNextInterval(state);
 
-    // Auto-start begins when the previous interval ended, not now, so the
-    // time while the phone was locked still counts.
+    // Auto-start begins when the previous interval ended, not now, so the time while the phone was locked still counts.
     if (_shouldAutoStart(state.sessionType, next.sessionType)) {
       return PomodoroMachineResult(
         nextState: _run(next, completedAtMs, next.plannedDurationMs),
@@ -316,10 +309,7 @@ class PomodoroStateMachine {
     );
   }
 
-  /// Retags a focus interval that was started and is now paused. The time run
-  /// so far is saved as a finished session with the old tag, and a fresh
-  /// full-length focus interval in the same round waits, ready to start, with
-  /// [tagId].
+  // Retags a focus interval that was started and is now paused. The time run so far is saved as a finished session with the old tag, and a fresh full-length focus interval in the same round waits, ready to start, with [tagId].
   PomodoroMachineResult splitForTag(
     TimerState state,
     String? tagId,
@@ -349,9 +339,7 @@ class PomodoroStateMachine {
     );
   }
 
-  /// The interval that auto-start runs right after the running one, with
-  /// its end time; null when the next interval waits for the user. Lets the
-  /// app schedule a second alarm while it is hidden.
+  // The interval that auto-start runs right after the running one, with its end time; null when the next interval waits for the user. Lets the app schedule a second alarm while it is hidden.
   ({int endEpochMs, TimerState next})? chainedInterval(TimerState state) {
     final end = state.targetEndEpochMs;
     if (state.status != TimerStatus.running || end == null) return null;
@@ -360,8 +348,7 @@ class PomodoroStateMachine {
     return (endEpochMs: end + next.plannedDurationMs, next: next);
   }
 
-  /// Runs [state] for [durationMs] from [startMs]. The first run of an
-  /// interval or cycle stamps its start; a resume keeps it.
+  // Runs [state] for [durationMs] from [startMs]. The first run of an interval or cycle stamps its start; a resume keeps it.
   TimerState _run(TimerState state, int startMs, int durationMs) =>
       state.copyWith(
         status: TimerStatus.running,
@@ -371,8 +358,7 @@ class PomodoroStateMachine {
         cycleStartMs: state.cycleStartMs ?? startMs,
       );
 
-  /// Row for an interval that ended at [atMs]. Time run is the planned time
-  /// minus what was left; an interval that never started ran 0.
+  // Row for an interval that ended at [atMs]. Time run is the planned time minus what was left; an interval that never started ran 0.
   FocusSessionRecord _record(
     TimerState state,
     int atMs,
@@ -407,7 +393,7 @@ class PomodoroStateMachine {
     );
   }
 
-  /// Row for a started interval that is thrown away; null if not started.
+  // Row for a started interval that is thrown away; null if not started.
   FocusSessionRecord? _stopped(
     TimerState state,
     int nowEpochMs,
@@ -423,8 +409,7 @@ class PomodoroStateMachine {
           idGenerator,
         );
 
-  /// Auto-start never runs past the end of a cycle: after a long break the
-  /// next cycle waits for the user.
+  // Auto-start never runs past the end of a cycle: after a long break the next cycle waits for the user.
   bool _shouldAutoStart(SessionType finishedType, SessionType nextType) {
     if (finishedType == SessionType.longBreak) return false;
     if (nextType == SessionType.focus) {

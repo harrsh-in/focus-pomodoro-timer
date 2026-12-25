@@ -1,6 +1,7 @@
+import '../../../core/utils/date_only.dart';
 import 'cycle.dart';
 
-/// The cycles that began on one local day, newest first.
+// The cycles that began on one local day, newest first.
 class HistoryDay {
   const HistoryDay(this.day, this.cycles);
 
@@ -8,20 +9,18 @@ class HistoryDay {
   final List<Cycle> cycles;
 }
 
-/// Days newest first. A cycle is listed under the day it started, even if it
-/// ran past midnight.
+// Days newest first. A cycle is listed under the day it started, even if it ran past midnight.
 List<HistoryDay> groupHistory(List<Cycle> cycles) {
   final byDay = <DateTime, List<Cycle>>{};
-  for (final c in cycles) {
-    final at = DateTime.fromMillisecondsSinceEpoch(c.startMs);
-    (byDay[DateTime(at.year, at.month, at.day)] ??= []).add(c);
+  for (final cycle in cycles) {
+    final at = DateTime.fromMillisecondsSinceEpoch(cycle.startMs);
+    (byDay[dateOnly(at)] ??= []).add(cycle);
   }
-  final days = byDay.keys.toList()..sort((a, b) => b.compareTo(a));
   return [
-    for (final day in days)
+    for (final MapEntry(:key, :value) in byDay.entries)
       HistoryDay(
-        day,
-        byDay[day]!..sort((a, b) => b.startMs.compareTo(a.startMs)),
+        key,
+        value..sort((first, second) => second.startMs.compareTo(first.startMs)),
       ),
-  ];
+  ]..sort((first, second) => second.day.compareTo(first.day));
 }

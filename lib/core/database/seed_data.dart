@@ -1,4 +1,4 @@
-import '../../features/timer/domain/timer_models.dart';
+import '../domain/timer_models.dart';
 import '../theme/tag_palette.dart';
 
 const seedTags = [

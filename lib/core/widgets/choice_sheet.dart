@@ -5,7 +5,7 @@ import '../theme/app_theme.dart';
 import '../theme/app_typography.dart';
 import 'list_sheet.dart';
 
-/// Bottom sheet that lists choices; a tap selects one.
+// Bottom sheet that lists choices; a tap selects one.
 class ChoiceSheet extends StatelessWidget {
   const ChoiceSheet({
     super.key,
@@ -20,17 +20,17 @@ class ChoiceSheet extends StatelessWidget {
 
   final String title;
 
-  /// Rebuilds the sheet when the selection changes.
+  // Rebuilds the sheet when the selection changes.
   final Listenable listenable;
 
-  /// Ids mapped to display names, in list order.
+  // Ids mapped to display names, in list order.
   final Map<String, String> choices;
   final String Function() selectedId;
   final ValueChanged<String> onSelect;
   final String? Function(String id)? subtitleOf;
   final String? note;
 
-  /// Opens a [ChoiceSheet] as a modal bottom sheet.
+  // Opens a [ChoiceSheet] as a modal bottom sheet.
   static Future<void> show(BuildContext context, ChoiceSheet sheet) =>
       showListSheet<void>(context, (_) => sheet);
 
@@ -45,8 +45,23 @@ class ChoiceSheet extends StatelessWidget {
         final selected = selectedId();
         return [
           for (final MapEntry(key: id, value: name) in choices.entries)
-            _row(id, name, id == selected, colors, type),
-          if (note != null)
+            ListTile(
+              minTileHeight: AppTheme.minRowHeight,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: AppTheme.screenPadding,
+              ),
+              selected: id == selected,
+              title: Text(name, style: type.bodyPrimary),
+              subtitle: switch (subtitleOf?.call(id)) {
+                final subtitle? => Text(subtitle, style: type.bodySecondary),
+                null => null,
+              },
+              trailing: id == selected
+                  ? Icon(Icons.check, color: colors.textPrimary)
+                  : null,
+              onTap: () => onSelect(id),
+            ),
+          if (note case final note?)
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 AppTheme.screenPadding,
@@ -54,33 +69,10 @@ class ChoiceSheet extends StatelessWidget {
                 AppTheme.screenPadding,
                 0,
               ),
-              child: Text(note!, style: type.bodySecondary),
+              child: Text(note, style: type.bodySecondary),
             ),
         ];
       },
-    );
-  }
-
-  Widget _row(
-    String id,
-    String name,
-    bool selected,
-    AppColors colors,
-    AppTypography type,
-  ) {
-    final subtitle = subtitleOf?.call(id);
-    return ListTile(
-      minTileHeight: 56,
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: AppTheme.screenPadding,
-      ),
-      selected: selected,
-      title: Text(name, style: type.bodyPrimary),
-      subtitle: subtitle == null
-          ? null
-          : Text(subtitle, style: type.bodySecondary),
-      trailing: selected ? Icon(Icons.check, color: colors.textPrimary) : null,
-      onTap: () => onSelect(id),
     );
   }
 }

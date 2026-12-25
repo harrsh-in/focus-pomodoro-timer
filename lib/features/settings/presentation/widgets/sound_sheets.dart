@@ -8,7 +8,7 @@ import '../settings_controller.dart';
 
 const _previewSubtitle = 'Tap to select and preview';
 
-/// The completion chime picker.
+// The completion chime picker.
 Future<void> showChimeSheet(
   BuildContext context,
   SettingsController controller,
@@ -24,7 +24,7 @@ Future<void> showChimeSheet(
   ),
 );
 
-/// The focus sound picker, shared by Settings and the Timer screen.
+// The focus sound picker, shared by Settings and the Timer screen.
 Future<void> showAmbientSheet(
   BuildContext context,
   SettingsController controller,
@@ -37,8 +37,6 @@ Future<void> showAmbientSheet(
     selectedId: () => controller.settings.ambientId,
     onSelect: controller.selectAmbient,
     subtitleOf: (id) => id == noSoundId ? null : _previewSubtitle,
-    note:
-        'Plays during focus, also with the screen off. '
-        'Pauses other audio.',
+    note: 'Plays during focus, also with the screen off. Pauses other audio.',
   ),
 );

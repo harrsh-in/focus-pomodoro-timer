@@ -1,13 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/domain/timer_models.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/tag_dot.dart';
-import '../../domain/timer_models.dart';
 
-/// Pill showing the active tag; opens the tag sheet. A null [onTap] shows it
-/// disabled, as while the timer runs.
+// Pill showing the active tag; opens the tag sheet. A null [onTap] shows it disabled, as while the timer runs.
 class TagSelectorPill extends StatelessWidget {
   const TagSelectorPill({super.key, required this.tag, required this.onTap});
 

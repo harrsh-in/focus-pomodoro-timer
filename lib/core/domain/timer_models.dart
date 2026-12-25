@@ -1,9 +1,11 @@
+import '../platform/sound_ids.dart';
+
 enum SessionType {
   focus,
   shortBreak,
   longBreak;
 
-  /// Display name such as "Short break".
+  // Display name such as "Short break".
   String get label => switch (this) {
     focus => 'Focus',
     shortBreak => 'Short break',
@@ -13,16 +15,10 @@ enum SessionType {
 
 enum TimerStatus { idle, running, paused, completed }
 
-/// How an interval left its slot. Only [completed] counts in stats.
+// How an interval left its slot. Focus time that ran counts in stats whatever the outcome.
 enum SessionOutcome { completed, skipped, stopped }
 
 class WorkTag {
-  final String id;
-  final String name;
-  final int colorHex;
-  final bool isCustom;
-  final int sortOrder;
-
   const WorkTag({
     required this.id,
     required this.name,
@@ -32,12 +28,18 @@ class WorkTag {
   });
 
   factory WorkTag.fromMap(Map<String, Object?> row) => WorkTag(
-    id: row['id']! as String,
-    name: row['name']! as String,
-    colorHex: row['color_hex']! as int,
+    id: row['id'] as String,
+    name: row['name'] as String,
+    colorHex: row['color_hex'] as int,
     isCustom: row['is_custom'] == 1,
-    sortOrder: row['sort_order']! as int,
+    sortOrder: row['sort_order'] as int,
   );
+
+  final String id;
+  final String name;
+  final int colorHex;
+  final bool isCustom;
+  final int sortOrder;
 
   Map<String, Object?> toMap() => {
     'id': id,
@@ -49,24 +51,6 @@ class WorkTag {
 }
 
 class FocusSessionRecord {
-  final String id;
-  final String? tagId;
-  final SessionType sessionType;
-  final int plannedDurationSec;
-  final int actualDurationSec;
-  final int completedAtMs;
-  final String localDayKey; // Format: YYYY-MM-DD in device local timezone
-
-  /// First Start of the interval. Null for an interval skipped before it
-  /// started.
-  final int? startedAtMs;
-
-  /// Start of the cycle's first interval; groups the rows of one cycle.
-  final int cycleStartMs;
-  final int roundNumber;
-  final int totalRounds;
-  final SessionOutcome outcome;
-
   const FocusSessionRecord({
     required this.id,
     required this.tagId,
@@ -82,11 +66,28 @@ class FocusSessionRecord {
     this.outcome = SessionOutcome.completed,
   });
 
+  final String id;
+  final String? tagId;
+  final SessionType sessionType;
+  final int plannedDurationSec;
+  final int actualDurationSec;
+  final int completedAtMs;
+  final String localDayKey; // Format: YYYY-MM-DD in device local timezone
+
+  // First Start of the interval. Null for an interval skipped before it started.
+  final int? startedAtMs;
+
+  // Start of the cycle's first interval; groups the rows of one cycle.
+  final int cycleStartMs;
+  final int roundNumber;
+  final int totalRounds;
+  final SessionOutcome outcome;
+
   static String formatDayKey(DateTime localTime) {
-    final y = localTime.year.toString().padLeft(4, '0');
-    final m = localTime.month.toString().padLeft(2, '0');
-    final d = localTime.day.toString().padLeft(2, '0');
-    return '$y-$m-$d';
+    final year = localTime.year.toString().padLeft(4, '0');
+    final month = localTime.month.toString().padLeft(2, '0');
+    final day = localTime.day.toString().padLeft(2, '0');
+    return '$year-$month-$day';
   }
 
   Map<String, Object?> toMap() => {
@@ -106,25 +107,6 @@ class FocusSessionRecord {
 }
 
 class TimerSettings {
-  final Duration focusDuration;
-  final Duration shortBreakDuration;
-  final Duration longBreakDuration;
-  final int roundsBeforeLongBreak;
-  final bool autoStartBreaks;
-  final bool autoStartFocus;
-  final bool keepScreenAwake;
-  final bool hapticsEnabled;
-  final String chimeId;
-
-  /// Null until the user sets it; then the goal is one full cycle of focus.
-  final int? dailyGoalMinutes;
-
-  /// Looping sound during focus: an id from AmbientService.sounds.
-  final String ambientId;
-
-  /// Percent, 10 to 100.
-  final int ambientVolume;
-
   const TimerSettings({
     this.focusDuration = const Duration(minutes: 25),
     this.shortBreakDuration = const Duration(minutes: 5),
@@ -136,16 +118,34 @@ class TimerSettings {
     this.hapticsEnabled = true,
     this.chimeId = 'soft_bell',
     this.dailyGoalMinutes,
-    this.ambientId = 'none',
+    this.ambientId = noSoundId,
     this.ambientVolume = 50,
   });
+
+  final Duration focusDuration;
+  final Duration shortBreakDuration;
+  final Duration longBreakDuration;
+  final int roundsBeforeLongBreak;
+  final bool autoStartBreaks;
+  final bool autoStartFocus;
+  final bool keepScreenAwake;
+  final bool hapticsEnabled;
+  final String chimeId;
+
+  // Null until the user sets it; then the goal is one full cycle of focus.
+  final int? dailyGoalMinutes;
+
+  // Looping sound during focus: an id from AmbientService.sounds.
+  final String ambientId;
+
+  // Percent, 10 to 100.
+  final int ambientVolume;
 
   static const minDailyGoalMinutes = 15;
   static const maxDailyGoalMinutes = 480;
   static const dailyGoalStepMinutes = 15;
 
-  /// Focus time wanted per day. Without a set goal it is one full cycle,
-  /// kept inside the allowed range, so what Settings shows is what is used.
+  // Focus time wanted per day. Without a set goal it is one full cycle, kept inside the allowed range, so what Settings shows is what is used.
   Duration get dailyGoal => Duration(
     minutes:
         dailyGoalMinutes ??

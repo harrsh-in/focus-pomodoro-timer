@@ -2,41 +2,45 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pomodoro/app.dart';
 import 'package:pomodoro/core/theme/app_colors.dart';
-import 'package:pomodoro/features/stats/data/stats_repository.dart';
 import 'package:pomodoro/features/settings/data/settings_repository.dart';
 import 'package:pomodoro/features/settings/presentation/settings_controller.dart';
+import 'package:pomodoro/features/stats/data/stats_repository.dart';
 import 'package:pomodoro/features/stats/presentation/stats_controller.dart';
 import 'package:pomodoro/features/timer/presentation/timer_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'helpers/fake_platform.dart';
-
+import 'helpers/present.dart';
 import 'helpers/test_app.dart';
 
 void main() {
   late FakeAnalyticsService analytics;
 
-  /// [shared] is the saved answer to the first-launch question; null means
-  /// the user has not been asked yet.
+  // [shared] is the saved answer to the first-launch question; null means the user has not been asked yet.
   Future<(TimerController, StatsController)> pumpApp(
     WidgetTester tester, {
     DateTime Function()? clock,
     bool? shared = false,
   }) async {
-    final (db, controller) = await createTimerController(tester, clock: clock);
-    addTearDown(() => tester.runAsync(db.close));
+    final (database, controller) = await createTimerController(
+      tester,
+      clock: clock,
+    );
+    addTearDown(() => tester.runAsync(database.close));
     addTearDown(controller.dispose);
 
     SharedPreferences.setMockInitialValues({'settings.share_usage': ?shared});
-    final prefs = (await tester.runAsync(SharedPreferences.getInstance))!;
-    final stats = StatsController(StatsRepository(db), clock: clock);
+    final preferences = present(
+      await tester.runAsync(SharedPreferences.getInstance),
+    );
+    final stats = StatsController(StatsRepository(database), clock: clock);
     analytics = FakeAnalyticsService();
     await tester.pumpWidget(
       PomodoroApp(
         timerController: controller,
         statsController: stats,
         settingsController: SettingsController(
-          SettingsRepository(prefs),
+          SettingsRepository(preferences),
           FakeAudioService(),
           FakeAmbientService(),
           FakeNotificationService(),
@@ -103,22 +107,48 @@ void main() {
   ) async {
     var now = DateTime(2026, 12, 13, 9);
     final (controller, stats) = await pumpApp(tester, clock: () => now);
-    Future<void> realDelay(int ms) =>
-        tester.runAsync(() => Future<void>.delayed(Duration(milliseconds: ms)));
+    Future<void> realDelay(int milliseconds) => tester.runAsync(
+      () => Future<void>.delayed(Duration(milliseconds: milliseconds)),
+    );
 
     await tester.tap(find.text('Stats'));
     await realDelay(50);
-    expect(stats.summary!.todaySessions, 0);
+    expect(stats.summary?.todaySessions, 0);
 
     // The ticker is created in the real zone, so it fires during realDelay.
     await tester.runAsync(controller.startOrResume);
     now = now.add(const Duration(minutes: 26));
     await realDelay(600);
-    // The shell's listener runs in the test zone: flush it, then let the
-    // reload finish.
+    // The shell's listener runs in the test zone: flush it, then let the reload finish.
     await tester.pump();
     await realDelay(50);
-    expect(stats.summary!.todaySessions, 1);
+    expect(stats.summary?.todaySessions, 1);
+  });
+
+  testWidgets('Start focusing in an empty History opens the Timer tab', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('Stats'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('History'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start focusing'));
+    await tester.pumpAndSettle();
+    final bar = tester.widget<NavigationBar>(find.byType(NavigationBar));
+    expect(bar.selectedIndex, 0);
+  });
+
+  testWidgets('the headphones button opens the focus sound sheet', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.tap(find.byIcon(Icons.headphones_outlined));
+    await tester.pumpAndSettle();
+    expect(find.text('BACKGROUND SOUND'), findsOneWidget);
   });
 
   testWidgets('a chosen theme overrides the system setting', (tester) async {

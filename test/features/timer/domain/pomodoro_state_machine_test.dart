@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pomodoro/core/domain/timer_models.dart';
 import 'package:pomodoro/features/timer/domain/pomodoro_state_machine.dart';
-import 'package:pomodoro/features/timer/domain/timer_models.dart';
+
+import '../../../helpers/present.dart';
 
 const _min = 60 * 1000;
 const _settings = TimerSettings();
@@ -51,14 +53,14 @@ void main() {
     idGenerator: nextId,
   );
 
-  /// Starts the current interval and lets it run to its target end.
+  // Starts the current interval and lets it run to its target end.
   PomodoroMachineResult runToCompletion(
     PomodoroStateMachine machine,
     TimerState state,
     int startMs,
   ) {
     final running = machine.startOrResume(state, startMs).nextState;
-    return tick(machine, running, running.targetEndEpochMs!);
+    return tick(machine, running, present(running.targetEndEpochMs));
   }
 
   group('initial state', () {
@@ -117,7 +119,7 @@ void main() {
     test('tick at target end records the completed focus session', () {
       final running = machine.startOrResume(initial(), t0).nextState;
       final result = tick(machine, running, t0 + 25 * _min);
-      final record = result.sessionToPersist!;
+      final record = present(result.sessionToPersist);
       expect(record.sessionType, SessionType.focus);
       expect(record.tagId, 'deep-work');
       expect(record.plannedDurationSec, 25 * 60);
@@ -129,8 +131,11 @@ void main() {
     test('completed break sessions carry no tag', () {
       final afterFocus = runToCompletion(machine, initial(), t0).nextState;
       final result = runToCompletion(machine, afterFocus, t0 + 30 * _min);
-      expect(result.sessionToPersist!.sessionType, SessionType.shortBreak);
-      expect(result.sessionToPersist!.tagId, isNull);
+      expect(
+        present(result.sessionToPersist).sessionType,
+        SessionType.shortBreak,
+      );
+      expect(present(result.sessionToPersist).tagId, isNull);
     });
   });
 
@@ -141,10 +146,10 @@ void main() {
       var now = t0;
       final seen = <(SessionType, int)>[];
 
-      for (var i = 0; i < 9; i++) {
+      for (var index = 0; index < 9; index++) {
         seen.add((state.sessionType, state.currentRound));
         final result = runToCompletion(machine, state, now);
-        now = result.sessionToPersist!.completedAtMs;
+        now = present(result.sessionToPersist).completedAtMs;
         state = result.nextState;
       }
 
@@ -311,7 +316,7 @@ void main() {
       expect(result.nextState.status, TimerStatus.running);
       expect(result.nextState.sessionType, SessionType.shortBreak);
       expect(result.nextState.targetEndEpochMs, t0 + 5 * _min);
-      expect(result.sessionToPersist!.outcome, SessionOutcome.skipped);
+      expect(present(result.sessionToPersist).outcome, SessionOutcome.skipped);
     });
   });
 
@@ -350,7 +355,7 @@ void main() {
     test('returns to an idle focus interval in round 1', () {
       const machine = PomodoroStateMachine(_settings);
       var state = initial();
-      for (var i = 0; i < 4; i++) {
+      for (var index = 0; index < 4; index++) {
         state = skip(machine, state, t0).nextState;
       }
       expect(state.currentRound, 3);
@@ -407,11 +412,13 @@ void main() {
       final paused = machine.pause(running, t0 + 10 * _min).nextState;
       // Paused for 50 minutes: the start stays the first Start.
       final resumed = machine.startOrResume(paused, t0 + 60 * _min).nextState;
-      final record = tick(
-        machine,
-        resumed,
-        resumed.targetEndEpochMs!,
-      ).sessionToPersist!;
+      final record = present(
+        tick(
+          machine,
+          resumed,
+          present(resumed.targetEndEpochMs),
+        ).sessionToPersist,
+      );
       expect(record.outcome, SessionOutcome.completed);
       expect(record.startedAtMs, t0);
       expect(record.cycleStartMs, t0);
@@ -422,7 +429,9 @@ void main() {
 
     test('skip records a skipped row with the time run', () {
       final running = machine.startOrResume(initial(), t0).nextState;
-      final record = skip(machine, running, t0 + 3 * _min).sessionToPersist!;
+      final record = present(
+        skip(machine, running, t0 + 3 * _min).sessionToPersist,
+      );
       expect(record.outcome, SessionOutcome.skipped);
       expect(record.actualDurationSec, 3 * 60);
       expect(record.plannedDurationSec, 25 * 60);
@@ -434,7 +443,7 @@ void main() {
     test('skip records an interval that never started as 0 s', () {
       final onBreak = skip(machine, initial(), t0).nextState;
       final result = skip(machine, onBreak, t0 + _min);
-      final record = result.sessionToPersist!;
+      final record = present(result.sessionToPersist);
       expect(record.outcome, SessionOutcome.skipped);
       expect(record.sessionType, SessionType.shortBreak);
       expect(record.tagId, isNull);
@@ -458,7 +467,7 @@ void main() {
         ),
         select(machine, paused, SessionType.longBreak, t0 + 20 * _min),
       ]) {
-        final record = result.sessionToPersist!;
+        final record = present(result.sessionToPersist);
         expect(record.outcome, SessionOutcome.stopped);
         expect(record.actualDurationSec, 12 * 60);
         expect(record.startedAtMs, t0);
@@ -488,10 +497,10 @@ void main() {
       var state = initial();
       var now = t0;
       final keys = <int?>[];
-      for (var i = 0; i < 8; i++) {
+      for (var index = 0; index < 8; index++) {
         final result = runToCompletion(machine, state, now);
-        keys.add(result.sessionToPersist!.cycleStartMs);
-        now = result.sessionToPersist!.completedAtMs + _min;
+        keys.add(present(result.sessionToPersist).cycleStartMs);
+        now = present(result.sessionToPersist).completedAtMs + _min;
         state = result.nextState;
       }
       expect(keys, everyElement(t0));
@@ -525,12 +534,12 @@ void main() {
       expect(second.nextState.status, TimerStatus.completed);
       expect(second.nextState.sessionType, SessionType.focus);
       expect(second.nextState.currentRound, 2);
-      expect(second.sessionToPersist!.completedAtMs, t0 + 30 * _min);
+      expect(present(second.sessionToPersist).completedAtMs, t0 + 30 * _min);
     });
 
     test('chainedInterval gives the auto-started end and message state', () {
       final running = machine.startOrResume(initial(), t0).nextState;
-      final chained = machine.chainedInterval(running)!;
+      final chained = present(machine.chainedInterval(running));
       expect(chained.endEpochMs, t0 + 30 * _min);
       expect(chained.next.sessionType, SessionType.shortBreak);
     });
@@ -617,7 +626,7 @@ void main() {
           idGenerator: () => 'restored',
         );
 
-        final record = result.sessionToPersist!;
+        final record = present(result.sessionToPersist);
         expect(record.id, 'restored');
         expect(record.tagId, 'coding');
         expect(record.completedAtMs, end);

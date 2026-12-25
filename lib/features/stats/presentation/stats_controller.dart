@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../timer/domain/timer_models.dart';
+import '../../../core/domain/timer_models.dart';
+import '../../../core/utils/date_only.dart';
 import '../data/stats_repository.dart';
 import '../domain/cycle.dart';
 import '../domain/history_grouping.dart';
@@ -24,32 +25,31 @@ class StatsController extends ChangeNotifier {
   List<HistoryDay> _historyDays = const [];
   List<String> _insights = const [];
 
-  /// Null until the first load finishes.
+  // Null until the first load finishes.
   StatsSummary? get summary => _summary;
 
-  /// Local time of the last load; "Today" headers are relative to it.
+  // Local time of the last load; "Today" headers are relative to it.
   DateTime get loadedAt => _loadedAt;
 
-  /// The History list: cycles of the last 30 days, grouped by day.
+  // The History list: cycles of the last 30 days, grouped by day.
   List<HistoryDay> get historyDays => _historyDays;
 
-  /// A few sentences about the last 30 days; empty until there is data.
+  // A few sentences about the last 30 days; empty until there is data.
   List<String> get insights => _insights;
 
-  /// The day shown in the heatmap's day panel.
-  DateTime get selectedDay => _pickedDay ?? _dayOf(_loadedAt);
+  // The day shown in the heatmap's day panel.
+  DateTime get selectedDay => _pickedDay ?? today;
 
-  /// Focus sessions of [selectedDay] that ran, newest first.
+  // Local midnight of the day of the last load.
+  DateTime get today => dateOnly(_loadedAt);
+
+  // Focus sessions of [selectedDay] that ran, newest first.
   List<HistoryEntry> get dayEntries => _dayEntries;
-
-  static DateTime _dayOf(DateTime t) => DateTime(t.year, t.month, t.day);
 
   Future<List<HistoryEntry>> _loadDay(DateTime day) =>
       _repository.dayDetail(FocusSessionRecord.formatDayKey(day));
 
-  /// Reloads everything. Several triggers can overlap (session saved, app
-  /// resumed, tab opened), so only the newest call applies its result; an
-  /// older one that finishes late must not overwrite newer data.
+  // Reloads everything. Several triggers can overlap (session saved, app resumed, tab opened), so only the newest call applies its result; an older one that finishes late must not overwrite newer data.
   Future<void> refresh() async {
     final id = ++_refreshId;
     final now = _clock();
@@ -58,9 +58,9 @@ class StatsController extends ChangeNotifier {
     DateTime day;
     List<HistoryEntry> dayEntries;
     do {
-      day = _pickedDay ?? _dayOf(now);
+      day = _pickedDay ?? dateOnly(now);
       dayEntries = await _loadDay(day);
-    } while (day != (_pickedDay ?? _dayOf(now)));
+    } while (day != (_pickedDay ?? dateOnly(now)));
     if (id != _refreshId) return;
     _dayEntries = dayEntries;
     final cycles = groupCycles(summary.intervals);
@@ -78,8 +78,8 @@ class StatsController extends ChangeNotifier {
 
   Future<void> selectDay(DateTime day) async {
     final id = ++_selectId;
-    final picked = _dayOf(day);
-    _pickedDay = picked == _dayOf(_clock()) ? null : picked;
+    final picked = dateOnly(day);
+    _pickedDay = picked == dateOnly(_clock()) ? null : picked;
     final entries = await _loadDay(picked);
     if (id != _selectId) return;
     _dayEntries = entries;

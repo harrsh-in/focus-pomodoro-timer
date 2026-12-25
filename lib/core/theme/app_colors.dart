@@ -2,8 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'tag_palette.dart';
 
-/// Color tokens from docs/ui-design.md §3, one palette per brightness.
-/// Contrast ratios are verified in test/core/theme/app_colors_test.dart.
+// Color tokens from docs/ui-design.md §3, one palette per brightness. Contrast ratios are verified in test/core/theme/app_colors_test.dart.
 @immutable
 class AppColors extends ThemeExtension<AppColors> {
   const AppColors({
@@ -55,7 +54,7 @@ class AppColors extends ThemeExtension<AppColors> {
   );
 
   static AppColors of(BuildContext context) =>
-      Theme.of(context).extension<AppColors>()!;
+      Theme.of(context).extension<AppColors>() ?? dark;
 
   final Color bgCanvas;
   final Color bgSurface;
@@ -65,7 +64,7 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color textPrimary;
   final Color textSecondary;
 
-  /// Large text (>= 24px) and disabled states only; fails AA for body text.
+  // Large text (>= 24px) and disabled states only; fails AA for body text.
   final Color textMuted;
   final Color accentFocus;
   final Color accentFocusOnFill;
@@ -73,7 +72,7 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color accentBreakOnFill;
   final Color statusDanger;
 
-  /// Display color for a stored tag color.
+  // Display color for a stored tag color.
   Color tag(int colorHex) =>
       colorHex == TagPalette.neutral ? accentFocus : Color(colorHex);
 
@@ -113,7 +112,7 @@ class AppColors extends ThemeExtension<AppColors> {
   @override
   AppColors lerp(AppColors? other, double t) {
     if (other == null) return this;
-    Color mix(Color a, Color b) => Color.lerp(a, b, t)!;
+    Color mix(Color from, Color to) => Color.lerp(from, to, t) ?? to;
     return AppColors(
       bgCanvas: mix(bgCanvas, other.bgCanvas),
       bgSurface: mix(bgSurface, other.bgSurface),

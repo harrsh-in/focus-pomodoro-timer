@@ -4,9 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_colors.dart';
 
-/// Progress ring with centered content, sized by the caller between
-/// [minSize] and [maxSize]. Progress and color changes animate briefly, or
-/// snap when the platform disables animations.
+// Progress ring with centered content, sized by the caller between [minSize] and [maxSize]. Progress and color changes animate briefly, or snap when the platform disables animations.
 class CircularTimerRing extends StatelessWidget {
   const CircularTimerRing({
     super.key,
@@ -16,7 +14,7 @@ class CircularTimerRing extends StatelessWidget {
     required this.child,
   });
 
-  /// Ring size in docs/ui-design.md; the type scale is specified at it.
+  // Ring size in docs/ui-design.md; the type scale is specified at it.
   static const specSize = 260.0;
   static const minSize = 200.0;
   static const maxSize = 320.0;
@@ -45,7 +43,7 @@ class CircularTimerRing extends StatelessWidget {
             painter: _RingPainter(
               trackColor: AppColors.of(context).borderSubtle,
               progress: animatedProgress,
-              color: animatedColor ?? color,
+              color: animatedColor,
             ),
             child: Padding(
               padding: const EdgeInsets.all(32),
@@ -67,7 +65,9 @@ class _RingPainter extends CustomPainter {
 
   final Color trackColor;
   final double progress;
-  final Color color;
+
+  // Null only by the type of ColorTween.
+  final Color? color;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -84,7 +84,8 @@ class _RingPainter extends CustomPainter {
 
     canvas.drawOval(rect, paint..color = trackColor);
 
-    if (progress <= 0) return;
+    final color = this.color;
+    if (progress <= 0 || color == null) return;
     canvas.drawArc(
       rect,
       -math.pi / 2,
@@ -97,8 +98,8 @@ class _RingPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_RingPainter old) =>
-      old.progress != progress ||
-      old.color != color ||
-      old.trackColor != trackColor;
+  bool shouldRepaint(_RingPainter oldDelegate) =>
+      oldDelegate.progress != progress ||
+      oldDelegate.color != color ||
+      oldDelegate.trackColor != trackColor;
 }

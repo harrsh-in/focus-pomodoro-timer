@@ -1,15 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/platform/ambient_service.dart';
-import '../../../core/platform/sound_ids.dart';
 import '../../../core/platform/audio_service.dart';
+import '../../../core/platform/sound_ids.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/section_header.dart';
 import '../../../core/widgets/segmented_bar.dart';
 import 'settings_controller.dart';
-import 'widgets/setting_rows.dart';
+import 'widgets/choice_row.dart';
+import 'widgets/settings_group.dart';
 import 'widgets/sound_sheets.dart';
+import 'widgets/stepper_row.dart';
+import 'widgets/switch_row.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key, required this.controller});
@@ -26,7 +29,7 @@ class SettingsScreen extends StatelessWidget {
         controller.shareUsage,
       ]),
       builder: (context, _) {
-        final s = controller.settings;
+        final settings = controller.settings;
         final update = controller.update;
 
         return ListView(
@@ -42,37 +45,42 @@ class SettingsScreen extends StatelessWidget {
               children: [
                 StepperRow(
                   title: 'Focus Duration',
-                  value: s.focusDuration.inMinutes,
+                  value: settings.focusDuration.inMinutes,
                   range: SettingsController.focusMinutes,
                   unit: SettingUnit.minutes,
-                  onChanged: (v) =>
-                      update(s.copyWith(focusDuration: Duration(minutes: v))),
+                  onChanged: (value) => update(
+                    settings.copyWith(focusDuration: Duration(minutes: value)),
+                  ),
                 ),
                 StepperRow(
                   title: 'Short Break',
-                  value: s.shortBreakDuration.inMinutes,
+                  value: settings.shortBreakDuration.inMinutes,
                   range: SettingsController.shortBreakMinutes,
                   unit: SettingUnit.minutes,
-                  onChanged: (v) => update(
-                    s.copyWith(shortBreakDuration: Duration(minutes: v)),
+                  onChanged: (value) => update(
+                    settings.copyWith(
+                      shortBreakDuration: Duration(minutes: value),
+                    ),
                   ),
                 ),
                 StepperRow(
                   title: 'Long Break',
-                  value: s.longBreakDuration.inMinutes,
+                  value: settings.longBreakDuration.inMinutes,
                   range: SettingsController.longBreakMinutes,
                   unit: SettingUnit.minutes,
-                  onChanged: (v) => update(
-                    s.copyWith(longBreakDuration: Duration(minutes: v)),
+                  onChanged: (value) => update(
+                    settings.copyWith(
+                      longBreakDuration: Duration(minutes: value),
+                    ),
                   ),
                 ),
                 StepperRow(
                   title: 'Rounds per Cycle',
-                  value: s.roundsBeforeLongBreak,
+                  value: settings.roundsBeforeLongBreak,
                   range: SettingsController.rounds,
                   unit: SettingUnit.rounds,
-                  onChanged: (v) =>
-                      update(s.copyWith(roundsBeforeLongBreak: v)),
+                  onChanged: (value) =>
+                      update(settings.copyWith(roundsBeforeLongBreak: value)),
                 ),
               ],
             ),
@@ -89,10 +97,11 @@ class SettingsScreen extends StatelessWidget {
               children: [
                 StepperRow(
                   title: 'Daily Goal',
-                  value: s.dailyGoal.inMinutes,
+                  value: settings.dailyGoal.inMinutes,
                   range: SettingsController.dailyGoalMinutes,
                   unit: SettingUnit.minutes,
-                  onChanged: (v) => update(s.copyWith(dailyGoalMinutes: v)),
+                  onChanged: (value) =>
+                      update(settings.copyWith(dailyGoalMinutes: value)),
                 ),
               ],
             ),
@@ -102,19 +111,22 @@ class SettingsScreen extends StatelessWidget {
               children: [
                 SwitchRow(
                   title: 'Auto-start Breaks',
-                  value: s.autoStartBreaks,
-                  onChanged: (v) => update(s.copyWith(autoStartBreaks: v)),
+                  value: settings.autoStartBreaks,
+                  onChanged: (value) =>
+                      update(settings.copyWith(autoStartBreaks: value)),
                 ),
                 SwitchRow(
                   title: 'Auto-start Focus',
-                  value: s.autoStartFocus,
-                  onChanged: (v) => update(s.copyWith(autoStartFocus: v)),
+                  value: settings.autoStartFocus,
+                  onChanged: (value) =>
+                      update(settings.copyWith(autoStartFocus: value)),
                 ),
                 SwitchRow(
                   title: 'Keep Screen Awake',
                   subtitle: 'While the timer runs',
-                  value: s.keepScreenAwake,
-                  onChanged: (v) => update(s.copyWith(keepScreenAwake: v)),
+                  value: settings.keepScreenAwake,
+                  onChanged: (value) =>
+                      update(settings.copyWith(keepScreenAwake: value)),
                 ),
               ],
             ),
@@ -124,14 +136,15 @@ class SettingsScreen extends StatelessWidget {
               children: [
                 ChoiceRow(
                   title: 'Completion Chime',
-                  current: AudioService.chimes[s.chimeId] ?? 'None',
+                  current: AudioService.chimes[settings.chimeId] ?? 'None',
                   onTap: () => showChimeSheet(context, controller),
                 ),
                 SwitchRow(
                   title: 'Haptic Feedback',
                   subtitle: 'Vibrate when a session ends',
-                  value: s.hapticsEnabled,
-                  onChanged: (v) => update(s.copyWith(hapticsEnabled: v)),
+                  value: settings.hapticsEnabled,
+                  onChanged: (value) =>
+                      update(settings.copyWith(hapticsEnabled: value)),
                 ),
                 if (!controller.alertsOnTime.value)
                   SwitchRow(
@@ -148,16 +161,17 @@ class SettingsScreen extends StatelessWidget {
               children: [
                 ChoiceRow(
                   title: 'Background Sound',
-                  current: AmbientService.sounds[s.ambientId] ?? 'None',
+                  current: AmbientService.sounds[settings.ambientId] ?? 'None',
                   onTap: () => showAmbientSheet(context, controller),
                 ),
-                if (s.ambientId != noSoundId)
+                if (settings.ambientId != noSoundId)
                   StepperRow(
                     title: 'Sound Volume',
-                    value: s.ambientVolume,
+                    value: settings.ambientVolume,
                     range: SettingsController.ambientVolume,
                     unit: SettingUnit.percent,
-                    onChanged: (v) => update(s.copyWith(ambientVolume: v)),
+                    onChanged: (value) =>
+                        update(settings.copyWith(ambientVolume: value)),
                   ),
               ],
             ),

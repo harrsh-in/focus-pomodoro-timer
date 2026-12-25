@@ -2,8 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_colors.dart';
 
-/// Type scale from docs/ui-design.md §4, colored from the active palette.
-/// Line heights are expressed as `height` multipliers of the font size.
+// Type scale from docs/ui-design.md §4, colored from the active palette. Line heights are expressed as `height` multipliers of the font size.
 class AppTypography {
   const AppTypography(this._colors);
 
@@ -68,7 +67,7 @@ class AppTypography {
   TextStyle get headingScreen =>
       _headingScreen.copyWith(color: _colors.textPrimary);
 
-  /// Callers pass uppercase strings; TextStyle cannot transform case.
+  // Callers pass uppercase strings; TextStyle cannot transform case.
   TextStyle get headingSection =>
       _headingSection.copyWith(color: _colors.textSecondary);
 

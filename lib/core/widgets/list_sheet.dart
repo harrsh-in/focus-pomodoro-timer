@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/app_theme.dart';
 import 'section_header.dart';
 
-/// Opens [builder]'s widget as a scroll-controlled modal bottom sheet.
+// Opens [builder]'s widget as a scroll-controlled modal bottom sheet.
 Future<T?> showListSheet<T>(BuildContext context, WidgetBuilder builder) =>
     showModalBottomSheet<T>(
       context: context,
@@ -11,8 +11,7 @@ Future<T?> showListSheet<T>(BuildContext context, WidgetBuilder builder) =>
       builder: builder,
     );
 
-/// Body of a bottom sheet: a heading and rows that scroll on short phones,
-/// up to 70% of the screen height. Rebuilds when [listenable] changes.
+// Body of a bottom sheet: a heading and rows that scroll on short phones, up to 70% of the screen height. Rebuilds when [listenable] changes.
 class ListSheet extends StatelessWidget {
   const ListSheet({
     super.key,
@@ -24,7 +23,7 @@ class ListSheet extends StatelessWidget {
   final String title;
   final Listenable listenable;
 
-  /// The rows below the heading.
+  // The rows below the heading.
   final List<Widget> Function(BuildContext context) rows;
 
   @override
