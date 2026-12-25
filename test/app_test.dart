@@ -30,7 +30,11 @@ void main() {
     addTearDown(() => tester.runAsync(database.close));
     addTearDown(controller.dispose);
 
-    SharedPreferences.setMockInitialValues({'settings.share_usage': ?shared});
+    SharedPreferences.setMockInitialValues({
+      // The answer from the Firebase time must not count.
+      'settings.share_usage': true,
+      'settings.share_usage_posthog': ?shared,
+    });
     final preferences = present(
       await tester.runAsync(SharedPreferences.getInstance),
     );

@@ -11,7 +11,8 @@ explains what the app does with your information.
 - Your sessions, tags and settings stay on your device.
 - The app asks you once, when you first open it, if you want to share
   anonymous usage data and crash reports with PostHog. Nothing is
-  sent unless you say yes. You can change your answer at any time in
+  sent unless you say yes. It asks again if another company is to receive
+  the data. You can change your answer at any time in
   **Settings > Share Anonymous Usage Data**.
 
 ## Data stored on your device

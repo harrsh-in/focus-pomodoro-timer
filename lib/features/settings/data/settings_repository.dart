@@ -25,7 +25,8 @@ class SettingsRepository {
   static const _dailyGoalMinutes = 'settings.daily_goal_minutes';
   static const _ambientId = 'settings.ambient_id';
   static const _ambientVolume = 'settings.ambient_volume';
-  static const _shareUsage = 'settings.share_usage';
+  // A yes given while Firebase received the data does not count for PostHog, so the answer has its own key and everyone is asked again.
+  static const _shareUsage = 'settings.share_usage_posthog';
 
   TimerSettings load() => _saved = _read();
 

@@ -15,7 +15,9 @@ void main() {
   setUp(() async {
     AndroidFlutterLocalNotificationsPlugin.registerWith();
     recordCalls('dexterous.com/flutter/local_notifications', (_) => true);
-    SharedPreferences.setMockInitialValues({'settings.share_usage': false});
+    SharedPreferences.setMockInitialValues({
+      'settings.share_usage_posthog': false,
+    });
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.allMessagesHandler = (channel, handler, message) {
