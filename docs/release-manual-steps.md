@@ -23,6 +23,24 @@ the `.aab` file path and the release notes text.
 
 Google reviews the update, usually within a day. Nothing else to do.
 
+## Once: exact alarm declaration
+
+Needed with the first bundle that has `USE_EXACT_ALARM`. Play shows the form
+during the release, or under **App content**.
+
+1. As the core function, choose the option for an **alarm or timer app**. The
+   exact words in the form can differ.
+2. Paste this text where the form asks why the app needs it:
+
+   ```text
+   Pomodoro is a timer app. The user starts a focus session or a break of a chosen length, and the app must alert them at the exact moment it ends, also when the phone is locked or asleep. A late alert would make the timer wrong. Exact alarms are used only for a timer the user started, and pausing or resetting the timer cancels them.
+   ```
+
+3. If it asks for a video, give a YouTube link (unlisted works). Record about
+   90 seconds: set Short Break to 1m, skip to the break, tap **Start**, lock
+   the phone, and wait until the alert comes.
+4. Save the form, then go on with the release.
+
 ## Once: check the privacy policy link
 
 In Play Console go to **Policy and programs > App content > Privacy policy**.

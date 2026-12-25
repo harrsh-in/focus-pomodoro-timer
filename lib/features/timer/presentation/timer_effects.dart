@@ -45,7 +45,7 @@ class TimerEffects {
   // Last state sent to the home screen widget.
   (String, String, int?, int?, bool)? _widgetSent;
 
-  // True once the notification permission prompts were shown.
+  // True once the notification permission prompt was shown.
   bool get permissionAsked => _notifications.permissionAsked;
 
   // The app just started: an alarm or notification left by a previous process is stale, because the app is visible now.

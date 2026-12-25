@@ -69,27 +69,21 @@ class NotificationService {
     );
   }
 
-  // True once the permission prompts were shown. Only an Activity can show them, so a start from the widget needs this first.
+  // True once the permission prompt was shown. Only an Activity can show it, so a start from the widget needs this first.
   bool get permissionAsked =>
       _preferences.getBool(_permissionAskedKey) ?? false;
 
-  // Shows the system permission prompts the first time only; later calls are no-ops so a denial is never nagged.
+  // Shows the system notification prompt the first time only; later calls are no-ops so a denial is never nagged.
   Future<void> requestPermissionOnce() async {
     if (permissionAsked) return;
     final android = _android;
     if (android == null) return;
-    final notificationsAllowed =
-        await android.requestNotificationsPermission() ?? false;
-    // Marked after the answer, so an app killed during the prompt asks again. Before the exact-alarm request, which leaves the app for Settings.
+    await android.requestNotificationsPermission();
+    // Marked after the answer, so an app killed during the prompt asks again.
     await _preferences.setBool(_permissionAskedKey, true);
-    // SCHEDULE_EXACT_ALARM is not pre-granted on API 34+, and inexact alarms can fire minutes late. Only worth asking when the alert can be shown.
-    if (notificationsAllowed &&
-        !(await android.canScheduleExactNotifications() ?? false)) {
-      await android.requestExactAlarmsPermission();
-    }
   }
 
-  // False when "Alarms & reminders" is off, so end alerts can be an hour late.
+  // False only on Android 12, when the user turned "Alarms & reminders" off for the app. End alerts can then be an hour late.
   Future<bool> canAlertOnTime() async =>
       await _android?.canScheduleExactNotifications() ?? true;
 

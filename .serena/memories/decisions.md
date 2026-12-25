@@ -2,6 +2,7 @@
 
 - The Flutter app stays at the repo root (owner). No `mobile/` folder as in the owner's nudge project, because there is no API here. Only the config and Claude setup follow nudge.
 - Look, colours, navigation and motion follow the owner's nudge app (owner, Dec 2026; replaced the black and white scheme): one blue accent #1F6FEB in both themes on grey surfaces. Breaks are green (owner). No login or server here.
+- Exact alarms use `USE_EXACT_ALARM` as in nudge (owner, Dec 2026; replaced asking for `SCHEDULE_EXACT_ALARM`). Google Play allows it for an "alarm or timer app" after a declaration in Play Console. Android 12 has only `SCHEDULE_EXACT_ALARM`, which the user can turn off.
 - One Haptic Feedback switch covers both the vibration on taps and the one at session end (owner).
 - Roadmap lives in docs/ui-ux-feature-plan.md (proposal; owner decisions are at its top).
 - Ambient focus sound must keep playing with the screen off (foreground service).

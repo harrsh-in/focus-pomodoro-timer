@@ -106,24 +106,14 @@ void main() {
     return (NotificationService(await SharedPreferences.getInstance()), calls);
   }
 
-  test('permissions are asked once, exact alarms only when needed', () async {
-    final (service, calls) = await pumpService(
-      answers: {
-        'requestNotificationsPermission': () => true,
-        'canScheduleExactNotifications': () => false,
-      },
-    );
+  test('the notification permission is asked once', () async {
+    final (service, calls) = await pumpService();
     await service.init();
     expect(service.permissionAsked, isFalse);
     await service.requestPermissionOnce();
     await service.requestPermissionOnce();
     expect(service.permissionAsked, isTrue);
-    expect(calls, [
-      'initialize',
-      'requestNotificationsPermission',
-      'canScheduleExactNotifications',
-      'requestExactAlarmsPermission',
-    ]);
+    expect(calls, ['initialize', 'requestNotificationsPermission']);
   });
 
   test('exact alarms can be checked and allowed later', () async {
