@@ -2,7 +2,7 @@ Act as a senior tech lead and architect. Make minor decisions yourself and state
 
 ## Product
 
-Offline-first, dark-mode Pomodoro & Focus Timer for Android in Flutter (v1). No backend, accounts or ads. Sessions, tags and settings stay on the device. The only network use is anonymous usage events and crash reports to PostHog (EU cloud), only after the user says yes on first launch (off until then), changeable in Settings. Never send PII (tag names, free text, user ids) in events.
+Offline-first, dark-mode Pomodoro & Focus Timer for Android in Flutter (v1). No backend, accounts or ads. Sessions, tags and settings stay on the device. The only network use is usage events and crash reports with a random id to PostHog (EU cloud), only after the user says yes on first launch (off until then), changeable in Settings. Never send PII (tag names, free text, user ids) in events.
 
 - **Structure:** feature-first (`lib/core/`, `lib/features/timer/`, `lib/features/stats/`, `lib/features/settings/`). Pure Dart domain logic, separate from Flutter widgets and platform services.
 - **Specs.** Read and follow before implementing or changing a feature:

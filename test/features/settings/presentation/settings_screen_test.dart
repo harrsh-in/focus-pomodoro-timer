@@ -6,6 +6,7 @@ import 'package:pomodoro/features/settings/presentation/settings_controller.dart
 import 'package:pomodoro/features/settings/presentation/settings_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../helpers/fake_channels.dart';
 import '../../../helpers/fake_platform.dart';
 import '../../../helpers/present.dart';
 
@@ -66,15 +67,26 @@ void main() {
     final controller = await pumpSettings(tester);
     expect(controller.shareUsage.value, isNull);
 
-    await tester.tap(find.text('Share Anonymous Usage Data'));
+    await tester.tap(find.text('Share Usage Data'));
     await tester.pump();
     expect(controller.shareUsage.value, isTrue);
     expect(analytics.enabled, isTrue);
 
-    await tester.tap(find.text('Share Anonymous Usage Data'));
+    await tester.tap(find.text('Share Usage Data'));
     await tester.pump();
     expect(controller.shareUsage.value, isFalse);
     expect(analytics.enabled, isFalse);
+  });
+
+  testWidgets('the privacy policy opens in the browser', (tester) async {
+    final calls = recordCalls('plugins.flutter.io/url_launcher', (_) => true);
+    await pumpSettings(tester);
+    await tester.tap(find.text('Privacy policy'));
+    await tester.pump();
+    expect(
+      calls.single.arguments,
+      containsPair('url', endsWith('/privacy-policy')),
+    );
   });
 
   testWidgets('a changed setting logs its name and value only', (tester) async {

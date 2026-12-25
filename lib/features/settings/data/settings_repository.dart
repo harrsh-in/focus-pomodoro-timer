@@ -67,7 +67,7 @@ class SettingsRepository {
   Future<void> saveThemeMode(ThemeMode mode) =>
       _preferences.setString(_themeMode, mode.name);
 
-  // Anonymous usage data and crash reports. Null until the user is asked on first launch; nothing is sent until the answer is yes.
+  // Usage data and crash reports. Null until the user is asked on first launch; nothing is sent until the answer is yes.
   bool? loadShareUsage() => _preferences.getBool(_shareUsage);
 
   Future<void> saveShareUsage(bool on) => _preferences.setBool(_shareUsage, on);

@@ -44,8 +44,9 @@ collects nothing. Do not publish such a build.
    a personal API key (`phx_`).
 2. Copy `dart_defines.example.json` to `dart_defines.json` and put the token
    in it.
-
-3. In the project settings, check that **IP data capture** is set to discard
+3. Sign PostHog's [data processing agreement](https://posthog.com/dpa). The
+   privacy policy says data is kept for one year, as on the Free plan. Update
+   it if the plan changes. In the project settings, check that **IP data capture** is set to discard
    (the default for EU organizations), and turn on exception autocapture for
    error tracking.
 4. Install PostHog's CLI (`brew install posthog/tap/hog`) and run
@@ -57,8 +58,8 @@ collects nothing. Do not publish such a build.
    installs, because they do not come from a store.
 
 PostHog adds its own app opened, backgrounded, installed and updated events.
-It also gets `$screen` when a tab is shown. The app's events: `timer_start`, `timer_pause`, `timer_resume`,
-`timer_reset`, `timer_skip`, `rounds_reset`, `session_type_select`,
+It also gets `$screen` when a tab is shown. The app's events:
+`timer_start`, `timer_pause`, `timer_resume`, `timer_reset`, `timer_skip`, `rounds_reset`, `session_type_select`,
 `session_complete`, `tag_created`, `tag_updated`, `tag_deleted`,
 `tag_switch_saved_session`, `session_deleted`, `alerts_permission_requested`,
 `setting_changed`. Never add tag names, free text or any user id to an event.
@@ -132,7 +133,7 @@ complete before you can publish:
 | App access | All functionality is available without special access. |
 | Ads | No, the app does not contain ads. |
 | Content rating | Run the questionnaire: category **Utility/Productivity**, answer No to all content questions. Expected: Everyone / PEGI 3. |
-| Target audience | 18 and over (or 13+). Do not include under-13 unless you want the Families policy requirements. |
+| Target audience | 18 and over, as the privacy policy says. Consent from children has extra rules in the EU. |
 | Data safety | Data is collected (PostHog, EU cloud). Declare: **App activity > App interactions**, **App info and performance > Crash logs** and **Diagnostics**, **Device or other IDs** (random PostHog IDs). Purpose: **Analytics**. Not shared (PostHog acts as a processor for the app). All optional: the app asks on first launch and sends nothing until the user says yes; it can be changed in Settings. Encrypted in transit: yes. No account, so no deletion request path. Compare with PostHog's current guidance before you submit. |
 | Advertising ID | Select **No**. The app has no `AD_ID` or ad-services permission. |
 | Exact alarm permission | Declare it: the app uses `USE_EXACT_ALARM`, which [Google allows](https://support.google.com/googleplay/android-developer/answer/16558241) for an "alarm or timer app". Steps and text to paste: [release-manual-steps.md](release-manual-steps.md). If Google refuses it, go back to `SCHEDULE_EXACT_ALARM` for all Android versions and ask the user for it on the first **Start**. |

@@ -9,6 +9,7 @@ import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/confirm_dialog.dart';
 import 'core/widgets/fade_on_change.dart';
+import 'core/widgets/privacy_policy_link.dart';
 import 'core/widgets/tab_destination.dart';
 import 'features/settings/presentation/settings_controller.dart';
 import 'features/settings/presentation/settings_screen.dart';
@@ -76,8 +77,9 @@ class _AppShellState extends State<AppShell> with RestorationMixin {
   Future<void> _askShareUsage() async {
     final share = await confirmDialog(
       context,
-      title: 'Share anonymous usage data?',
-      message: 'Help improve Pomodoro. It sends which features are used and crash reports. No personal data, no tag names, no account. You can change this anytime in Settings.',
+      title: 'Share usage data?',
+      message: 'Help improve Pomodoro. If you agree, the app sends which features you use, crash reports and device details, with a random ID, to PostHog, which stores them in the EU. It never sends your tag names or anything you type. You can turn this off anytime in Settings.',
+      footer: const PrivacyPolicyLink(),
       cancelLabel: 'No thanks',
       confirmLabel: 'Share',
     );

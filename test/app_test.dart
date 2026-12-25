@@ -94,7 +94,7 @@ void main() {
   ) async {
     await pumpApp(tester, shared: null);
     await tester.pumpAndSettle();
-    expect(find.text('Share anonymous usage data?'), findsOneWidget);
+    expect(find.text('Share usage data?'), findsOneWidget);
 
     await tester.tap(find.text('Share'));
     await tester.pumpAndSettle();

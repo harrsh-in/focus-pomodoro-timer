@@ -65,7 +65,7 @@ class SettingsController extends ChangeNotifier {
     return _notifications.allowAlertsOnTime();
   }
 
-  // Anonymous usage data and crash reports. Null until the user is asked on first launch. Separate from [settings] for the same reason as [themeMode].
+  // Usage data and crash reports. Null until the user is asked on first launch. Separate from [settings] for the same reason as [themeMode].
   final ValueNotifier<bool?> shareUsage;
 
   Future<void> setShareUsage(bool on) async {

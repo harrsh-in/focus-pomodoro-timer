@@ -15,47 +15,51 @@ void main() {
     expect(FlutterError.onError, flutterHandler);
   });
 
-  test(
-    'a yes starts PostHog in the EU, a no clears the id and stops it',
-    () async {
-      final calls = recordCalls('posthog_flutter');
-      final service = AnalyticsService('phc_test');
-      await service.setEnabled(true);
-      expect(calls.single.method, 'setup');
-      expect(
-        calls.single.arguments,
-        allOf(
-          containsPair('projectToken', 'phc_test'),
-          containsPair('host', 'https://eu.i.posthog.com'),
-          containsPair('personProfiles', 'never'),
-          containsPair('disableGeoIp', true),
-          containsPair('sessionReplay', false),
-        ),
-      );
+  test('a yes starts PostHog in the EU, a no clears the id and stops it', () async {
+    // The native side builds each event, and Dart cleans it before it is sent.
+    final calls = recordCalls('posthog_flutter', (call) {
+      if (call.method != 'buildEvent') return null;
+      final event = call.arguments as Map;
+      return {...event, 'event': event['eventName'], 'uuid': '1'};
+    });
+    FlutterError.onError = (_) {};
+    addTearDown(() => FlutterError.onError = flutterHandler);
+    final service = AnalyticsService('phc_test');
+    await service.setEnabled(true);
+    expect(calls.single.method, 'setup');
+    expect(
+      calls.single.arguments,
+      allOf(
+        containsPair('projectToken', 'phc_test'),
+        containsPair('host', 'https://eu.i.posthog.com'),
+        containsPair('personProfiles', 'never'),
+        containsPair('disableGeoIp', true),
+        containsPair('sessionReplay', false),
+      ),
+    );
 
-      calls.clear();
-      service.log('timer_start', {'type': 'focus'});
-      present(PlatformDispatcher.instance.onError)(
-        StateError('broken'),
-        StackTrace.empty,
-      );
-      await pumpEventQueue();
-      expect(calls.map((call) => call.method), ['capture', 'captureException']);
-      expect(
-        calls.first.arguments,
-        allOf(
-          containsPair('eventName', 'timer_start'),
-          containsPair('properties', {
-            'type': 'focus',
-            r'$geoip_disable': true,
-          }),
-        ),
-      );
+    calls.clear();
+    final error = StateError('could not save Secret Project');
+    service.log('timer_start', {'type': 'focus'});
+    present(PlatformDispatcher.instance.onError)(error, StackTrace.current);
+    FlutterError.reportError(FlutterErrorDetails(exception: error));
+    await service.flush();
+    final sent = [
+      for (final call in calls)
+        if (call.method == 'sendBuiltEvent') call.arguments as Map,
+    ];
+    expect(sent.map((event) => event['event']), [
+      'timer_start',
+      r'$exception',
+      r'$exception',
+    ]);
+    expect(sent.first['properties'], containsPair('type', 'focus'));
+    expect('${sent.last}', contains('StateError'));
+    expect('$sent', isNot(contains('Secret Project')));
+    expect(calls.last.method, 'flush');
 
-      calls.clear();
-      await service.setEnabled(false);
-      expect(calls.map((call) => call.method), ['reset', 'close']);
-      expect(FlutterError.onError, flutterHandler);
-    },
-  );
+    calls.clear();
+    await service.setEnabled(false);
+    expect(calls.map((call) => call.method), ['reset', 'close']);
+  });
 }

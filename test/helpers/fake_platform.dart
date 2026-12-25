@@ -178,6 +178,9 @@ class FakeAnalyticsService implements AnalyticsService {
       events.add(parameters == null ? name : '$name $parameters');
 
   @override
+  Future<void> flush() async {}
+
+  @override
   void screen(String name) => events.add('screen $name');
 }
 
